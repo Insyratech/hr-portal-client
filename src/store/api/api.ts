@@ -1,5 +1,14 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import { clientEnv } from '@/lib/env';
+import {
+  createApi,
+  fetchBaseQuery,
+  type BaseQueryFn,
+  type FetchArgs,
+  type FetchBaseQueryError,
+} from '@reduxjs/toolkit/query/react';
+import { clientEnv, isSupabaseBrowserConfigured } from '@/lib/env';
+import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
+import { clearPermissions } from '@/store/slices/permissions-slice';
 import type {
   ApiSuccess,
   AttendanceDaySummary,
@@ -111,6 +120,7 @@ import type {
   InventoryPublicPlasticIssueResult,
   InventoryPublicTransferResult,
   InventoryLotTransferResult,
+  InventoryPreLot,
   InventoryStorageArea,
   InventoryStorageKind,
   InventoryCentralQr,
@@ -229,18 +239,87 @@ import type {
   PptUploadConcern,
 } from '@/types/api';
 
+/** Single in-flight refresh so parallel 401s (e.g. unread-count poll) share one refresh. */
+let accessTokenRefresh: Promise<string | null> | null = null;
+
+async function refreshBrowserAccessToken(): Promise<string | null> {
+  if (!isSupabaseBrowserConfigured()) return null;
+  if (!accessTokenRefresh) {
+    accessTokenRefresh = (async () => {
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const { data, error } = await supabase.auth.refreshSession();
+        if (!error && data.session?.access_token) {
+          return data.session.access_token;
+        }
+        const existing = await supabase.auth.getSession();
+        return existing.data.session?.access_token ?? null;
+      } catch {
+        return null;
+      } finally {
+        accessTokenRefresh = null;
+      }
+    })();
+  }
+  return accessTokenRefresh;
+}
+
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: clientEnv.apiUrl,
+  prepareHeaders: async (headers, { getState }) => {
+    let token = (getState() as { auth: { accessToken: string | null } }).auth.accessToken;
+    // Prefer the live Supabase session so Redux does not keep sending a stale JWT.
+    if (typeof window !== 'undefined' && isSupabaseBrowserConfigured()) {
+      try {
+        const { data } = await getSupabaseBrowserClient().auth.getSession();
+        if (data.session?.access_token) {
+          token = data.session.access_token;
+        }
+      } catch {
+        // Keep Redux token if session read fails.
+      }
+    }
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    return headers;
+  },
+});
+
+const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+  args,
+  api,
+  extraOptions,
+) => {
+  let result = await rawBaseQuery(args, api, extraOptions);
+  if (result.error?.status !== 401) {
+    return result;
+  }
+
+  const auth = (api.getState() as { auth: { accessToken: string | null; user: unknown } }).auth;
+  if (!auth.accessToken && !auth.user) {
+    return result;
+  }
+
+  const nextToken = await refreshBrowserAccessToken();
+  if (!nextToken) {
+    api.dispatch(clearPermissions());
+    api.dispatch(clearSession());
+    return result;
+  }
+
+  api.dispatch(setAccessToken(nextToken));
+  result = await rawBaseQuery(args, api, extraOptions);
+  if (result.error?.status === 401) {
+    api.dispatch(clearPermissions());
+    api.dispatch(clearSession());
+  }
+  return result;
+};
+
 export const api = createApi({
   reducerPath: 'api',
-  baseQuery: fetchBaseQuery({
-    baseUrl: clientEnv.apiUrl,
-    prepareHeaders: (headers, { getState }) => {
-      const token = (getState() as { auth: { accessToken: string | null } }).auth.accessToken;
-      if (token) {
-        headers.set('Authorization', `Bearer ${token}`);
-      }
-      return headers;
-    },
-  }),
+  baseQuery: baseQueryWithReauth,
   tagTypes: [
     'Me',
     'Employees',
@@ -319,6 +398,7 @@ export const api = createApi({
     'InventoryCatalog',
     'InventoryAuthorizations',
     'InventoryLots',
+    'InventoryPreLots',
     'InventoryPlastic',
     'InventoryCentralQrs',
     'InventoryStorage',
@@ -3771,6 +3851,36 @@ export const api = createApi({
       query: () => '/api/v1/inventory/lots',
       providesTags: ['InventoryLots'],
     }),
+    getInventoryPreLots: builder.query<ApiSuccess<InventoryPreLot[]>, void>({
+      query: () => '/api/v1/inventory/pre-lots',
+      providesTags: ['InventoryPreLots'],
+    }),
+    promoteInventoryPreLot: builder.mutation<
+      ApiSuccess<{ lot: InventoryLot; preLotId: string }>,
+      {
+        id: string;
+        body: {
+          catalogItemId: string;
+          locationId: string;
+          qty: number;
+          unit?: string;
+          notes?: string;
+        };
+      }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/inventory/pre-lots/${id}/promote`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [
+        'InventoryPreLots',
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryCentralQrs',
+      ],
+    }),
     getInventoryLot: builder.query<ApiSuccess<InventoryLot>, string>({
       query: (id) => `/api/v1/inventory/lots/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'InventoryLots', id }],
@@ -4819,6 +4929,8 @@ export const {
   useUpsertInventoryAuthorizationMutation,
   useDeleteInventoryAuthorizationMutation,
   useGetInventoryLotsQuery,
+  useGetInventoryPreLotsQuery,
+  usePromoteInventoryPreLotMutation,
   useGetInventoryLotQuery,
   useReceiveInventoryLotMutation,
   useLazyGetInventoryLotPrintQuery,

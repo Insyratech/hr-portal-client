@@ -347,6 +347,7 @@ function UserAccountMenu({
 export function Topbar({ variant }: { variant: ShellVariant }) {
   const pathname = usePathname();
   const user = useAppSelector((state) => state.auth.user);
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
   const dispatch = useAppDispatch();
   const displayName = user?.name ?? 'Guest';
   const roles = user?.roles ?? [];
@@ -356,11 +357,12 @@ export function Topbar({ variant }: { variant: ShellVariant }) {
         .join(' · ')
     : null;
   const isSuperAdmin = roles.includes('SUPER_ADMIN');
+  const canPollUnread = Boolean(user && accessToken);
   const { data: unread } = useGetNotificationUnreadCountQuery(undefined, {
-    skip: !user,
+    skip: !canPollUnread,
     refetchOnFocus: false,
     refetchOnReconnect: false,
-    pollingInterval: user ? 60_000 : 0,
+    pollingInterval: canPollUnread ? 60_000 : 0,
   });
   const unreadCount = unread?.data.count ?? 0;
   const notificationsOpen = useAppSelector((state) => state.ui.notificationsOpen);

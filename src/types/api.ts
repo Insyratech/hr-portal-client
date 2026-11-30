@@ -4391,6 +4391,35 @@ export type InventoryLogLotTransferRow = {
   toArea: string;
 };
 
+export type InventoryPreLotComponent = {
+  name: string;
+  quantityValue: number | null;
+  quantityUnit: string;
+  notes: string;
+  catalogItemName: string;
+  qtyDeducted: number | null;
+};
+
+/** Reagent prep submission that has not yet been linked to an inventory lot. */
+export type InventoryPreLot = {
+  id: string;
+  createdAt: string;
+  employeeName: string;
+  employeeCode: string;
+  activityId: string;
+  activityName: string;
+  recipeId: string | null;
+  recipeName: string;
+  suggestedCatalogItemId: string | null;
+  suggestedCatalogItemName: string;
+  suggestedQty: number | null;
+  suggestedUnit: string;
+  centralQrId: string;
+  centralQrName: string;
+  notes: string;
+  components: InventoryPreLotComponent[];
+};
+
 export type InventoryLogLabComponentRow = {
   name: string;
   quantityValue: number | null;
