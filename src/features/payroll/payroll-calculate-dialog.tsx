@@ -16,7 +16,7 @@ import {
   type PayrollEditableKey,
   type PayrollEditableValues,
 } from '@/features/payroll/compensation-fields';
-import type { PayrollPreviewEmployee } from '@/types/api';
+import type { PayrollPreviewEmployee, SalarySlipFormat } from '@/types/api';
 import { useCalculatePayrollMutation, useGetPayrollPreviewQuery } from '@/store/api/api';
 
 type DraftRow = PayrollEditableValues;
@@ -53,6 +53,7 @@ export function PayrollCalculateDialog({
   });
   const [calculate, { isLoading: calculating }] = useCalculatePayrollMutation();
   const [draft, setDraft] = useState<Record<string, DraftRow>>({});
+  const [slipFormat, setSlipFormat] = useState<SalarySlipFormat>('new_regime');
 
   const preview = data?.data;
   const readyCount = useMemo(() => (preview?.employees ?? []).filter((row) => row.ready).length, [preview]);
@@ -60,6 +61,7 @@ export function PayrollCalculateDialog({
   useEffect(() => {
     if (!preview) return;
     setDraft(initDraft(preview.employees, preview.calendarDays));
+    setSlipFormat('new_regime');
   }, [preview]);
 
   function setMoneyField(employeeId: string, key: PayrollEditableKey, value: string) {
@@ -106,8 +108,12 @@ export function PayrollCalculateDialog({
         ...draft[row.employeeId],
       }));
     try {
-      const result = await calculate({ importId, adjustments }).unwrap();
-      toast.success('Payroll calculated. Review slips before publishing.');
+      const result = await calculate({ importId, slipFormat, adjustments }).unwrap();
+      toast.success(
+        slipFormat === 'new_regime'
+          ? 'Payroll calculated with new-regime slips. Review before publishing.'
+          : 'Payroll calculated with legacy slips. Review before publishing.',
+      );
       onOpenChange(false);
       router.push(`${runHref}/${result.data.run.id}`);
     } catch (cause) {
@@ -139,6 +145,48 @@ export function PayrollCalculateDialog({
 
         {preview && !isLoading ? (
           <div className="mt-6 space-y-4">
+            <fieldset className="rounded border border-border p-3">
+              <legend className="px-1 text-sm font-medium">Salary slip format</legend>
+              <p className="mb-3 text-xs text-muted">
+                Choose the layout for this run. Past published slips keep their original format.
+              </p>
+              <div className="flex flex-col gap-2 text-sm">
+                <label className="flex items-start gap-2">
+                  <input
+                    type="radio"
+                    name="slipFormat"
+                    className="mt-1"
+                    checked={slipFormat === 'new_regime'}
+                    disabled={calculating}
+                    onChange={() => setSlipFormat('new_regime')}
+                  />
+                  <span>
+                    <span className="font-medium">New regime (recommended)</span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      Portrait slip with YTD, leave balances, and new-regime tax section. TDS stays
+                      manual (usually ₹0 under rebate).
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="radio"
+                    name="slipFormat"
+                    className="mt-1"
+                    checked={slipFormat === 'legacy'}
+                    disabled={calculating}
+                    onChange={() => setSlipFormat('legacy')}
+                  />
+                  <span>
+                    <span className="font-medium">Legacy</span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      Previous landscape salary slip (same as earlier months).
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
             {readyCount === 0 ? (
               <p className="text-sm text-muted">No employees are ready for payroll. Add compensation on employee profiles first.</p>
             ) : (

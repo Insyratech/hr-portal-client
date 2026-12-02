@@ -12,7 +12,7 @@ import { StatusMessage } from '@/components/ui/status-message';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import { formatInr } from '@/features/payroll/format';
-import { downloadSalarySlipPdf, printSalarySlip } from '@/features/payroll/salary-slip-print';
+import { downloadAnySalarySlipPdf, printAnySalarySlip } from '@/features/payroll/salary-slip-render';
 import type { SalarySlip } from '@/types/api';
 import { useGetPayrollRunQuery, usePublishPayrollMutation } from '@/store/api/api';
 
@@ -51,7 +51,7 @@ export function PayrollRunPreview({
   }
 
   function onPrint(slip: SalarySlip) {
-    const opened = printSalarySlip(slip);
+    const opened = printAnySalarySlip(slip);
     if (!opened) {
       toast.error('Allow pop-ups to print the salary slip.');
     }
@@ -61,7 +61,7 @@ export function PayrollRunPreview({
     if (downloadingId) return;
     setDownloadingId(slip.id);
     try {
-      await downloadSalarySlipPdf(slip);
+      await downloadAnySalarySlipPdf(slip);
       toast.success('Salary slip PDF downloaded.');
     } catch {
       toast.error('Unable to download the salary slip PDF.');
@@ -83,10 +83,18 @@ export function PayrollRunPreview({
       {bundle ? (
         <div className="space-y-6">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <StatusBadge
-              status={bundle.run.status === 'PUBLISHED' ? 'approved' : 'pending'}
-              label={bundle.run.status}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                status={bundle.run.status === 'PUBLISHED' ? 'approved' : 'pending'}
+                label={bundle.run.status}
+              />
+              <span className="text-sm text-muted">
+                Format:{' '}
+                {bundle.run.slipFormat === 'new_regime'
+                  ? 'New regime (portrait)'
+                  : 'Legacy (landscape)'}
+              </span>
+            </div>
             {canManage && bundle.run.status === 'CALCULATED' ? (
               <Button type="button" disabled={publishing} onClick={() => void onPublish()}>
                 Publish

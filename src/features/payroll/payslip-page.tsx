@@ -6,8 +6,11 @@ import { PageLoading } from '@/components/ui/page-loading';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusMessage } from '@/components/ui/status-message';
-import { SalarySlipDocument } from '@/features/payroll/salary-slip-document';
-import { downloadSalarySlipPdf, printSalarySlip } from '@/features/payroll/salary-slip-print';
+import {
+  downloadAnySalarySlipPdf,
+  printAnySalarySlip,
+  salarySlipDocumentComponent,
+} from '@/features/payroll/salary-slip-render';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useGetPayslipQuery } from '@/store/api/api';
 import { useToast } from '@/hooks/use-toast';
@@ -25,10 +28,11 @@ export function PayslipPage({
   const slip = data?.data;
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
+  const Document = slip ? salarySlipDocumentComponent(slip) : null;
 
   function onPrint() {
     if (!slip) return;
-    const opened = printSalarySlip(slip);
+    const opened = printAnySalarySlip(slip);
     if (!opened) {
       toast.error('Allow pop-ups to print the salary slip.');
     }
@@ -38,7 +42,7 @@ export function PayslipPage({
     if (!slip || downloading) return;
     setDownloading(true);
     try {
-      await downloadSalarySlipPdf(slip);
+      await downloadAnySalarySlipPdf(slip);
       toast.success('Salary slip PDF downloaded.');
     } catch {
       toast.error('Unable to download the salary slip PDF.');
@@ -67,7 +71,7 @@ export function PayslipPage({
       </div>
       {isLoading ? <PageLoading compact message="Loading slip…" /> : null}
       {isError ? <StatusMessage tone="danger">{apiErrorMessage(error, 'Unable to load this slip.')}</StatusMessage> : null}
-      {slip ? <SalarySlipDocument slip={slip} /> : null}
+      {slip && Document ? <Document slip={slip} /> : null}
     </>
   );
 }

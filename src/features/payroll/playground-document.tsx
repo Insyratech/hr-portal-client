@@ -56,7 +56,7 @@ export function PayslipPlaygroundDocument({ preview }: { preview: PayslipPlaygro
           </tr>
           <tr>
             <td className={`${th} text-center text-[10px] font-bold uppercase tracking-wide`}>
-              Salary slip · playground
+              {preview.documentTitle ?? 'Salary slip · playground'}
             </td>
             <td className={`${th} text-center text-[10px] font-semibold`}>
               Month · {preview.monthLabel} · FY {preview.financialYear} · New regime
@@ -301,7 +301,9 @@ export function PayslipPlaygroundDocument({ preview }: { preview: PayslipPlaygro
             {preview.ytd.periods.join(', ')}.
           </p>
         )}
-        <p className="text-right">Ephemeral preview — not a published payslip.</p>
+        {preview.ephemeral !== false ? (
+          <p className="text-right">Ephemeral preview — not a published payslip.</p>
+        ) : null}
       </div>
       <p className="mt-1 text-[8px] leading-tight text-neutral-600">
         * This is a computer generated statement and does not require signature.

@@ -1731,11 +1731,15 @@ export type LeaveParticulars = {
   totalLop: number;
 };
 
+/** Chosen when calculating payroll; stored on the run and each slip. */
+export type SalarySlipFormat = 'legacy' | 'new_regime';
+
 export type PayrollRun = {
   id: string;
   period: string;
   attendanceImportId: string | null;
   status: string;
+  slipFormat: SalarySlipFormat;
   calculatedAt: string | null;
   publishedAt: string | null;
   createdAt: string;
@@ -1803,7 +1807,75 @@ export type PayrollAdjustment = {
 
 export type CalculatePayrollInput = {
   importId: string;
+  /** legacy = landscape slip; new_regime = portrait + tax section (playground layout). */
+  slipFormat?: SalarySlipFormat;
   adjustments?: PayrollAdjustment[];
+};
+
+export type SalarySlipRegimeLine = { label: string; amount: number; ytd: number };
+
+export type SalarySlipRegimeLeave = {
+  code: string;
+  name: string;
+  opening: number;
+  accrued: number;
+  availed: number;
+  closing: number;
+};
+
+export type SalarySlipRegimeSnapshot = {
+  financialYear: string;
+  taxRegime: 'new';
+  netInWords: string;
+  tdsSource: 'manual';
+  attendance: {
+    calendarDays: number;
+    workingDays: number;
+    nonWorkingDays: number;
+    lopDays: number;
+  };
+  earnings: SalarySlipRegimeLine[];
+  deductions: SalarySlipRegimeLine[];
+  grossYtd: number;
+  leave: SalarySlipRegimeLeave[];
+  ytd: {
+    basic: number;
+    da: number;
+    hra: number;
+    fuel: number;
+    incentives: number;
+    other: number;
+    professionalTax: number;
+    tds: number;
+    employeeWelfare: number;
+    kpi: number;
+    otherDeductions: number;
+    lopAmount: number;
+    gross: number;
+    earnings: number;
+    slipCount: number;
+    periods: string[];
+  };
+  tax: {
+    annualGrossSalary: number;
+    standardDeduction: number;
+    otherIncome: number;
+    taxableIncome: number;
+    taxOnTotalIncome: number;
+    rebate87A: number;
+    taxAfterRebate: number;
+    surchargeRate: number;
+    surcharge: number;
+    cess: number;
+    taxBeforeRelief89: number;
+    relief89: number;
+    netAnnualTax: number;
+    taxDeductedTillPreviousMonth: number;
+    balanceTax: number;
+    monthsLeftIncludingThis: number;
+    tdsThisMonth: number;
+    taxRemainingAfterThisMonth: number;
+  };
 };
 
 /** Sandip-only ephemeral new-regime payslip playground (no DB write). */
@@ -1926,7 +1998,10 @@ export type PayslipPlaygroundPreview = {
   monthLabel: string;
   financialYear: string;
   taxRegime: 'new';
-  ephemeral: true;
+  /** Playground sandbox vs published new-regime slip. */
+  ephemeral?: boolean;
+  /** Header title; default “Salary slip · playground”. */
+  documentTitle?: string;
   employee: PayslipPlaygroundSeed['employee'];
   company: PayslipPlaygroundSeed['company'];
   payment: PayslipPlaygroundSeed['payment'];
@@ -1945,7 +2020,7 @@ export type PayslipPlaygroundPreview = {
   lopAmount: number;
   net: number;
   netInWords: string;
-  tdsSource: 'computed' | 'override';
+  tdsSource: 'computed' | 'override' | 'manual';
   tds: number;
   leave: PayslipPlaygroundSeed['leave'];
   ytd: {
@@ -1958,6 +2033,7 @@ export type PayslipPlaygroundPreview = {
     professionalTax: number;
     tds: number;
     employeeWelfare: number;
+    kpi?: number;
     otherDeductions: number;
     lopAmount: number;
     gross: number;
@@ -2012,6 +2088,9 @@ export type SalarySlip = {
   /** CTC support shown on both sides of this slip. Zero for everyone else. */
   trainingSupport: number;
   particulars: LeaveParticulars;
+  slipFormat: SalarySlipFormat;
+  /** Present when slipFormat is new_regime (frozen at calculate). */
+  regimeSnapshot: SalarySlipRegimeSnapshot | null;
 };
 
 export type PayrollRunDetail = {

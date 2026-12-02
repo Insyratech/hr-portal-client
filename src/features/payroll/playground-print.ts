@@ -151,7 +151,7 @@ function sheetHtml(preview: PayslipPlaygroundPreview): string {
           </td>
         </tr>
         <tr>
-          <th class="center">Salary slip · playground</th>
+          <th class="center">${esc(preview.documentTitle ?? 'Salary slip · playground')}</th>
           <th class="center">Month · ${esc(preview.monthLabel)} · FY ${esc(preview.financialYear)} · New regime</th>
         </tr>
       </table>
@@ -236,7 +236,11 @@ function sheetHtml(preview: PayslipPlaygroundPreview): string {
               : `YTD from ${preview.ytd.slipCount} published slip(s) in FY ${esc(preview.financialYear)}: ${esc(preview.ytd.periods.join(', '))}.`
           }
         </p>
-        <p class="note" style="margin:0;text-align:right">Ephemeral preview — not a published payslip.</p>
+        ${
+          preview.ephemeral !== false
+            ? '<p class="note" style="margin:0;text-align:right">Ephemeral preview — not a published payslip.</p>'
+            : ''
+        }
       </div>
       <p class="note" style="margin-top:4px;text-align:left">* This is a computer generated statement and does not require signature.</p>
     </div>
@@ -257,7 +261,8 @@ export function printPayslipPlayground(preview: PayslipPlaygroundPreview): boole
 function pdfFileName(preview: PayslipPlaygroundPreview): string {
   const name = preview.employee.fullName.replace(/[^\w\-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
   const month = preview.monthLabel.replace(/[^\w\-]+/g, '_').replace(/_+/g, '_');
-  return `Payslip_playground_${name || preview.employee.employeeCode}_${month || preview.period}.pdf`;
+  const prefix = preview.ephemeral === false ? 'Salary_slip' : 'Payslip_playground';
+  return `${prefix}_${name || preview.employee.employeeCode}_${month || preview.period}.pdf`;
 }
 
 /**
@@ -380,7 +385,12 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
 
   drawRow(
     [
-      { text: 'Salary slip · playground', align: 'center', bold: true, fill: true },
+      {
+        text: preview.documentTitle ?? 'Salary slip · playground',
+        align: 'center',
+        bold: true,
+        fill: true,
+      },
       {
         text: `Month · ${preview.monthLabel} · FY ${preview.financialYear} · New regime`,
         align: 'center',
@@ -561,7 +571,9 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   ensureSpace(10);
   setFont(false, 7);
   pdf.setTextColor('#555555');
-  pdf.text('Ephemeral preview — not a published payslip.', x0 + contentW, y + 4, { align: 'right' });
+  if (preview.ephemeral !== false) {
+    pdf.text('Ephemeral preview — not a published payslip.', x0 + contentW, y + 4, { align: 'right' });
+  }
   y += 5;
   pdf.text('* This is a computer generated statement and does not require signature.', x0, y + 3);
   pdf.setTextColor(ink);
