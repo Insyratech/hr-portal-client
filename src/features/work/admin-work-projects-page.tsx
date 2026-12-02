@@ -24,6 +24,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import {
   useCreateWorkProjectMutation,
   useGetEmployeesQuery,
+  useGetProjectMembersQuery,
   useGetProjectStatusUpdatesQuery,
   useGetWorkProjectsQuery,
   useSetProjectMembersMutation,
@@ -58,8 +59,12 @@ function ProjectDetailDialog({
   onAssignPeople: (projectId: string) => void;
 }) {
   const [tab, setTab] = useState<ProjectDetailTab>('overview');
-  const members = project?.members ?? [];
   const leadId = project?.leadEmployeeId ?? null;
+  const { data: membersData } = useGetProjectMembersQuery(project?.id ?? '', {
+    skip: !open || !project?.id || tab !== 'overview',
+  });
+  const members = membersData?.data.members ?? project?.members ?? [];
+  const pastMembers = membersData?.data.pastMembers ?? [];
   const { data: updatesData, isLoading: updatesLoading } = useGetProjectStatusUpdatesQuery(
     project?.id ?? '',
     { skip: !open || !project?.id || tab !== 'updates' },
@@ -116,6 +121,7 @@ function ProjectDetailDialog({
                 <div>
                   <ProjectMembersList
                     members={members}
+                    pastMembers={pastMembers}
                     leadEmployeeId={leadId}
                     leadName={project.leadName}
                   />
@@ -300,9 +306,13 @@ export function AdminWorkProjectsPage() {
     if (!editingId) return;
     const project = projects.find((row) => row.id === editingId);
     if (!project) return;
-    setEditMemberIds((project.members ?? []).map((member) => member.employeeId));
-    setEditLeadId(project.leadEmployeeId ?? '');
-  }, [editingId, projects]);
+    const activeIds = new Set(people.map((person) => person.id));
+    const memberIds = (project.members ?? []).map((member) => member.employeeId);
+    // Drop ids that are no longer in the active employee picker (inactive / soft-deleted).
+    setEditMemberIds(activeIds.size > 0 ? memberIds.filter((id) => activeIds.has(id)) : memberIds);
+    const leadId = project.leadEmployeeId ?? '';
+    setEditLeadId(leadId && (activeIds.size === 0 || activeIds.has(leadId)) ? leadId : '');
+  }, [editingId, projects, people]);
 
   function resetCreateForm() {
     setName('');
@@ -442,6 +452,7 @@ export function AdminWorkProjectsPage() {
             cell: (row) => (
               <ProjectMembersCountButton
                 project={{
+                  id: row.id,
                   name: row.name,
                   code: row.code,
                   leadEmployeeId: row.leadEmployeeId,

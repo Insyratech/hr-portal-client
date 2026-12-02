@@ -573,6 +573,7 @@ export function SuperAdminDashboard() {
               cell: (row) => (
                 <ProjectMembersCountButton
                   project={{
+                    id: row.id,
                     name: row.name,
                     code: row.code,
                     leadEmployeeId: row.leadEmployeeId,

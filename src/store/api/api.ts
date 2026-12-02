@@ -217,6 +217,7 @@ import type {
   ProjectMilestoneListItem,
   MilestoneHistoryEntry,
   WorkProjectMember,
+  WorkProjectPastMember,
   WorkDayBoard,
   WorkHistoryMonth,
   WeeklyWorkUpdateBoard,
@@ -2941,7 +2942,14 @@ export const api = createApi({
       }),
       invalidatesTags: ['Work'],
     }),
-    getProjectMembers: builder.query<ApiSuccess<{ projectId: string; members: WorkProjectMember[] }>, string>({
+    getProjectMembers: builder.query<
+      ApiSuccess<{
+        projectId: string;
+        members: WorkProjectMember[];
+        pastMembers: WorkProjectPastMember[];
+      }>,
+      string
+    >({
       query: (id) => `/api/v1/work/projects/${id}/members`,
       providesTags: ['Work'],
     }),
@@ -2950,6 +2958,7 @@ export const api = createApi({
         projectId: string;
         memberCount: number;
         members: WorkProjectMember[];
+        pastMembers: WorkProjectPastMember[];
         leadEmployeeId: string;
         leadName: string | null;
       }>,

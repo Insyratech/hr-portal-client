@@ -45,6 +45,7 @@ export function MemberProjectViewPage({ projectId }: { projectId: string }) {
             {project.code} · Lead · {project.leadName ?? 'Not assigned'} ·{' '}
             <ProjectMembersCountButton
               project={{
+                id: project.id,
                 name: project.name,
                 code: project.code,
                 leadEmployeeId: project.leadEmployeeId,

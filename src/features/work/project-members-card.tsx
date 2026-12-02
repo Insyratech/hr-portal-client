@@ -3,9 +3,11 @@
 import { useState, type ReactNode } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import type { WorkProjectMember } from '@/types/api';
+import { useGetProjectMembersQuery } from '@/store/api/api';
+import type { WorkProjectMember, WorkProjectPastMember } from '@/types/api';
 
 export type ProjectMembersCardProject = {
+  id?: string;
   name: string;
   code?: string;
   leadEmployeeId?: string | null;
@@ -13,6 +15,25 @@ export type ProjectMembersCardProject = {
   members: readonly WorkProjectMember[];
   memberCount?: number;
 };
+
+const LEFT_REASON_LABEL: Record<string, string> = {
+  manual_remove: 'Removed from project',
+  inactive_or_deleted: 'Left (inactive / deleted)',
+  employee_deactivate: 'Account deactivated',
+  employee_delete: 'Account deleted',
+  employee_projects_set: 'Assignments updated',
+};
+
+function formatLeftReason(reason: string | null): string {
+  if (!reason) return 'Left project';
+  return LEFT_REASON_LABEL[reason] ?? reason;
+}
+
+function formatShortDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
 
 /** Sorted roster with the lead first, then everyone else alphabetically. */
 export function orderedProjectMembers(
@@ -28,16 +49,44 @@ export function orderedProjectMembers(
   });
 }
 
+export function ProjectPastMembersList({
+  pastMembers,
+  emptyLabel = 'No past members recorded yet.',
+}: {
+  pastMembers: readonly WorkProjectPastMember[];
+  emptyLabel?: string;
+}) {
+  if (pastMembers.length === 0) {
+    return <p className="mt-2 text-sm text-muted">{emptyLabel}</p>;
+  }
+
+  return (
+    <ul className="mt-2 max-h-56 space-y-2 overflow-y-auto rounded border border-border bg-background p-3 shadow-card">
+      {pastMembers.map((member) => (
+        <li key={`${member.employeeId}-${member.leftAt}`} className="text-sm text-foreground">
+          <div className="flex items-start justify-between gap-3">
+            <span>{member.fullName}</span>
+            <span className="shrink-0 text-xs text-muted">{formatShortDate(member.leftAt)}</span>
+          </div>
+          <p className="mt-0.5 text-xs text-muted">{formatLeftReason(member.leftReason)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ProjectMembersList({
   members,
   leadEmployeeId,
   leadName,
+  pastMembers,
   emptyLabel = 'No members assigned yet.',
   compact = false,
 }: {
   members: readonly WorkProjectMember[];
   leadEmployeeId?: string | null;
   leadName?: string | null;
+  pastMembers?: readonly WorkProjectPastMember[];
   emptyLabel?: string;
   /** Skip the lead summary heading — use inside a section that already titles the roster. */
   compact?: boolean;
@@ -92,6 +141,12 @@ export function ProjectMembersList({
         <p className="text-xs uppercase tracking-[0.12em] text-muted">Members · {members.length}</p>
         {roster}
       </div>
+      {pastMembers ? (
+        <div>
+          <p className="text-xs uppercase tracking-[0.12em] text-muted">Past members · {pastMembers.length}</p>
+          <ProjectPastMembersList pastMembers={pastMembers} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -105,7 +160,13 @@ export function ProjectMembersDialog({
   onOpenChange: (open: boolean) => void;
   project: ProjectMembersCardProject | null;
 }) {
-  const count = project?.memberCount ?? project?.members.length ?? 0;
+  const projectId = project?.id ?? '';
+  const { data, isFetching } = useGetProjectMembersQuery(projectId, {
+    skip: !open || !projectId,
+  });
+  const members = data?.data.members ?? project?.members ?? [];
+  const pastMembers = data?.data.pastMembers ?? [];
+  const count = project?.memberCount ?? members.length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -118,10 +179,12 @@ export function ProjectMembersDialog({
               {project.code
                 ? `${project.code} · ${count} member${count === 1 ? '' : 's'}`
                 : `${count} member${count === 1 ? '' : 's'}`}
+              {isFetching ? ' · Refreshing…' : ''}
             </DialogDescription>
             <div className="mt-5">
               <ProjectMembersList
-                members={project.members}
+                members={members}
+                pastMembers={pastMembers}
                 leadEmployeeId={project.leadEmployeeId}
                 leadName={project.leadName}
               />

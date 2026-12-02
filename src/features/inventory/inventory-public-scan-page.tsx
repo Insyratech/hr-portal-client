@@ -1719,7 +1719,7 @@ function LabScanCard({
                       </option>
                     ))}
                   </select>
-                </div>
+              </div>
               ) : null}
 
               <div>

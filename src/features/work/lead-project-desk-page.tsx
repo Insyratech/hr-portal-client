@@ -12,7 +12,7 @@ import { LeadDailyWorkPanel } from '@/features/work/lead-daily-work-panel';
 import { LeadTeamRequestsPanel } from '@/features/work/lead-team-requests-panel';
 import { ProjectGoalsMilestonesManage } from '@/features/work/project-goals-milestones-manage';
 import { ProjectReportingChainSection } from '@/features/work/project-reporting-chain';
-import { ProjectMembersList } from '@/features/work/project-members-card';
+import { ProjectMembersList, ProjectPastMembersList } from '@/features/work/project-members-card';
 import { ProjectStatusUpdatesSection } from '@/features/work/project-status-updates';
 import { WorkDeskSection } from '@/features/work/work-desk-section';
 import { useToast } from '@/hooks/use-toast';
@@ -21,6 +21,7 @@ import {
   useApproveWorkPriorityMutation,
   useCreateProjectStatusUpdateMutation,
   useGetLeadProjectDeskQuery,
+  useGetProjectMembersQuery,
   useRequestWorkPriorityResubmitMutation,
 } from '@/store/api/api';
 import type { LeadDailyWorkEntry, ProjectUpdateTopic } from '@/types/api';
@@ -67,6 +68,7 @@ export function LeadProjectDeskPage({ projectId }: { projectId: string }) {
     projectId,
     date: weekDate,
   });
+  const { data: membersData } = useGetProjectMembersQuery(projectId);
   const [createUpdate, createState] = useCreateProjectStatusUpdateMutation();
   const [approveOne] = useApproveWorkPriorityMutation();
   const [requestResubmit] = useRequestWorkPriorityResubmitMutation();
@@ -206,12 +208,22 @@ export function LeadProjectDeskPage({ projectId }: { projectId: string }) {
         <ProjectGoalsMilestonesManage projectId={projectId} className="md:col-span-2" />
 
         <WorkDeskSection title={`Members · ${project.memberCount}`} bodyClassName="max-h-[28rem]">
-          <ProjectMembersList
-            members={project.members}
-            leadEmployeeId={project.leadEmployeeId}
-            leadName={project.leadName}
-            compact
-          />
+          <div className="space-y-4">
+            <ProjectMembersList
+              members={membersData?.data.members ?? project.members}
+              leadEmployeeId={project.leadEmployeeId}
+              leadName={project.leadName}
+              compact
+            />
+            {(membersData?.data.pastMembers.length ?? 0) > 0 ? (
+              <div>
+                <p className="text-xs uppercase tracking-[0.12em] text-muted">
+                  Past members · {membersData?.data.pastMembers.length}
+                </p>
+                <ProjectPastMembersList pastMembers={membersData?.data.pastMembers ?? []} />
+              </div>
+            ) : null}
+          </div>
         </WorkDeskSection>
 
         <LeadDailyWorkPanel

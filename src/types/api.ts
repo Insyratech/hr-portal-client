@@ -184,6 +184,14 @@ export type WorkProjectMember = {
   fullName: string;
 };
 
+export type WorkProjectPastMember = {
+  employeeId: string;
+  fullName: string;
+  joinedAt: string;
+  leftAt: string;
+  leftReason: string | null;
+};
+
 export type ProjectActiveMilestone = {
   id: string;
   name: string;
