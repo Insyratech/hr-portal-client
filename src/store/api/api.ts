@@ -180,6 +180,7 @@ import type {
   OrganizationSettings,
   PaymentDetails,
   PolicyAcknowledgementReport,
+  PayrollPreErpMonth,
   PayrollRun,
   PayrollRunDetail,
   ReportsOverview,
@@ -3455,6 +3456,17 @@ export const api = createApi({
       query: () => '/api/v1/payroll/imports',
       providesTags: ['PayrollRuns'],
     }),
+    getPayrollPreErpMonths: builder.query<
+      ApiSuccess<PayrollPreErpMonth[]>,
+      { financialYear?: string } | void
+    >({
+      query: (args) => {
+        const fy = args && 'financialYear' in args ? args.financialYear : undefined;
+        const qs = fy ? `?financialYear=${encodeURIComponent(fy)}` : '';
+        return `/api/v1/payroll/pre-erp-months${qs}`;
+      },
+      providesTags: ['PayrollRuns'],
+    }),
     getPayrollRun: builder.query<ApiSuccess<PayrollRunDetail>, string>({
       query: (id) => `/api/v1/payroll/runs/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'PayrollRuns', id }],
@@ -4879,6 +4891,7 @@ export const {
   useDeleteAttendanceImportMutation,
   useGetPayrollRunsQuery,
   useGetPayrollImportsQuery,
+  useGetPayrollPreErpMonthsQuery,
   useGetPayrollRunQuery,
   useGetPayrollPreviewQuery,
   useCalculatePayrollMutation,

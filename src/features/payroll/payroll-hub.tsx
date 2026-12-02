@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { Button } from '@/components/ui/button';
 import { PayrollCalculateDialog } from '@/features/payroll/payroll-calculate-dialog';
+import { PreErpYtdPanel } from '@/features/payroll/pre-erp-ytd-panel';
 import { useGetPayrollImportsQuery, useGetPayrollPreviewQuery, useGetPayrollRunsQuery } from '@/store/api/api';
 
 export function PayrollHub({
@@ -80,6 +81,7 @@ export function PayrollHub({
           Open a published month to view every employee salary slip. You can view, print, or save each slip as PDF.
         </p>
       )}
+      {canManage ? <PreErpYtdPanel /> : null}
       <Meta className="mb-3">{canManage ? 'Runs' : 'Published months'}</Meta>
       <DataTable
         columns={[

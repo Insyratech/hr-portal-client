@@ -1762,6 +1762,34 @@ export type ConfirmedPayrollImport = {
   payrollLocked: boolean;
 };
 
+/** Curated Apr–Aug history used for new-regime YTD (not published slips). */
+export type PayrollPreErpMonth = {
+  id: string;
+  employeeCode: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  financialYear: string;
+  period: string;
+  employer: 'insyra' | 'thirty_m';
+  includeInYtd: boolean;
+  basic: number;
+  da: number;
+  hra: number;
+  fuel: number;
+  incentives: number;
+  other: number;
+  professionalTax: number;
+  tds: number;
+  employeeWelfare: number;
+  kpi: number;
+  otherDeductions: number;
+  lopAmount: number;
+  gross: number;
+  sourceNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type PayrollCompensationParts = {
   basic: number;
   da: number;
