@@ -29,8 +29,9 @@ export function PayrollHub({
     skip: !prepareImportId,
   });
 
+  // HR / viewers need PARTIALLY_PUBLISHED months too (salary for released slips).
   const publishedRuns = (runData?.data ?? []).filter((row) =>
-    canManage ? true : row.status === 'PUBLISHED',
+    canManage ? true : row.status === 'PUBLISHED' || row.status === 'PARTIALLY_PUBLISHED',
   );
 
   return (
@@ -78,7 +79,8 @@ export function PayrollHub({
         </section>
       ) : (
         <p className="mb-8 text-sm text-muted">
-          Open a published month to view every employee salary slip. You can view, print, or save each slip as PDF.
+          Open a published or partially published month to view released salary slips. You can view, print, or
+          save each slip as PDF. Held (not yet published) employees stay hidden until GM releases them.
         </p>
       )}
       {canManage ? <PreErpYtdPanel /> : null}
@@ -118,7 +120,7 @@ export function PayrollHub({
         emptyDescription={
           canManage
             ? 'Calculate a confirmed month to create slips.'
-            : 'Published payroll months appear here after GM publishes.'
+            : 'Months appear here after GM publishes slips (including partial publish).'
         }
       />
       <PayrollCalculateDialog
