@@ -1,7 +1,7 @@
 'use client';
 
 import type { SalarySlip } from '@/types/api';
-import { formatInr } from '@/features/payroll/format';
+import { formatFinancialYearLong, formatInr } from '@/features/payroll/format';
 
 const cell = 'border border-black';
 const head = 'border border-black bg-neutral-50';
@@ -65,12 +65,25 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
               <p className="mt-0.5 text-[11px] font-bold text-black">{slip.companyName}</p>
             </td>
           </tr>
+        </tbody>
+      </table>
+
+      <table className="w-full table-fixed border-collapse">
+        <colgroup>
+          <col className="w-1/3" />
+          <col className="w-1/3" />
+          <col className="w-1/3" />
+        </colgroup>
+        <tbody>
           <tr>
             <td className={`${th} text-center text-[10px] font-bold uppercase tracking-wide`}>
               Salary slip
             </td>
             <td className={`${th} text-center text-[10px] font-semibold`}>
-              Month · {slip.monthLabel} · FY {snap.financialYear} · New regime
+              Month - {slip.monthLabel}
+            </td>
+            <td className={`${th} text-center text-[10px] font-semibold`}>
+              FY : {formatFinancialYearLong(snap.financialYear)}
             </td>
           </tr>
         </tbody>
@@ -301,19 +314,7 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
         </tbody>
       </table>
 
-      <div className="mt-0.5 flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 text-[8px] leading-tight text-neutral-600">
-        {snap.ytd.slipCount === 0 ? (
-          <p>
-            YTD = ₹0 — no published slips in FY {snap.financialYear} before {slip.monthLabel}.
-          </p>
-        ) : (
-          <p>
-            YTD from {snap.ytd.slipCount} published slip(s) in FY {snap.financialYear}:{' '}
-            {snap.ytd.periods.join(', ')}.
-          </p>
-        )}
-      </div>
-      <p className="mt-1 text-[8px] leading-tight text-neutral-600">
+      <p className="mt-1 text-[8px] font-semibold leading-tight text-black">
         * This is a computer generated statement and does not require signature.
       </p>
     </article>

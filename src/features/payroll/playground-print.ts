@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import type { PayslipPlaygroundPreview } from '@/types/api';
-import { formatInr } from '@/features/payroll/format';
+import { formatFinancialYearLong, formatInr } from '@/features/payroll/format';
 
 /** Helvetica has no ₹ glyph — use plain en-IN amounts in the vector PDF. */
 function formatInrPdf(value: number): string {
@@ -75,7 +75,8 @@ function styles(): string {
     .company-name { margin: 1px 0 0; font-size: 10px; font-weight: 700; }
     .addr { margin: 0; white-space: pre-line; font-size: 8px; color: #222; line-height: 1.2; }
     .note { margin: 1px 0 0; font-size: 7.5px; color: #555; line-height: 1.2; }
-    .foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
+    .note-signature { margin: 4px 0 0; font-size: 7.5px; color: #000; font-weight: 600; line-height: 1.2; text-align: left; }
+    .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
     @page { size: A4 portrait; margin: 8mm; }
     @media print {
       .no-print { display: none !important; }
@@ -150,9 +151,15 @@ function sheetHtml(preview: PayslipPlaygroundPreview): string {
             <p class="company-name">${esc(preview.company.name)}</p>
           </td>
         </tr>
+      </table>
+      <table>
+        <colgroup>
+          <col style="width:33.33%" /><col style="width:33.33%" /><col style="width:33.34%" />
+        </colgroup>
         <tr>
           <th class="center">${esc(preview.documentTitle ?? 'Salary slip · playground')}</th>
-          <th class="center">Month · ${esc(preview.monthLabel)} · FY ${esc(preview.financialYear)} · New regime</th>
+          <th class="center">Month - ${esc(preview.monthLabel)}</th>
+          <th class="center">FY : ${esc(formatFinancialYearLong(preview.financialYear))}</th>
         </tr>
       </table>
       <table>
@@ -228,21 +235,12 @@ function sheetHtml(preview: PayslipPlaygroundPreview): string {
         <tr><th colspan="2">Income tax · New regime · FY ${esc(preview.financialYear)}</th></tr>
         ${taxRows}
       </table>
-      <div class="foot">
-        <p class="note" style="margin:0">
-          ${
-            preview.ytd.slipCount === 0
-              ? `YTD = ₹0 — no published slips in FY ${esc(preview.financialYear)} before ${esc(preview.monthLabel)}.`
-              : `YTD from ${preview.ytd.slipCount} published slip(s) in FY ${esc(preview.financialYear)}: ${esc(preview.ytd.periods.join(', '))}.`
-          }
-        </p>
-        ${
-          preview.ephemeral !== false
-            ? '<p class="note" style="margin:0;text-align:right">Ephemeral preview — not a published payslip.</p>'
-            : ''
-        }
-      </div>
-      <p class="note" style="margin-top:4px;text-align:left">* This is a computer generated statement and does not require signature.</p>
+      ${
+        preview.ephemeral !== false
+          ? '<div class="foot"><p class="note" style="margin:0;text-align:right">Ephemeral preview — not a published payslip.</p></div>'
+          : ''
+      }
+      <p class="note-signature">* This is a computer generated statement and does not require signature.</p>
     </div>
   `;
 }
@@ -350,6 +348,7 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   ];
   const twoCol = [contentW * 0.72, contentW * 0.28];
   const infoCol = [half, half];
+  const titleCol = [contentW / 3, contentW / 3, contentW / 3];
   const fourCol = [contentW / 4, contentW / 4, contentW / 4, contentW / 4];
   const fiveCol = [contentW * 0.44, contentW * 0.14, contentW * 0.14, contentW * 0.14, contentW * 0.14];
   const rh = 4.2;
@@ -392,13 +391,19 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
         fill: true,
       },
       {
-        text: `Month · ${preview.monthLabel} · FY ${preview.financialYear} · New regime`,
+        text: `Month - ${preview.monthLabel}`,
+        align: 'center',
+        bold: true,
+        fill: true,
+      },
+      {
+        text: `FY : ${formatFinancialYearLong(preview.financialYear)}`,
         align: 'center',
         bold: true,
         fill: true,
       },
     ],
-    infoCol,
+    titleCol,
     rhHead,
   );
 
@@ -569,14 +574,16 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   }
 
   ensureSpace(10);
-  setFont(false, 7);
-  pdf.setTextColor('#555555');
   if (preview.ephemeral !== false) {
+    setFont(false, 7);
+    pdf.setTextColor('#555555');
     pdf.text('Ephemeral preview — not a published payslip.', x0 + contentW, y + 4, { align: 'right' });
+    pdf.setTextColor(ink);
+    y += 5;
   }
-  y += 5;
-  pdf.text('* This is a computer generated statement and does not require signature.', x0, y + 3);
+  setFont(true, 7);
   pdf.setTextColor(ink);
+  pdf.text('* This is a computer generated statement and does not require signature.', x0, y + 3);
 
   // Outer border on every page
   const pages = pdf.getNumberOfPages();
