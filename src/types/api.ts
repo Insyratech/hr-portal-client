@@ -2129,6 +2129,15 @@ export type SalarySlip = {
   slipFormat: SalarySlipFormat;
   /** Present when slipFormat is new_regime (frozen at calculate). */
   regimeSnapshot: SalarySlipRegimeSnapshot | null;
+  /** When set, employee can see this slip. */
+  publishedAt: string | null;
+  published: boolean;
+};
+
+export type PublishPayrollInput = {
+  runId: string;
+  /** Omit or empty = publish all unpublished slips in the run. */
+  slipIds?: string[];
 };
 
 export type PayrollRunDetail = {

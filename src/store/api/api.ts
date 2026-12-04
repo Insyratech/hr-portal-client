@@ -3478,8 +3478,15 @@ export const api = createApi({
       query: (body) => ({ url: '/api/v1/payroll/calculate', method: 'POST', body }),
       invalidatesTags: ['PayrollRuns'],
     }),
-    publishPayroll: builder.mutation<ApiSuccess<PayrollRunDetail>, string>({
-      query: (id) => ({ url: `/api/v1/payroll/runs/${id}/publish`, method: 'POST' }),
+    publishPayroll: builder.mutation<
+      ApiSuccess<PayrollRunDetail>,
+      { id: string; slipIds?: string[] }
+    >({
+      query: ({ id, slipIds }) => ({
+        url: `/api/v1/payroll/runs/${id}/publish`,
+        method: 'POST',
+        body: slipIds?.length ? { slipIds } : {},
+      }),
       invalidatesTags: ['PayrollRuns', 'Notifications'],
     }),
     getMyPayslips: builder.query<ApiSuccess<SalarySlip[]>, void>({

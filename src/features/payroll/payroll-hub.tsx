@@ -91,8 +91,14 @@ export function PayrollHub({
             header: 'Status',
             cell: (row) => (
               <StatusBadge
-                status={row.status === 'PUBLISHED' ? 'approved' : row.status === 'CALCULATED' ? 'pending' : 'rejected'}
-                label={row.status}
+                status={
+                  row.status === 'PUBLISHED'
+                    ? 'approved'
+                    : row.status === 'CALCULATED' || row.status === 'PARTIALLY_PUBLISHED'
+                      ? 'pending'
+                      : 'rejected'
+                }
+                label={row.status.replaceAll('_', ' ')}
               />
             ),
           },
