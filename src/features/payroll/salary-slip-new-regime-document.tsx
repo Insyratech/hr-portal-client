@@ -1,7 +1,12 @@
 'use client';
 
 import type { SalarySlip } from '@/types/api';
-import { formatFinancialYearLong, formatInr } from '@/features/payroll/format';
+import {
+  formatFinancialYearLong,
+  formatInr,
+  formatPayrollDays,
+  sanitizePayrollDaysInLabel,
+} from '@/features/payroll/format';
 
 const cell = 'border border-black';
 const head = 'border border-black bg-neutral-50';
@@ -130,8 +135,8 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
           <tr>
             <td className={td}>Calendar days: {snap.attendance.calendarDays}</td>
             <td className={td}>Working / paid days: {snap.attendance.workingDays}</td>
-            <td className={td}>Non-working: {snap.attendance.nonWorkingDays}</td>
-            <td className={td}>LOP: {snap.attendance.lopDays}</td>
+            <td className={td}>Non-working: {formatPayrollDays(snap.attendance.nonWorkingDays)}</td>
+            <td className={td}>LOP: {formatPayrollDays(snap.attendance.lopDays)}</td>
           </tr>
         </tbody>
       </table>
@@ -169,10 +174,14 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
             const ded = snap.deductions[i];
             return (
               <tr key={i}>
-                <td className={td}>{earn?.label ?? ''}</td>
+                <td className={td}>
+                  {earn ? sanitizePayrollDaysInLabel(earn.label) : ''}
+                </td>
                 {earn ? <MoneyCell value={earn.amount} /> : <td className={td} />}
                 {earn ? <MoneyCell value={earn.ytd} /> : <td className={td} />}
-                <td className={td}>{ded?.label ?? ''}</td>
+                <td className={td}>
+                  {ded ? sanitizePayrollDaysInLabel(ded.label) : ''}
+                </td>
                 {ded ? <MoneyCell value={ded.amount} /> : <td className={td} />}
                 {ded ? <MoneyCell value={ded.ytd} /> : <td className={td} />}
               </tr>

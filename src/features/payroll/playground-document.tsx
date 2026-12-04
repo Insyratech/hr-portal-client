@@ -1,7 +1,12 @@
 'use client';
 
 import type { PayslipPlaygroundPreview } from '@/types/api';
-import { formatFinancialYearLong, formatInr } from '@/features/payroll/format';
+import {
+  formatFinancialYearLong,
+  formatInr,
+  formatPayrollDays,
+  sanitizePayrollDaysInLabel,
+} from '@/features/payroll/format';
 
 /** Compact A4-oriented slip: tight cells, fixed column ratios, no stretched gaps. */
 const cell = 'border border-black';
@@ -119,8 +124,8 @@ export function PayslipPlaygroundDocument({ preview }: { preview: PayslipPlaygro
           <tr>
             <td className={td}>Calendar days: {preview.attendance.calendarDays}</td>
             <td className={td}>Working / paid days: {preview.attendance.workingDays}</td>
-            <td className={td}>Non-working: {preview.attendance.nonWorkingDays}</td>
-            <td className={td}>LOP: {preview.attendance.lopDays}</td>
+            <td className={td}>Non-working: {formatPayrollDays(preview.attendance.nonWorkingDays)}</td>
+            <td className={td}>LOP: {formatPayrollDays(preview.attendance.lopDays)}</td>
           </tr>
         </tbody>
       </table>
@@ -158,10 +163,14 @@ export function PayslipPlaygroundDocument({ preview }: { preview: PayslipPlaygro
             const ded = preview.deductions[i];
             return (
               <tr key={i}>
-                <td className={td}>{earn?.label ?? ''}</td>
+                <td className={td}>
+                  {earn ? sanitizePayrollDaysInLabel(earn.label) : ''}
+                </td>
                 {earn ? <MoneyCell value={earn.amount} /> : <td className={td} />}
                 {earn ? <MoneyCell value={earn.ytd} /> : <td className={td} />}
-                <td className={td}>{ded?.label ?? ''}</td>
+                <td className={td}>
+                  {ded ? sanitizePayrollDaysInLabel(ded.label) : ''}
+                </td>
                 {ded ? <MoneyCell value={ded.amount} /> : <td className={td} />}
                 {ded ? <MoneyCell value={ded.ytd} /> : <td className={td} />}
               </tr>

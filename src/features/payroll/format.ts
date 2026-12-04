@@ -9,3 +9,22 @@ export function formatFinancialYearLong(fy: string): string {
   if (!match) return fy;
   return `${match[1]}-20${match[2]}`;
 }
+
+/** Days for slip labels: 8 → "8", 8.5 → "8.5" (never "8."). */
+export function formatPayrollDays(value: number): string {
+  const n = Math.round(Math.max(0, value) * 100) / 100;
+  if (Number.isInteger(n)) return String(n);
+  return String(n);
+}
+
+/**
+ * Fix frozen snapshot labels like `Loss of Pay (8. days)` → `Loss of Pay (8 days)`.
+ * Also normalizes `(8.0 days)` / `(8.50 days)`.
+ */
+export function sanitizePayrollDaysInLabel(label: string): string {
+  return label.replace(/\(([-+]?\d+(?:\.\d+)?)(\s*days?)\)/gi, (_match, raw: string, unit: string) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return `(${raw}${unit})`;
+    return `(${formatPayrollDays(n)}${unit})`;
+  });
+}

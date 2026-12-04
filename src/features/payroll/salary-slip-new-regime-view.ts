@@ -1,3 +1,4 @@
+import { sanitizePayrollDaysInLabel } from '@/features/payroll/format';
 import type { PayslipPlaygroundPreview, SalarySlip } from '@/types/api';
 
 /** Map a published new-regime slip into the shared portrait renderer shape. */
@@ -35,8 +36,11 @@ export function salarySlipToNewRegimePreview(slip: SalarySlip): PayslipPlaygroun
       ifsc: slip.ifscMasked,
     },
     attendance: snap.attendance,
-    earnings: snap.earnings,
-    deductions: snap.deductions,
+    earnings: snap.earnings.map((row) => ({ ...row, label: sanitizePayrollDaysInLabel(row.label) })),
+    deductions: snap.deductions.map((row) => ({
+      ...row,
+      label: sanitizePayrollDaysInLabel(row.label),
+    })),
     gross: slip.gross,
     grossYtd: snap.grossYtd,
     dailyRate: slip.dailyRate,
