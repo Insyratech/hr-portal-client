@@ -4006,6 +4006,10 @@ export const api = createApi({
       }),
       invalidatesTags: ['InventoryLab'],
     }),
+    deleteInventoryLabActivity: builder.mutation<ApiSuccess<{ id: string }>, string>({
+      query: (id) => ({ url: `/api/v1/inventory/lab/activities/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['InventoryLab'],
+    }),
     getInventoryLabGelChart: builder.query<ApiSuccess<InventoryLabGelChart>, string>({
       query: (activityId) => `/api/v1/inventory/lab/activities/${encodeURIComponent(activityId)}/gel`,
       providesTags: (_r, _e, activityId) => [{ type: 'InventoryLab', id: `gel-${activityId}` }],
@@ -4969,6 +4973,7 @@ export const {
   useGetInventoryLabActivitiesQuery,
   useCreateInventoryLabActivityMutation,
   useUpdateInventoryLabActivityMutation,
+  useDeleteInventoryLabActivityMutation,
   useGetInventoryLabGelChartQuery,
   useUpdateInventoryLabGelComponentsMutation,
   useGetInventoryLabRecipesQuery,

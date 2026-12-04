@@ -24,6 +24,7 @@ import { PERMISSIONS } from '@/types/permissions';
 import {
   useCreateInventoryLabActivityMutation,
   useCreateInventoryLabRecipeMutation,
+  useDeleteInventoryLabActivityMutation,
   useDeleteInventoryLabRecipeMutation,
   useGetInventoryCatalogQuery,
   useGetInventoryLabActivitiesQuery,
@@ -135,6 +136,7 @@ export function InventoryLabRecipesPage() {
 
   const [createActivity, { isLoading: creatingActivity }] = useCreateInventoryLabActivityMutation();
   const [updateActivity, { isLoading: updatingActivity }] = useUpdateInventoryLabActivityMutation();
+  const [deleteActivity, { isLoading: deletingActivity }] = useDeleteInventoryLabActivityMutation();
   const [createRecipe, { isLoading: creatingRecipe }] = useCreateInventoryLabRecipeMutation();
   const [updateRecipe, { isLoading: updatingRecipe }] = useUpdateInventoryLabRecipeMutation();
   const [deleteRecipe, { isLoading: deletingRecipe }] = useDeleteInventoryLabRecipeMutation();
@@ -231,6 +233,23 @@ export function InventoryLabRecipesPage() {
       toast.success(activity.status === 'active' ? 'Work type deactivated.' : 'Work type activated.');
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to update work type.'));
+    }
+  }
+
+  async function onDeleteActivity(activity: InventoryLabActivity) {
+    if (
+      !window.confirm(
+        `Delete work type “${activity.name}”? Its methods/recipes will also be removed. This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await deleteActivity(activity.id).unwrap();
+      setSelectedActivityId((current) => (current === activity.id ? '' : current));
+      toast.success('Work type deleted.');
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to delete work type.'));
     }
   }
 
@@ -443,15 +462,28 @@ export function InventoryLabRecipesPage() {
             ))}
           </div>
           {selectedActivity ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => void onToggleActivity(selectedActivity)}
-            >
-              {selectedActivity.status === 'active' ? 'Deactivate' : 'Activate'}
-            </Button>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled={updatingActivity || deletingActivity}
+                onClick={() => void onToggleActivity(selectedActivity)}
+              >
+                {selectedActivity.status === 'active' ? 'Deactivate' : 'Activate'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full"
+                disabled={updatingActivity || deletingActivity}
+                onClick={() => void onDeleteActivity(selectedActivity)}
+              >
+                {deletingActivity ? 'Deleting…' : 'Delete'}
+              </Button>
+            </div>
           ) : null}
         </aside>
 
