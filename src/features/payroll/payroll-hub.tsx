@@ -40,7 +40,7 @@ export function PayrollHub({
         <section className="mb-10">
           <Meta className="mb-3">Confirmed attendance</Meta>
           <p className="mb-4 text-sm text-muted">
-            Calculate after the month is confirmed. Review Basic, Bonus/Variable, other allowance, and deductions, then calculate.
+            Calculate after the month is confirmed. Review Basic, Incentive/Variable Pay, other allowance, and deductions, then calculate.
             Publish when the preview looks right. Employees then see the slip only — they cannot change it.
           </p>
           <DataTable

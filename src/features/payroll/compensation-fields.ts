@@ -32,7 +32,7 @@ export const PAYROLL_EDITABLE_FIELDS = [
 export const NEW_REGIME_EDITABLE_FIELDS = [
   { key: 'basic', label: 'Basic' },
   { key: 'other', label: 'Other allowance' },
-  { key: 'incentives', label: 'Bonus / Variable' },
+  { key: 'incentives', label: 'Incentive/Variable Pay' },
   { key: 'professionalTax', label: 'Professional tax' },
   { key: 'employeeWelfare', label: 'Employee welfare' },
   { key: 'otherDeductions', label: 'Other deductions' },

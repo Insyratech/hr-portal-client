@@ -421,7 +421,7 @@ export function PayslipPlaygroundPage() {
             />
             <Field
               id="incentives"
-              label="Bonus / Variable"
+              label="Incentive/Variable Pay"
               value={form.incentives}
               onChange={(v) => patch('incentives', v)}
             />
