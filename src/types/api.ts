@@ -1796,6 +1796,8 @@ export type PayrollCompensationParts = {
   hra: number;
   fuel: number;
   incentives: number;
+  /** Calculate-time only; folded into other allowance on new-regime slips. */
+  shiftAllowance?: number;
   other: number;
   professionalTax: number;
   tds: number;
@@ -1863,7 +1865,7 @@ export type SalarySlipRegimeSnapshot = {
   financialYear: string;
   taxRegime: 'new';
   netInWords: string;
-  tdsSource: 'manual';
+  tdsSource: 'manual' | 'computed' | 'override';
   attendance: {
     calendarDays: number;
     workingDays: number;

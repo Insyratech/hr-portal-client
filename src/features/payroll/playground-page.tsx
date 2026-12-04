@@ -10,6 +10,7 @@ import { PageLoading } from '@/components/ui/page-loading';
 import { StatusMessage } from '@/components/ui/status-message';
 import { toNumber } from '@/features/payroll/compensation-fields';
 import { formatInr } from '@/features/payroll/format';
+import { applyBasicChange } from '@/features/payroll/new-structure';
 import { PayslipPlaygroundDocument } from '@/features/payroll/playground-document';
 import { downloadPayslipPlaygroundPdf, printPayslipPlayground } from '@/features/payroll/playground-print';
 import { useToast } from '@/hooks/use-toast';
@@ -30,6 +31,7 @@ type FormState = {
   workingDays: string;
   lopDays: string;
   basic: string;
+  /** Stored as Special Allowance (maps to da column). */
   da: string;
   hra: string;
   fuel: string;
@@ -62,7 +64,7 @@ function formFromSeed(seed: PayslipPlaygroundSeed): FormState {
     basic: String(seed.compensation.basic),
     da: String(seed.compensation.da),
     hra: String(seed.compensation.hra),
-    fuel: String(seed.compensation.fuel),
+    fuel: '0',
     incentives: String(seed.compensation.incentives),
     other: String(seed.compensation.other),
     professionalTax: String(seed.compensation.professionalTax),
@@ -227,7 +229,36 @@ export function PayslipPlaygroundPage() {
   }, [form]);
 
   function patch(key: keyof FormState, value: string | boolean) {
-    setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
+    setForm((prev) => {
+      if (!prev) return prev;
+      if (key === 'basic' && typeof value === 'string') {
+        const next = applyBasicChange(
+          {
+            basic: toNumber(prev.basic),
+            da: toNumber(prev.da),
+            hra: toNumber(prev.hra),
+            fuel: 0,
+            incentives: toNumber(prev.incentives),
+            other: toNumber(prev.other),
+            professionalTax: toNumber(prev.professionalTax),
+            tds: 0,
+            employeeWelfare: toNumber(prev.employeeWelfare),
+            kpi: 0,
+            otherDeductions: toNumber(prev.otherDeductions),
+          },
+          toNumber(value),
+        );
+        return {
+          ...prev,
+          basic: String(next.basic),
+          hra: String(next.hra),
+          da: String(next.da),
+          fuel: '0',
+          incentives: String(next.incentives),
+        };
+      }
+      return { ...prev, [key]: value };
+    });
     setPreview(null);
   }
 
@@ -374,16 +405,36 @@ export function PayslipPlaygroundPage() {
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Earnings</p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field id="basic" label="Basic" value={form.basic} onChange={(v) => patch('basic', v)} />
-            <Field id="da" label="DA" value={form.da} onChange={(v) => patch('da', v)} />
-            <Field id="hra" label="HRA" value={form.hra} onChange={(v) => patch('hra', v)} />
-            <Field id="fuel" label="Fuel" value={form.fuel} onChange={(v) => patch('fuel', v)} />
+            <Field
+              id="hra"
+              label="HRA (auto 50% of Basic)"
+              value={form.hra}
+              onChange={(v) => patch('hra', v)}
+              disabled
+            />
+            <Field
+              id="da"
+              label="Special allowance (auto)"
+              value={form.da}
+              onChange={(v) => patch('da', v)}
+              disabled
+            />
             <Field
               id="incentives"
-              label="Incentives"
+              label="Bonus / Variable"
               value={form.incentives}
               onChange={(v) => patch('incentives', v)}
             />
-            <Field id="other" label="Other" value={form.other} onChange={(v) => patch('other', v)} />
+            <Field
+              id="other"
+              label="Other allowance"
+              value={form.other}
+              onChange={(v) => patch('other', v)}
+            />
+            <div className="space-y-1 text-sm text-muted">
+              <Label>PF Employee</Label>
+              <p className="rounded border border-border px-3 py-2">0.00 (fixed for now)</p>
+            </div>
           </div>
 
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Deductions</p>

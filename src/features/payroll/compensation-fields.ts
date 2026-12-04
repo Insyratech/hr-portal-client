@@ -1,4 +1,5 @@
 import type { PayrollCompensationParts } from '@/types/api';
+import { seedNewRegimeFromLegacy } from '@/features/payroll/new-structure';
 
 export const PAYROLL_FIXED_EARNINGS = [
   { key: 'basic', label: 'Basic' },
@@ -9,6 +10,7 @@ export const PAYROLL_FIXED_EARNINGS = [
 
 export const PAYROLL_VARIABLE_EARNINGS = [
   { key: 'incentives', label: 'Incentives' },
+  { key: 'shiftAllowance', label: 'Shift allowance' },
   { key: 'other', label: 'Other earnings' },
 ] as const satisfies ReadonlyArray<{ key: keyof PayrollCompensationParts; label: string }>;
 
@@ -26,6 +28,16 @@ export const PAYROLL_EDITABLE_FIELDS = [
   ...PAYROLL_VARIABLE_DEDUCTIONS,
 ] as const;
 
+/** New-regime calculate inputs (HRA/Special derived; TDS auto; PF=0; KPI removed). */
+export const NEW_REGIME_EDITABLE_FIELDS = [
+  { key: 'basic', label: 'Basic' },
+  { key: 'other', label: 'Other allowance' },
+  { key: 'incentives', label: 'Bonus / Variable' },
+  { key: 'professionalTax', label: 'Professional tax' },
+  { key: 'employeeWelfare', label: 'Employee welfare' },
+  { key: 'otherDeductions', label: 'Other deductions' },
+] as const satisfies ReadonlyArray<{ key: keyof PayrollCompensationParts; label: string }>;
+
 export type PayrollEditableKey = (typeof PAYROLL_EDITABLE_FIELDS)[number]['key'];
 
 export type PayrollEditableValues = Pick<PayrollCompensationParts, PayrollEditableKey> & {
@@ -42,6 +54,7 @@ export function editableFromCompensation(
     hra: compensation.hra,
     fuel: compensation.fuel,
     incentives: compensation.incentives,
+    shiftAllowance: compensation.shiftAllowance ?? 0,
     other: compensation.other,
     professionalTax: compensation.professionalTax,
     tds: compensation.tds,
@@ -50,6 +63,17 @@ export function editableFromCompensation(
     otherDeductions: compensation.otherDeductions,
     workingDays,
   };
+}
+
+export function editableFromCompensationForFormat(
+  compensation: PayrollCompensationParts,
+  workingDays: number,
+  slipFormat: 'legacy' | 'new_regime',
+): PayrollEditableValues {
+  if (slipFormat === 'new_regime') {
+    return seedNewRegimeFromLegacy(compensation, workingDays);
+  }
+  return editableFromCompensation(compensation, workingDays);
 }
 
 export function toNumber(value: string): number {

@@ -10,26 +10,33 @@ import { StatusMessage } from '@/components/ui/status-message';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import {
-  editableFromCompensation,
+  editableFromCompensationForFormat,
+  NEW_REGIME_EDITABLE_FIELDS,
   PAYROLL_EDITABLE_FIELDS,
   toNumber,
   type PayrollEditableKey,
   type PayrollEditableValues,
 } from '@/features/payroll/compensation-fields';
+import { applyBasicChange, deriveAllowancesFromBasic } from '@/features/payroll/new-structure';
 import type { PayrollPreviewEmployee, SalarySlipFormat } from '@/types/api';
 import { useCalculatePayrollMutation, useGetPayrollPreviewQuery } from '@/store/api/api';
 
 type DraftRow = PayrollEditableValues;
 
-function initDraft(employees: PayrollPreviewEmployee[], calendarDays: number): Record<string, DraftRow> {
+function initDraft(
+  employees: PayrollPreviewEmployee[],
+  calendarDays: number,
+  slipFormat: SalarySlipFormat,
+): Record<string, DraftRow> {
   const next: Record<string, DraftRow> = {};
   for (const employee of employees) {
     if (!employee.compensation) continue;
     const suggested =
       employee.suggestedWorkingDays > 0 ? employee.suggestedWorkingDays : calendarDays;
-    next[employee.employeeId] = editableFromCompensation(
+    next[employee.employeeId] = editableFromCompensationForFormat(
       employee.compensation,
       Math.min(suggested, calendarDays),
+      slipFormat,
     );
   }
   return next;
@@ -57,21 +64,37 @@ export function PayrollCalculateDialog({
 
   const preview = data?.data;
   const readyCount = useMemo(() => (preview?.employees ?? []).filter((row) => row.ready).length, [preview]);
+  const moneyFields =
+    slipFormat === 'new_regime' ? NEW_REGIME_EDITABLE_FIELDS : PAYROLL_EDITABLE_FIELDS;
 
   useEffect(() => {
     if (!preview) return;
-    setDraft(initDraft(preview.employees, preview.calendarDays));
     setSlipFormat('new_regime');
+    setDraft(initDraft(preview.employees, preview.calendarDays, 'new_regime'));
   }, [preview]);
 
+  function changeSlipFormat(next: SalarySlipFormat) {
+    setSlipFormat(next);
+    if (!preview) return;
+    setDraft(initDraft(preview.employees, preview.calendarDays, next));
+  }
+
   function setMoneyField(employeeId: string, key: PayrollEditableKey, value: string) {
-    setDraft((current) => ({
-      ...current,
-      [employeeId]: {
-        ...current[employeeId],
-        [key]: toNumber(value),
-      },
-    }));
+    const amount = toNumber(value);
+    setDraft((current) => {
+      const row = current[employeeId];
+      if (!row) return current;
+      if (slipFormat === 'new_regime' && key === 'basic') {
+        return { ...current, [employeeId]: applyBasicChange(row, amount) };
+      }
+      return {
+        ...current,
+        [employeeId]: {
+          ...row,
+          [key]: amount,
+        },
+      };
+    });
   }
 
   function setWorkingDays(employeeId: string, value: string, calendarDays: number) {
@@ -103,15 +126,36 @@ export function PayrollCalculateDialog({
     }
     const adjustments = preview.employees
       .filter((row) => row.ready)
-      .map((row) => ({
-        employeeId: row.employeeId,
-        ...draft[row.employeeId],
-      }));
+      .map((row) => {
+        const values = draft[row.employeeId];
+        if (slipFormat === 'new_regime') {
+          const { hra, specialAllowance } = deriveAllowancesFromBasic(values.basic);
+          return {
+            employeeId: row.employeeId,
+            workingDays: values.workingDays,
+            basic: values.basic,
+            hra,
+            da: specialAllowance,
+            fuel: 0,
+            incentives: values.incentives,
+            other: values.other,
+            shiftAllowance: 0,
+            professionalTax: values.professionalTax,
+            employeeWelfare: values.employeeWelfare,
+            otherDeductions: values.otherDeductions,
+            kpi: 0,
+          };
+        }
+        return {
+          employeeId: row.employeeId,
+          ...values,
+        };
+      });
     try {
       const result = await calculate({ importId, slipFormat, adjustments }).unwrap();
       toast.success(
         slipFormat === 'new_regime'
-          ? 'Payroll calculated with new-regime slips. Review before publishing.'
+          ? 'Payroll calculated with new-structure slips. Review before publishing.'
           : 'Payroll calculated with legacy slips. Review before publishing.',
       );
       onOpenChange(false);
@@ -148,7 +192,8 @@ export function PayrollCalculateDialog({
             <fieldset className="rounded border border-border p-3">
               <legend className="px-1 text-sm font-medium">Salary slip format</legend>
               <p className="mb-3 text-xs text-muted">
-                Choose the layout for this run. Past published slips keep their original format.
+                Choose the layout for this run. Past published slips (Sep/Oct) keep their original
+                format.
               </p>
               <div className="flex flex-col gap-2 text-sm">
                 <label className="flex items-start gap-2">
@@ -158,13 +203,14 @@ export function PayrollCalculateDialog({
                     className="mt-1"
                     checked={slipFormat === 'new_regime'}
                     disabled={calculating}
-                    onChange={() => setSlipFormat('new_regime')}
+                    onChange={() => changeSlipFormat('new_regime')}
                   />
                   <span>
-                    <span className="font-medium">New regime (recommended)</span>
+                    <span className="font-medium">New structure (recommended)</span>
                     <span className="mt-0.5 block text-xs text-muted">
-                      Portrait slip with YTD, leave balances, and new-regime tax section. TDS stays
-                      manual (usually ₹0 under rebate).
+                      Fixed 80% (Basic / HRA / Special) + Variable 20% default. Other allowance,
+                      PT, welfare, and other deductions are editable. TDS from rebate; LOP from
+                      attendance; PF = 0; KPI removed. Sep/Oct published slips stay unchanged.
                     </span>
                   </span>
                 </label>
@@ -175,12 +221,12 @@ export function PayrollCalculateDialog({
                     className="mt-1"
                     checked={slipFormat === 'legacy'}
                     disabled={calculating}
-                    onChange={() => setSlipFormat('legacy')}
+                    onChange={() => changeSlipFormat('legacy')}
                   />
                   <span>
                     <span className="font-medium">Legacy</span>
                     <span className="mt-0.5 block text-xs text-muted">
-                      Previous landscape salary slip (same as earlier months).
+                      Previous landscape salary slip (Basic / DA / HRA / Fuel).
                     </span>
                   </span>
                 </label>
@@ -188,7 +234,9 @@ export function PayrollCalculateDialog({
             </fieldset>
 
             {readyCount === 0 ? (
-              <p className="text-sm text-muted">No employees are ready for payroll. Add compensation on employee profiles first.</p>
+              <p className="text-sm text-muted">
+                No employees are ready for payroll. Add compensation on employee profiles first.
+              </p>
             ) : (
               <div className="overflow-x-auto rounded border border-border">
                 <table className="min-w-full text-left text-xs">
@@ -197,7 +245,15 @@ export function PayrollCalculateDialog({
                       <th className="px-3 py-2 font-medium">Employee</th>
                       <th className="px-3 py-2 font-medium">LOP</th>
                       <th className="px-3 py-2 font-medium">Working days</th>
-                      {PAYROLL_EDITABLE_FIELDS.map((field) => (
+                      {slipFormat === 'new_regime' ? (
+                        <>
+                          <th className="px-3 py-2 font-medium">HRA (auto)</th>
+                          <th className="px-3 py-2 font-medium">Special (auto)</th>
+                          <th className="px-3 py-2 font-medium">PF</th>
+                          <th className="px-3 py-2 font-medium">TDS</th>
+                        </>
+                      ) : null}
+                      {moneyFields.map((field) => (
                         <th key={field.key} className="px-3 py-2 font-medium">
                           {field.label}
                         </th>
@@ -207,6 +263,7 @@ export function PayrollCalculateDialog({
                   <tbody>
                     {preview.employees.map((employee) => {
                       const values = draft[employee.employeeId];
+                      const derived = values ? deriveAllowancesFromBasic(values.basic) : null;
                       return (
                         <tr key={employee.employeeId} className="border-t border-border">
                           <td className="px-3 py-2 align-top">
@@ -228,14 +285,32 @@ export function PayrollCalculateDialog({
                                 value={values.workingDays}
                                 disabled={calculating}
                                 onChange={(event) =>
-                                  setWorkingDays(employee.employeeId, event.target.value, preview.calendarDays)
+                                  setWorkingDays(
+                                    employee.employeeId,
+                                    event.target.value,
+                                    preview.calendarDays,
+                                  )
                                 }
                               />
                             ) : (
                               <span className="text-muted">—</span>
                             )}
                           </td>
-                          {PAYROLL_EDITABLE_FIELDS.map((field) => (
+                          {slipFormat === 'new_regime' ? (
+                            <>
+                              <td className="px-3 py-2 align-top text-muted">
+                                {employee.ready && derived ? derived.hra.toFixed(2) : '—'}
+                              </td>
+                              <td className="px-3 py-2 align-top text-muted">
+                                {employee.ready && derived
+                                  ? derived.specialAllowance.toFixed(2)
+                                  : '—'}
+                              </td>
+                              <td className="px-3 py-2 align-top text-muted">0.00</td>
+                              <td className="px-3 py-2 align-top text-muted">Auto</td>
+                            </>
+                          ) : null}
+                          {moneyFields.map((field) => (
                             <td key={field.key} className="px-3 py-2 align-top">
                               {employee.ready && values ? (
                                 <Input
