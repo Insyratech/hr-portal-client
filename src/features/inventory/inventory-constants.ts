@@ -54,6 +54,27 @@ export function formatQtyChips(chips: number[]): string {
   return chips.join(', ');
 }
 
+/**
+ * Plastic-ware hierarchy: Case → Pack → Unit.
+ * Portal receive/issue/adjust counts Packs only (not single units).
+ * Internal API still uses deductionMode "box" / boxesOnHand field names.
+ */
+export const PLASTIC_PACK_LABEL = 'Pack';
+export const PLASTIC_PACK_LABEL_PLURAL = 'Packs';
+
+export function formatDeductionModeLabel(mode: 'measured' | 'box'): string {
+  return mode === 'box' ? PLASTIC_PACK_LABEL : 'Measured';
+}
+
+/** Normalize stored unit for display (legacy "box" → pack). */
+export function formatPlasticUnitLabel(unit?: string | null): string {
+  const raw = (unit ?? '').trim();
+  if (!raw) return PLASTIC_PACK_LABEL.toLowerCase();
+  const key = raw.toLowerCase();
+  if (key === 'box' || key === 'boxes') return PLASTIC_PACK_LABEL.toLowerCase();
+  return raw;
+}
+
 /** Name + catalogue number for lists/dropdowns. Empty number → name only. */
 export function formatCatalogItemLabel(
   item: { name: string; catalogNumber?: string | null; categoryName?: string; unit?: string },

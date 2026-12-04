@@ -20,7 +20,7 @@ import type { InventoryCentralQr } from '@/types/api';
 
 const KIND_HINT: Record<string, string> = {
   stock_room: 'Take out measured lots and plasticwares',
-  stationery: 'Take out stationery / miscellaneous boxes',
+  stationery: 'Take out stationery / miscellaneous packs',
   inside_lab: 'Lab work logging via recipes and work types',
   storage_guide: 'Look up where a catalog item already has remaining stock',
 };

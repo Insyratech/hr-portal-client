@@ -15,7 +15,11 @@ import { EditIconButton } from '@/components/ui/edit-icon-button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
-import { ALERT_MODES, SELECT_CLASS } from '@/features/inventory/inventory-constants';
+import {
+  ALERT_MODES,
+  SELECT_CLASS,
+  formatDeductionModeLabel,
+} from '@/features/inventory/inventory-constants';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -107,14 +111,19 @@ export function InventoryCategoriesPage() {
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         Add a category when the lab needs a new kind of stock. Measured categories are received as lots.
-        Box categories, such as Plastic wares and Miscellaneous, issue through a usage area QR.
+        Pack categories, such as Plastic wares and Miscellaneous, issue through a usage area QR
+        (Case → Pack → Unit; counts are packs).
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load categories.</p> : null}
 
       <DataTable
         columns={[
           { id: 'name', header: 'Category', cell: (row) => row.name },
-          { id: 'mode', header: 'Deduction', cell: (row) => row.deductionMode },
+          {
+            id: 'mode',
+            header: 'Deduction',
+            cell: (row) => formatDeductionModeLabel(row.deductionMode),
+          },
           { id: 'alert', header: 'Alert mode', cell: (row) => alertLabel(row.defaultAlertMode) },
           {
             id: 'reorder',
@@ -148,7 +157,7 @@ export function InventoryCategoriesPage() {
           <DialogDescription>
             {editing?.isSystem
               ? `System code stays ${editing.code}. You can change the name and alert defaults.`
-              : `Code ${editing?.code}. Deduction stays ${editing?.deductionMode}.`}
+              : `Code ${editing?.code}. Deduction stays ${editing ? formatDeductionModeLabel(editing.deductionMode) : ''}.`}
           </DialogDescription>
           {editing ? (
             <form className="mt-4 space-y-4" onSubmit={onUpdate}>
@@ -226,7 +235,7 @@ export function InventoryCategoriesPage() {
         <DialogContent>
           <DialogTitle>Add category</DialogTitle>
           <DialogDescription>
-            Measured stock is received as a lot. Box stock issues through a usage area QR and can include several items.
+            Measured stock is received as a lot. Pack stock issues through a usage area QR and can include several items.
           </DialogDescription>
           <form className="mt-4 space-y-4" onSubmit={onCreate}>
             <div>
@@ -237,7 +246,7 @@ export function InventoryCategoriesPage() {
               <Label htmlFor="deductionMode">Deduction</Label>
               <select id="deductionMode" name="deductionMode" className={SELECT_CLASS} defaultValue="box">
                 <option value="measured">Measured (one lot QR)</option>
-                <option value="box">Box (usage area QR, several items)</option>
+                <option value="box">Pack (usage area QR, several items)</option>
               </select>
             </div>
             <div>

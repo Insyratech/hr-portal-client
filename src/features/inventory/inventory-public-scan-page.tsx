@@ -263,7 +263,7 @@ function StorageGuideScanCard({
                         {' '}
                         remaining
                         {row.containerCount > 1
-                          ? ` · ${row.containerCount} ${row.stockKind === 'box' ? 'box lines' : 'lots'}`
+                          ? ` · ${row.containerCount} ${row.stockKind === 'box' ? 'pack lines' : 'lots'}`
                           : ''}
                       </span>
                     </p>
@@ -529,12 +529,12 @@ function StationScanCard({
       return;
     }
     if (parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)) {
-      setError('Enter how many boxes for each item.');
+      setError('Enter how many packs for each item.');
       return;
     }
     const ids = parsed.map((line) => line.plasticStockId);
     if (new Set(ids).size !== ids.length) {
-      setError('Each item can be entered once. Combine the boxes on one row.');
+      setError('Each item can be entered once. Combine the packs on one row.');
       return;
     }
     try {
@@ -577,7 +577,7 @@ function StationScanCard({
       <p className="mt-3 text-sm text-muted">Add every item you take, then submit once.</p>
 
       {empty ? (
-        <p className="mt-6 text-sm text-danger">No plastic boxes left at this station.</p>
+        <p className="mt-6 text-sm text-danger">No plastic packs left at this station.</p>
       ) : (
         <div className="mt-8 space-y-5">
           <div>
@@ -666,7 +666,7 @@ function StationScanCard({
                         step={1}
                         value={line.custom}
                         onChange={(event) => updateLine(line.key, { custom: event.target.value, boxes: null })}
-                        placeholder={`Boxes, max ${selected.boxesOnHand}`}
+                        placeholder={`Packs, max ${selected.boxesOnHand}`}
                       />
                     </>
                   ) : null}
@@ -783,12 +783,12 @@ function CentralScanCard({
       return;
     }
     if (parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)) {
-      setError('Enter how many boxes for each item.');
+      setError('Enter how many packs for each item.');
       return;
     }
     const ids = parsed.map((line) => line.plasticStockId);
     if (new Set(ids).size !== ids.length) {
-      setError('Each item can be entered once. Combine the boxes on one row.');
+      setError('Each item can be entered once. Combine the packs on one row.');
       return;
     }
     try {
@@ -824,7 +824,7 @@ function CentralScanCard({
       <h1 className="mt-2 text-xl font-medium">{card.name}</h1>
       <p className="mt-1 text-sm text-muted">
         {card.centralKind === 'stock_room'
-          ? 'Stock room — take out plastic boxes, or transfer chemicals/reagents to Inside lab'
+          ? 'Stock room — take out plastic packs, or transfer chemicals/reagents to Inside lab'
           : 'Stationery take-out'}
       </p>
 
@@ -871,7 +871,7 @@ function CentralScanCard({
                 }`}
                 onClick={() => setMode('box')}
               >
-                Plastic boxes
+                Plastic packs
               </button>
             </div>
           ) : null}
@@ -1005,7 +1005,7 @@ function CentralScanCard({
                             onChange={(event) =>
                               updateLine(line.key, { custom: event.target.value, boxes: null })
                             }
-                            placeholder={`Boxes, max ${selected.boxesOnHand}`}
+                            placeholder={`Packs, max ${selected.boxesOnHand}`}
                           />
                         </>
                       ) : null}

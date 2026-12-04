@@ -86,7 +86,7 @@ export function InventoryReportsPanels({ reports, loading = false }: Props) {
 
       <section className="mb-10">
         <h2 className="mb-1 text-sm font-medium">Usage leaderboard — people</h2>
-        <Meta>Issue movements (lots + plastic boxes)</Meta>
+        <Meta>Issue movements (lots + plastic packs)</Meta>
         <div className="mt-3">
           <DataTable
             columns={[

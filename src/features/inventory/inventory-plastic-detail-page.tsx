@@ -115,7 +115,7 @@ export function InventoryPlasticDetailPage() {
                   setAdjustOpen(true);
                 }}
               >
-                Adjust boxes
+                Adjust packs
               </Button>
             ) : null}
             <Button asChild variant="outline">
@@ -184,9 +184,9 @@ export function InventoryPlasticDetailPage() {
             },
             { id: 'type', header: 'Type', cell: (row) => row.movementType },
             {
-              id: 'boxes',
-              header: 'Boxes',
-              cell: (row) => `${row.boxes} ${row.unit}`,
+              id: 'packs',
+              header: 'Packs',
+              cell: (row) => `${row.boxes} ${row.unit === 'box' ? 'pack' : row.unit}`,
             },
             {
               id: 'balance',
@@ -209,13 +209,14 @@ export function InventoryPlasticDetailPage() {
 
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent>
-          <DialogTitle>Adjust boxes on hand</DialogTitle>
+          <DialogTitle>Adjust packs on hand</DialogTitle>
           <DialogDescription>
-            Use for leakage or recount. Reason is required and written to the ledger.
+            Use for leakage or recount. Reason is required and written to the ledger. Counts are
+            packs (not single units).
           </DialogDescription>
           <form className="mt-4 space-y-4" onSubmit={onAdjust}>
             <div>
-              <Label htmlFor="boxesOnHand">New boxes on hand</Label>
+              <Label htmlFor="boxesOnHand">New packs on hand</Label>
               <Input
                 id="boxesOnHand"
                 name="boxesOnHand"

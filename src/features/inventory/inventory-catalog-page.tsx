@@ -363,7 +363,7 @@ export function InventoryCatalogPage() {
                 </div>
                 <div>
                   <Label htmlFor="unit">Measuring unit</Label>
-                  <Input id="unit" name="unit" required placeholder="g / ml / box" />
+                  <Input id="unit" name="unit" required placeholder="g / ml / pack" />
                   <p className="mt-1 text-xs text-muted">Used for stock, chips, and alerts.</p>
                 </div>
               </div>

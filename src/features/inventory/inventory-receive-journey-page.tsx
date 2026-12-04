@@ -18,6 +18,7 @@ import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catal
 import {
   SELECT_CLASS,
   formatCatalogItemLabel,
+  formatDeductionModeLabel,
   formatQtyChips,
   parseQtyChipsInput,
 } from '@/features/inventory/inventory-constants';
@@ -57,11 +58,11 @@ function validateQtyChipsField(raw: string, opts: { integers: boolean }): string
   const nums = parts.map((part) => Number(part));
   if (nums.some((n) => !Number.isFinite(n) || n <= 0)) {
     return opts.integers
-      ? 'Box chips must be a comma-separated list of whole numbers.'
+      ? 'Pack chips must be a comma-separated list of whole numbers.'
       : 'Qty chips must be a comma-separated list of positive numbers.';
   }
   if (opts.integers && nums.some((n) => !Number.isInteger(n))) {
-    return 'Box qty chips must be whole numbers.';
+    return 'Pack qty chips must be whole numbers.';
   }
   return null;
 }
@@ -156,7 +157,7 @@ export function InventoryReceiveJourneyPage() {
     if (!draft.centralQrId) return 'Select a usage area.';
     if (!draft.categoryId) return 'Select a category.';
     if (!draft.locationId) return 'Select a shelf / location.';
-    if (isBox && !canPlastic) return 'You cannot receive box categories.';
+    if (isBox && !canPlastic) return 'You cannot receive pack categories.';
     if (isMeasured && !canLots) return 'You cannot receive measured categories.';
     return null;
   }
@@ -172,7 +173,7 @@ export function InventoryReceiveJourneyPage() {
       if (chipsError) return chipsError;
     } else if (isBox) {
       const boxes = Math.trunc(Number(draft.boxes));
-      if (!Number.isFinite(boxes) || boxes <= 0) return 'Boxes must be a positive whole number.';
+      if (!Number.isFinite(boxes) || boxes <= 0) return 'Packs must be a positive whole number.';
       if (!draft.sizeLabel.trim()) return 'Size / attribute is required (e.g. L).';
       const chipsError = validateQtyChipsField(draft.qtyChips, { integers: true });
       if (chipsError) return chipsError;
@@ -301,7 +302,7 @@ export function InventoryReceiveJourneyPage() {
         notes: draft.notes.trim(),
       }).unwrap();
       clearReceiveJourneyDraft();
-      toast.success(`Boxes received and attached to ${selectedRoom?.name ?? 'usage area'}.`);
+      toast.success(`Packs received and attached to ${selectedRoom?.name ?? 'usage area'}.`);
       router.push(`/inventory/plastic/${created.data.id}`);
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to receive stock.'));
@@ -528,7 +529,7 @@ function StepDestination({
           <option value="">Select category</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name} ({category.deductionMode})
+              {category.name} ({formatDeductionModeLabel(category.deductionMode)})
             </option>
           ))}
         </select>
@@ -576,7 +577,7 @@ function StepDetails({
         <h2 className="text-lg font-medium">{category.name}</h2>
         <p className="mt-1 text-sm text-muted">
           {isBox
-            ? 'Box stock — enter boxes, size, and manufacturer. Attaches to the usage area from step 1.'
+            ? 'Pack stock — enter packs, size, and manufacturer (Case → Pack → Unit; we count packs only). Attaches to the usage area from step 1.'
             : 'Measured stock — enter amount in the catalog unit. Attaches to the usage area from step 1.'}
         </p>
       </div>
@@ -712,7 +713,7 @@ function StepDetails({
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="boxes">Boxes</Label>
+              <Label htmlFor="boxes">Packs</Label>
               <Input
                 id="boxes"
                 type="number"
@@ -723,7 +724,7 @@ function StepDetails({
               />
             </div>
             <div>
-              <Label htmlFor="qtyChips">Box chips</Label>
+              <Label htmlFor="qtyChips">Pack chips</Label>
               <Input
                 id="qtyChips"
                 value={draft.qtyChips}
@@ -874,7 +875,7 @@ function StepReview({
         {isBox ? (
           <>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-muted">Boxes</dt>
+              <dt className="text-xs uppercase tracking-wide text-muted">Packs</dt>
               <dd>{draft.boxes || '—'}</dd>
             </div>
             <div>

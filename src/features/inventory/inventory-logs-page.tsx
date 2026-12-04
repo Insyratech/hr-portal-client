@@ -320,7 +320,7 @@ function PlasticLogBlock({
       ),
     [rows, search],
   );
-  const headers = ['When', 'Employee', 'Item', 'Size', 'Boxes taken', 'Boxes left', 'Notes'];
+  const headers = ['When', 'Employee', 'Item', 'Size', 'Packs taken', 'Packs left', 'Notes'];
 
   return (
     <LogPreviewBlock
@@ -627,7 +627,7 @@ export function InventoryLogsPage() {
               <PlasticLogBlock
                 searchId="log-search-stock-plastic"
                 title="Plastic take-out"
-                description="Matches the Stock room QR box take-out form (employee, item, boxes)."
+                description="Matches the Stock room QR pack take-out form (employee, item, packs)."
                 rows={logs.stockRoom.plasticIssues}
               />
               <TransferLogBlock rows={logs.stockRoom.lotTransfers} />
@@ -638,7 +638,7 @@ export function InventoryLogsPage() {
             <PlasticLogBlock
               searchId="log-search-stationery-plastic"
               title="Plastic take-out"
-              description="Matches the Stationery QR box take-out form (employee, item, boxes)."
+              description="Matches the Stationery QR pack take-out form (employee, item, packs)."
               rows={logs.stationery.plasticIssues}
             />
           ) : null}

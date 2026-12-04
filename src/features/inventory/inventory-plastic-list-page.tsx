@@ -70,8 +70,9 @@ export function InventoryPlasticListPage() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Box-level stock (gloves, tips, tubes). Attach to a usage area on receive, then issue by
-        scanning that area QR — not per-box labels.
+        Pack-level stock (gloves, tips, tubes). Hierarchy is Case → Pack → Unit; we receive and issue
+        packs only. Attach to a usage area on receive, then issue by scanning that area QR — not
+        per-pack labels.
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load plastic stock.</p> : null}
 
@@ -118,8 +119,8 @@ export function InventoryPlasticListPage() {
           { id: 'mfr', header: 'Manufacturer', cell: (row) => row.manufacturer || '—' },
           { id: 'location', header: 'Location', cell: (row) => row.locationName },
           {
-            id: 'boxes',
-            header: 'Boxes',
+            id: 'packs',
+            header: 'Packs',
             cell: (row) => `${row.boxesOnHand} / ${row.boxesReceived}`,
           },
           { id: 'status', header: 'Status', cell: (row) => row.status },
@@ -130,7 +131,7 @@ export function InventoryPlasticListPage() {
         emptyDescription={
           search.trim()
             ? 'Try a different search term.'
-            : 'Receive gloves or tip boxes via Receive — stock attaches to the usage area you choose.'
+            : 'Receive gloves or tip packs via Receive — stock attaches to the usage area you choose.'
         }
       />
     </>

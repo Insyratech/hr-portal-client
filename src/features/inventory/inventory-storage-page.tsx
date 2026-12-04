@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
+import { formatPlasticUnitLabel } from '@/features/inventory/inventory-constants';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -45,13 +46,14 @@ const AREA_META: Record<InventoryStorageKind, { title: string; transferHint?: st
 };
 
 function RemainingCell({ left, total, unit }: { left: number; total: number; unit: string }) {
+  const unitLabel = formatPlasticUnitLabel(unit);
   return (
     <div className="tabular-nums">
       <p className="font-medium">
-        {left} {unit} left
+        {left} {unitLabel} left
       </p>
       <p className="text-xs text-muted">
-        of {total} {unit} received
+        of {total} {unitLabel} received
       </p>
     </div>
   );
@@ -276,11 +278,11 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
 
       {kind !== 'inside_lab' ? (
         <StoragePreviewTable
-          title="Box stock"
+          title="Pack stock"
           columns={plasticColumns}
           rows={area?.plastic ?? []}
           loading={isLoading}
-          emptyTitle="No box stock here"
+          emptyTitle="No pack stock here"
           emptyDescription="Receive plasticware or stationery via Receive and attach to this usage area."
         />
       ) : null}
