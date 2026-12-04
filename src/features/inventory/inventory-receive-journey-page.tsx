@@ -40,6 +40,7 @@ import {
   useGetInventoryLocationsQuery,
   useReceiveInventoryLotMutation,
   useReceiveInventoryPlasticStockMutation,
+  useUpdateInventoryCatalogItemMutation,
 } from '@/store/api/api';
 import type { InventoryCategory, InventoryCatalogItem } from '@/types/api';
 
@@ -87,6 +88,7 @@ export function InventoryReceiveJourneyPage() {
 
   const [receiveLot, { isLoading: receivingLot }] = useReceiveInventoryLotMutation();
   const [receivePlastic, { isLoading: receivingPlastic }] = useReceiveInventoryPlasticStockMutation();
+  const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
 
   const [draft, setDraft] = useState<ReceiveJourneyDraft>(() => emptyReceiveJourneyDraft(todayIso()));
   const [hydrated, setHydrated] = useState(false);
@@ -143,7 +145,7 @@ export function InventoryReceiveJourneyPage() {
   const selectedRoom = centralQrs.find((room) => room.id === draft.centralQrId) ?? null;
   const selectedLocation = locations.find((loc) => loc.id === draft.locationId) ?? null;
 
-  const isLoading = receivingLot || receivingPlastic;
+  const isLoading = receivingLot || receivingPlastic || updatingCatalog;
 
   function patch(partial: Partial<ReceiveJourneyDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -189,7 +191,14 @@ export function InventoryReceiveJourneyPage() {
       }
       // Reset item when category changes path — keep catalog if still valid.
       if (selectedItem && selectedItem.categoryId !== draft.categoryId) {
-        patch({ step: 2, catalogItemId: '', qtyChips: '' });
+        patch({
+          step: 2,
+          catalogItemId: '',
+          brandName: '',
+          catalogNumber: '',
+          casNumber: '',
+          qtyChips: '',
+        });
       } else {
         patch({
           step: 2,
@@ -235,6 +244,20 @@ export function InventoryReceiveJourneyPage() {
     if (!selectedCategory || !selectedItem) return;
 
     try {
+      const brandName = draft.brandName.trim();
+      const catalogNumber = draft.catalogNumber.trim();
+      const casNumber = draft.casNumber.trim();
+      const catalogIdentityChanged =
+        brandName !== (selectedItem.brandName ?? '').trim() ||
+        catalogNumber !== (selectedItem.catalogNumber ?? '').trim() ||
+        casNumber !== (selectedItem.casNumber ?? '').trim();
+      if (catalogIdentityChanged) {
+        await updateCatalog({
+          id: selectedItem.id,
+          body: { brandName, catalogNumber, casNumber },
+        }).unwrap();
+      }
+
       if (isMeasured) {
         const chips = draft.qtyChips.trim() ? parseQtyChipsInput(draft.qtyChips) : undefined;
         const created = await receiveLot({
@@ -366,6 +389,9 @@ export function InventoryReceiveJourneyPage() {
               onSelectCatalog={(item) =>
                 patch({
                   catalogItemId: item.id,
+                  brandName: (item.brandName ?? '').trim(),
+                  catalogNumber: (item.catalogNumber ?? '').trim(),
+                  casNumber: (item.casNumber ?? '').trim(),
                   qtyChips: item.defaultQtyChips.length
                     ? formatQtyChips(item.defaultQtyChips)
                     : selectedCategory.deductionMode === 'box'
@@ -565,13 +591,51 @@ function StepDetails({
           onChange={(catalogItemId) => {
             const item = catalogItems.find((row) => row.id === catalogItemId);
             if (item) onSelectCatalog(item);
-            else onChange({ catalogItemId: '' });
+            else onChange({ catalogItemId: '', brandName: '', catalogNumber: '', casNumber: '' });
           }}
         />
         {catalogItems.length === 0 ? (
           <p className="mt-1 text-xs text-muted">No active catalog items in this category yet.</p>
         ) : null}
       </div>
+
+      {draft.catalogItemId ? (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <Label htmlFor="catalogNumber">Catalogue number</Label>
+            <Input
+              id="catalogNumber"
+              value={draft.catalogNumber}
+              onChange={(event) => onChange({ catalogNumber: event.target.value })}
+              maxLength={128}
+              placeholder="e.g. A9539 / CAT-123"
+            />
+          </div>
+          <div>
+            <Label htmlFor="brandName">Brand name</Label>
+            <Input
+              id="brandName"
+              value={draft.brandName}
+              onChange={(event) => onChange({ brandName: event.target.value })}
+              maxLength={128}
+              placeholder="e.g. Sigma / Thermo"
+            />
+          </div>
+          <div>
+            <Label htmlFor="casNumber">CAS number</Label>
+            <Input
+              id="casNumber"
+              value={draft.casNumber}
+              onChange={(event) => onChange({ casNumber: event.target.value })}
+              maxLength={64}
+              placeholder="e.g. 7647-14-5"
+            />
+          </div>
+          <p className="sm:col-span-3 text-xs text-muted">
+            Saved on the catalog item when you receive. Fill CAS when the chemical has one.
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -784,6 +848,18 @@ function StepReview({
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted">Item</dt>
           <dd>{item ? formatCatalogItemLabel(item, { withUnit: true }) : '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-wide text-muted">Catalogue no.</dt>
+          <dd>{draft.catalogNumber.trim() || '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-wide text-muted">Brand</dt>
+          <dd>{draft.brandName.trim() || '—'}</dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-wide text-muted">CAS</dt>
+          <dd>{draft.casNumber.trim() || '—'}</dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted">Purchase date</dt>

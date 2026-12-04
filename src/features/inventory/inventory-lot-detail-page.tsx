@@ -18,10 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { formatQtyChips } from '@/features/inventory/inventory-constants';
-import {
-  downloadInventoryLotLabel,
-  printInventoryLotLabel,
-} from '@/features/inventory/inventory-lot-print';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -31,8 +27,8 @@ import {
   useGetInventoryLotExpenseQuery,
   useGetInventoryLotMovementsQuery,
   useGetInventoryLotQuery,
-  useLazyGetInventoryLotPrintQuery,
   useTransferInventoryLotInsideLabMutation,
+  useUpdateInventoryCatalogItemMutation,
 } from '@/store/api/api';
 
 export function InventoryLotDetailPage() {
@@ -42,15 +38,17 @@ export function InventoryLotDetailPage() {
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const canAdjust = permissions.includes(PERMISSIONS.INVENTORY_LOTS_ADJUST);
+  const canEditCatalog = permissions.includes(PERMISSIONS.INVENTORY_CATALOG_MANAGE);
   const { data, isLoading, isError } = useGetInventoryLotQuery(id, { skip: !canManage || !id });
   const { data: movementsData, isLoading: movementsLoading } = useGetInventoryLotMovementsQuery(id, {
     skip: !canManage || !id,
   });
   const { data: expenseData } = useGetInventoryLotExpenseQuery(id, { skip: !canManage || !id });
-  const [fetchPrint, { isFetching: printing }] = useLazyGetInventoryLotPrintQuery();
   const [adjustLot, { isLoading: adjusting }] = useAdjustInventoryLotMutation();
   const [transferLot, { isLoading: transferring }] = useTransferInventoryLotInsideLabMutation();
+  const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const lot = data?.data;
   const expense = expenseData?.data;
   const canTransfer =
@@ -58,25 +56,6 @@ export function InventoryLotDetailPage() {
     lot.status === 'active' &&
     lot.remainingQty > 0 &&
     lot.centralQrKind === 'stock_room';
-
-  async function onDownload() {
-    if (!lot) return;
-    try {
-      const print = await fetchPrint(lot.id).unwrap();
-      await downloadInventoryLotLabel(print.data);
-    } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Unable to download the QR label.'));
-    }
-  }
-  async function onPrint() {
-    if (!lot) return;
-    try {
-      const print = await fetchPrint(lot.id).unwrap();
-      await printInventoryLotLabel(print.data);
-    } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Unable to open label print.'));
-    }
-  }
 
   async function onAdjust(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +73,32 @@ export function InventoryLotDetailPage() {
       toast.success('Lot stock adjusted.');
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to adjust lot.'));
+    }
+  }
+
+  async function onEditItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lot || updatingCatalog) return;
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get('name') ?? '').trim();
+    if (!name) {
+      toast.error('Name is required.');
+      return;
+    }
+    try {
+      await updateCatalog({
+        id: lot.catalogItemId,
+        body: {
+          name,
+          brandName: String(form.get('brandName') ?? '').trim(),
+          catalogNumber: String(form.get('catalogNumber') ?? '').trim(),
+          casNumber: String(form.get('casNumber') ?? '').trim(),
+        },
+      }).unwrap();
+      setEditOpen(false);
+      toast.success('Item details updated.');
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to update item details.'));
     }
   }
 
@@ -150,18 +155,17 @@ export function InventoryLotDetailPage() {
 
   return (
     <>
-      <DelayedLoadingOverlay active={printing || adjusting || transferring} />
+      <DelayedLoadingOverlay active={adjusting || transferring || updatingCatalog} />
       <PageHeader
         kicker="Inventory"
         title={lot.lotCode}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => void onDownload()}>
-              Download QR
-            </Button>
-            <Button type="button" onClick={() => void onPrint()}>
-              Print QR label
-            </Button>
+            {canEditCatalog ? (
+              <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
+                Edit item
+              </Button>
+            ) : null}
             {canTransfer ? (
               <Button type="button" variant="outline" disabled={transferring} onClick={() => void onTransfer()}>
                 Transfer to Inside lab
@@ -220,11 +224,27 @@ export function InventoryLotDetailPage() {
         <div className="rounded border border-border px-4 py-3">
           <Meta>Item</Meta>
           <p className="mt-1 text-sm font-medium">{lot.catalogItemName}</p>
-          <p className="text-xs text-muted">
-            {lot.catalogNumber?.trim() ? `Cat. no. ${lot.catalogNumber.trim()} · ` : ''}
-            {lot.categoryName} · {lot.locationName} ({lot.locationCode})
-          </p>
-          <p className="text-xs text-muted">
+          <dl className="mt-2 space-y-1 text-xs text-muted">
+            <div className="flex gap-2">
+              <dt className="shrink-0">Catalogue no.</dt>
+              <dd className="text-foreground">{lot.catalogNumber?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Brand</dt>
+              <dd className="text-foreground">{lot.brandName?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">CAS</dt>
+              <dd className="text-foreground">{lot.casNumber?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Category</dt>
+              <dd className="text-foreground">
+                {lot.categoryName} · {lot.locationName} ({lot.locationCode})
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-xs text-muted">
             {lot.origin === 'prep' ? 'Prepared' : 'Mfg'} {lot.purchaseDate}
             {lot.expiryDate ? ` · Expiry ${lot.expiryDate}` : ''}
             {lot.openedOn ? ` · Opened ${lot.openedOn}` : ''}
@@ -322,6 +342,60 @@ export function InventoryLotDetailPage() {
           emptyDescription="After receive, the first ledger row appears here. Issues from the scan card show next."
         />
       </section>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogTitle>Edit item details</DialogTitle>
+          <DialogDescription>
+            Updates the catalog item for this lot (name, brand, catalogue number, CAS). Changes apply
+            everywhere this item is used.
+          </DialogDescription>
+          <form key={lot.catalogItemId + lot.updatedAt} className="mt-4 space-y-4" onSubmit={onEditItem}>
+            <div>
+              <Label htmlFor="edit-lot-name">Name</Label>
+              <Input id="edit-lot-name" name="name" defaultValue={lot.catalogItemName} required />
+            </div>
+            <div>
+              <Label htmlFor="edit-lot-catalogNumber">Catalogue number</Label>
+              <Input
+                id="edit-lot-catalogNumber"
+                name="catalogNumber"
+                defaultValue={lot.catalogNumber ?? ''}
+                maxLength={128}
+                placeholder="e.g. A9539 / CAT-123"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-lot-brandName">Brand name</Label>
+              <Input
+                id="edit-lot-brandName"
+                name="brandName"
+                defaultValue={lot.brandName ?? ''}
+                maxLength={128}
+                placeholder="e.g. Sigma / Thermo"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-lot-casNumber">CAS number</Label>
+              <Input
+                id="edit-lot-casNumber"
+                name="casNumber"
+                defaultValue={lot.casNumber ?? ''}
+                maxLength={64}
+                placeholder="e.g. 7647-14-5"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updatingCatalog}>
+                {updatingCatalog ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent>

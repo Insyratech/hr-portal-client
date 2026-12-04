@@ -138,9 +138,24 @@ export function InventoryPlasticDetailPage() {
         <div className="rounded border border-border px-4 py-3">
           <Meta>SKU</Meta>
           <p className="mt-1 text-sm font-medium">{stock.stockCode}</p>
-          <p className="text-xs text-muted">
-            {stock.manufacturer || '—'} · {stock.locationName}
-          </p>
+          <dl className="mt-2 space-y-1 text-xs text-muted">
+            <div className="flex gap-2">
+              <dt className="shrink-0">Catalogue no.</dt>
+              <dd className="text-foreground">{stock.catalogNumber?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Brand</dt>
+              <dd className="text-foreground">{stock.brandName?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Manufacturer</dt>
+              <dd className="text-foreground">{stock.manufacturer || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Location</dt>
+              <dd className="text-foreground">{stock.locationName}</dd>
+            </div>
+          </dl>
         </div>
         <div className="rounded border border-border px-4 py-3">
           <Meta>Supplier</Meta>

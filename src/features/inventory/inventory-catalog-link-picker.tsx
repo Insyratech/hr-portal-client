@@ -37,6 +37,7 @@ function buildLinkOptions(
         item.name,
         item.brandName ?? '',
         item.catalogNumber ?? '',
+        item.casNumber ?? '',
         item.categoryName,
         item.unit,
       ]

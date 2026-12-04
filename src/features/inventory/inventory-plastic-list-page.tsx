@@ -17,6 +17,8 @@ function matchesPlasticSearch(row: InventoryPlasticStock, query: string): boolea
   if (!q) return true;
   const haystack = [
     row.catalogItemName,
+    row.brandName,
+    row.catalogNumber,
     row.sizeLabel,
     row.manufacturer,
     row.locationName,
@@ -79,7 +81,7 @@ export function InventoryPlasticListPage() {
           id="plastic-search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Item, size, manufacturer, location…"
+          placeholder="Item, brand, catalogue, size, manufacturer…"
           autoComplete="off"
         />
         <p className="text-xs text-muted">
@@ -101,6 +103,16 @@ export function InventoryPlasticListPage() {
                 {row.catalogItemName}
               </Link>
             ),
+          },
+          {
+            id: 'catalogNumber',
+            header: 'Catalogue no.',
+            cell: (row) => row.catalogNumber?.trim() || '—',
+          },
+          {
+            id: 'brandName',
+            header: 'Brand',
+            cell: (row) => row.brandName?.trim() || '—',
           },
           { id: 'size', header: 'Size', cell: (row) => row.sizeLabel || '—' },
           { id: 'mfr', header: 'Manufacturer', cell: (row) => row.manufacturer || '—' },

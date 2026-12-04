@@ -13,6 +13,7 @@ export type InventoryCatalogPickItem = {
   name: string;
   brandName?: string | null;
   catalogNumber?: string | null;
+  casNumber?: string | null;
   categoryName?: string;
   unit?: string;
 };
@@ -34,6 +35,7 @@ function buildOptions(catalogItems: readonly InventoryCatalogPickItem[]): Catalo
           item.name,
           item.brandName ?? '',
           item.catalogNumber ?? '',
+          item.casNumber ?? '',
           item.categoryName ?? '',
           item.unit ?? '',
           label,
@@ -151,7 +153,7 @@ export function InventoryCatalogItemPicker({
             autoFocus
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name or catalogue number…"
+            placeholder="Search name, brand, catalogue, or CAS…"
             aria-label="Search catalog items"
             autoComplete="off"
           />

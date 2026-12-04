@@ -41,7 +41,13 @@ function alertLabel(value: string): string {
 function matchesCatalogSearch(item: InventoryCatalogItem, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const haystack = [item.name, item.brandName ?? '', item.catalogNumber ?? '', item.categoryName]
+  const haystack = [
+    item.name,
+    item.brandName ?? '',
+    item.catalogNumber ?? '',
+    item.casNumber ?? '',
+    item.categoryName,
+  ]
     .join(' ')
     .toLowerCase();
   return haystack.includes(q);
@@ -124,6 +130,7 @@ export function InventoryCatalogPage() {
         name,
         brandName: String(form.get('brandName') ?? '').trim(),
         catalogNumber,
+        casNumber: String(form.get('casNumber') ?? '').trim(),
         unit: String(form.get('unit') ?? '').trim(),
         defaultQtyChips: chips,
         alertMode: String(form.get('alertMode') ?? 'both') as InventoryCatalogItem['alertMode'],
@@ -170,6 +177,7 @@ export function InventoryCatalogPage() {
           name,
           brandName: String(form.get('brandName') ?? '').trim(),
           catalogNumber,
+          casNumber: String(form.get('casNumber') ?? '').trim(),
           unit: String(form.get('unit') ?? '').trim(),
           defaultQtyChips: chips,
           alertMode: String(form.get('alertMode') ?? 'both') as InventoryCatalogItem['alertMode'],
@@ -210,12 +218,13 @@ export function InventoryCatalogPage() {
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         Master list of what you stock.{' '}
-        <span className="text-foreground">Catalogue number</span> and{' '}
-        <span className="text-foreground">brand name</span> are optional — add them when the item has them.
-        Search filters by brand, catalogue number, or name. When set, catalogue number is shown with the name
-        in receive and lab recipe pickers. <span className="text-foreground">Unit</span> is how this item is
-        measured (g, ml, …). Stock amounts live on each received lot — not here. Duplicate name (same
-        category, ignoring letter case) or a non-empty catalogue number is blocked.
+        <span className="text-foreground">Catalogue number</span>,{' '}
+        <span className="text-foreground">brand name</span>, and{' '}
+        <span className="text-foreground">CAS number</span> are optional — add them when the item has them.
+        Search filters by brand, catalogue number, CAS, or name. When set, catalogue number is shown with the
+        name in receive and lab recipe pickers. <span className="text-foreground">Unit</span> is how this
+        item is measured (g, ml, …). Stock amounts live on each received lot — not here. Duplicate name
+        (same category, ignoring letter case) or a non-empty catalogue number is blocked.
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load catalog.</p> : null}
 
@@ -226,7 +235,7 @@ export function InventoryCatalogPage() {
           className="mt-1"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Brand, catalogue number, or name…"
+          placeholder="Brand, catalogue, CAS, or name…"
           autoComplete="off"
         />
         <p className="mt-1 text-xs text-muted">
@@ -252,6 +261,11 @@ export function InventoryCatalogPage() {
             id: 'catalogNumber',
             header: 'Catalogue no.',
             cell: (row) => row.catalogNumber?.trim() || '—',
+          },
+          {
+            id: 'casNumber',
+            header: 'CAS',
+            cell: (row) => row.casNumber?.trim() || '—',
           },
           { id: 'category', header: 'Category', cell: (row) => row.categoryName },
           { id: 'unit', header: 'Unit', cell: (row) => row.unit },
@@ -333,6 +347,18 @@ export function InventoryCatalogPage() {
                   <p className="mt-1 text-xs text-muted">
                     Leave blank if the item has none. When filled, must be unique and is shown with the name
                     when receiving stock.
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="casNumber">CAS number (optional)</Label>
+                  <Input
+                    id="casNumber"
+                    name="casNumber"
+                    maxLength={64}
+                    placeholder="e.g. 7647-14-5"
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    Chemical Abstracts Service number when the material has one.
                   </p>
                 </div>
                 <div>
@@ -438,6 +464,19 @@ export function InventoryCatalogPage() {
                     <p className="mt-1 text-xs text-muted">
                       Leave blank if the item has none. When filled, must be unique and is shown with the name
                       when receiving stock.
+                    </p>
+                  </div>
+                  <div>
+                    <Label htmlFor="edit-casNumber">CAS number (optional)</Label>
+                    <Input
+                      id="edit-casNumber"
+                      name="casNumber"
+                      defaultValue={editing.casNumber ?? ''}
+                      maxLength={64}
+                      placeholder="e.g. 7647-14-5"
+                    />
+                    <p className="mt-1 text-xs text-muted">
+                      Chemical Abstracts Service number when the material has one.
                     </p>
                   </div>
                   <div>

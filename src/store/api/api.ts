@@ -3755,6 +3755,7 @@ export const api = createApi({
       {
         id: string;
         body: Partial<{
+          code: string;
           name: string;
           description: string;
           locationType: InventoryLocation['locationType'];
@@ -3810,6 +3811,7 @@ export const api = createApi({
         name: string;
         brandName?: string;
         catalogNumber?: string;
+        casNumber?: string;
         unit: string;
         defaultQtyChips?: number[];
         alertMode?: InventoryCatalogItem['alertMode'];
@@ -3820,7 +3822,7 @@ export const api = createApi({
       }
     >({
       query: (body) => ({ url: '/api/v1/inventory/catalog', method: 'POST', body }),
-      invalidatesTags: ['InventoryCatalog', 'InventoryOverview'],
+      invalidatesTags: ['InventoryCatalog', 'InventoryLots', 'InventoryOverview'],
     }),
     updateInventoryCatalogItem: builder.mutation<
       ApiSuccess<InventoryCatalogItem>,
@@ -3830,6 +3832,7 @@ export const api = createApi({
           name: string;
           brandName: string;
           catalogNumber: string;
+          casNumber: string;
           unit: string;
           defaultQtyChips: number[];
           alertMode: InventoryCatalogItem['alertMode'];
@@ -3842,7 +3845,7 @@ export const api = createApi({
       }
     >({
       query: ({ id, body }) => ({ url: `/api/v1/inventory/catalog/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['InventoryCatalog', 'InventoryOverview'],
+      invalidatesTags: ['InventoryCatalog', 'InventoryLots', 'InventoryOverview'],
     }),
     getInventoryEmployeeOptions: builder.query<ApiSuccess<InventoryEmployeeOption[]>, void>({
       query: () => '/api/v1/inventory/employee-options',

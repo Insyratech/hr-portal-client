@@ -1,6 +1,6 @@
 /** Local draft for the unified inventory receive journey. Survives refresh until dismissed. */
 
-export const RECEIVE_JOURNEY_DRAFT_KEY = 'inventory-receive-journey-draft-v1';
+export const RECEIVE_JOURNEY_DRAFT_KEY = 'inventory-receive-journey-draft-v2';
 
 export type ReceiveJourneyStep = 1 | 2 | 3;
 
@@ -10,6 +10,10 @@ export type ReceiveJourneyDraft = {
   categoryId: string;
   locationId: string;
   catalogItemId: string;
+  /** Copied from catalog on select; editable before confirm (writes back to catalog). */
+  brandName: string;
+  catalogNumber: string;
+  casNumber: string;
   purchaseDate: string;
   supplierName: string;
   supplierType: 'external' | 'internal';
@@ -31,6 +35,9 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     categoryId: '',
     locationId: '',
     catalogItemId: '',
+    brandName: '',
+    catalogNumber: '',
+    casNumber: '',
     purchaseDate,
     supplierName: '',
     supplierType: 'external',

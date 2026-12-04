@@ -7,12 +7,9 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { downloadInventoryLotLabel } from '@/features/inventory/inventory-lot-print';
-import { apiErrorMessage } from '@/lib/api-error';
-import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
-import { useGetInventoryLotsQuery, useLazyGetInventoryLotPrintQuery } from '@/store/api/api';
+import { useGetInventoryLotsQuery } from '@/store/api/api';
 import type { InventoryLot } from '@/types/api';
 
 function matchesLotSearch(row: InventoryLot, query: string): boolean {
@@ -21,7 +18,9 @@ function matchesLotSearch(row: InventoryLot, query: string): boolean {
   const haystack = [
     row.lotCode,
     row.catalogItemName,
+    row.brandName,
     row.catalogNumber,
+    row.casNumber,
     row.categoryName,
     row.origin ?? 'purchase',
     row.locationName,
@@ -40,23 +39,12 @@ export function InventoryLotsPage() {
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const { data, isLoading, isError } = useGetInventoryLotsQuery(undefined, { skip: !canManage });
-  const [fetchPrint] = useLazyGetInventoryLotPrintQuery();
-  const toast = useToast();
   const [search, setSearch] = useState('');
   const allRows = data?.data ?? [];
   const filteredRows = useMemo(
     () => allRows.filter((row) => matchesLotSearch(row, search)),
     [allRows, search],
   );
-
-  async function onDownload(id: string) {
-    try {
-      const print = await fetchPrint(id).unwrap();
-      await downloadInventoryLotLabel(print.data);
-    } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Unable to download the QR label.'));
-    }
-  }
 
   if (!canManage) {
     return (
@@ -79,8 +67,9 @@ export function InventoryLotsPage() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Each row is one bottle (QR). Remaining is stock still on that bottle, in the lot unit from
-        receive. Open a lot to print its label or review the ledger.
+        Each row is one bottle. Catalogue number, brand, and CAS identify the product. Remaining is
+        stock still on that bottle, in the lot unit from receive. Open a lot to review the ledger or
+        edit item details.
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load lots.</p> : null}
 
@@ -90,7 +79,7 @@ export function InventoryLotsPage() {
           id="lots-search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Lot code, item, category, location…"
+          placeholder="Lot, item, brand, catalogue, CAS…"
           autoComplete="off"
         />
         <p className="text-xs text-muted">
@@ -111,6 +100,21 @@ export function InventoryLotsPage() {
             ),
           },
           { id: 'item', header: 'Item', cell: (row) => row.catalogItemName },
+          {
+            id: 'catalogNumber',
+            header: 'Catalogue no.',
+            cell: (row) => row.catalogNumber?.trim() || '—',
+          },
+          {
+            id: 'brandName',
+            header: 'Brand',
+            cell: (row) => row.brandName?.trim() || '—',
+          },
+          {
+            id: 'casNumber',
+            header: 'CAS',
+            cell: (row) => row.casNumber?.trim() || '—',
+          },
           { id: 'category', header: 'Category', cell: (row) => row.categoryName },
           {
             id: 'origin',
@@ -128,10 +132,7 @@ export function InventoryLotsPage() {
             id: 'actions',
             header: '',
             cell: (row) => (
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => void onDownload(row.id)}>
-                  Download
-                </Button>
+              <div className="flex justify-end">
                 <Button asChild variant="outline" size="sm">
                   <Link href={`/inventory/lots/${row.id}`}>View</Link>
                 </Button>

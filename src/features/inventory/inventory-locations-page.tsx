@@ -74,10 +74,16 @@ export function InventoryLocationsPage() {
       toast.error('Enter a location type (or pick one from the list).');
       return;
     }
+    const code = String(form.get('code') ?? '').trim();
+    if (!code) {
+      toast.error('Location code is required.');
+      return;
+    }
     try {
       await updateLocation({
         id: editing.id,
         body: {
+          code,
           name: String(form.get('name') ?? '').trim(),
           description: String(form.get('description') ?? '').trim(),
           locationType,
@@ -185,19 +191,25 @@ export function InventoryLocationsPage() {
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent>
           <DialogTitle>Edit location</DialogTitle>
-          <DialogDescription>{editing?.code}</DialogDescription>
+          <DialogDescription>Code must stay unique (e.g. SR-01).</DialogDescription>
           {editing ? (
             <form key={editing.id} className="mt-4 space-y-4" onSubmit={onUpdate}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="edit-code">Code</Label>
+                  <Input id="edit-code" name="code" defaultValue={editing.code} required />
+                </div>
+                <InventoryLocationTypeField
+                  id="edit-locationType"
+                  name="locationType"
+                  defaultValue={editing.locationType}
+                  knownTypes={knownTypes}
+                />
+              </div>
               <div>
                 <Label htmlFor="edit-name">Name</Label>
                 <Input id="edit-name" name="name" defaultValue={editing.name} required />
               </div>
-              <InventoryLocationTypeField
-                id="edit-locationType"
-                name="locationType"
-                defaultValue={editing.locationType}
-                knownTypes={knownTypes}
-              />
               <div>
                 <Label htmlFor="edit-description">Description</Label>
                 <Input
