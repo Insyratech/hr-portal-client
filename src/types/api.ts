@@ -2134,6 +2134,16 @@ export type SalarySlip = {
   published: boolean;
 };
 
+/**
+ * Sep/Oct 2026 legacy slips also offer a derived new-regime view (not stored).
+ * `slip` is always the published legacy row; `newRegimeSlip` is read-only Option A presentation.
+ */
+export type SalarySlipDetail = {
+  slip: SalarySlip;
+  dualFormatAvailable: boolean;
+  newRegimeSlip: SalarySlip | null;
+};
+
 export type PublishPayrollInput = {
   runId: string;
   /** Omit or empty = publish all unpublished slips in the run. */

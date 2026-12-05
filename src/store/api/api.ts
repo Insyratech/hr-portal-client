@@ -186,6 +186,7 @@ import type {
   ReportsOverview,
   Role,
   SalarySlip,
+  SalarySlipDetail,
   PayslipPlaygroundPreview,
   PayslipPlaygroundPreviewInput,
   PayslipPlaygroundSeed,
@@ -3493,7 +3494,7 @@ export const api = createApi({
       query: () => '/api/v1/payroll/slips/me',
       providesTags: ['PayrollRuns'],
     }),
-    getPayslip: builder.query<ApiSuccess<SalarySlip>, string>({
+    getPayslip: builder.query<ApiSuccess<SalarySlipDetail>, string>({
       query: (id) => `/api/v1/payroll/slips/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'PayrollRuns', id }],
     }),
