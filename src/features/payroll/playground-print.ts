@@ -42,6 +42,43 @@ function imageFormatFromDataUrl(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   return 'PNG';
 }
 
+async function logoNaturalSize(dataUrl: string): Promise<{ w: number; h: number } | null> {
+  if (typeof Image === 'undefined') return null;
+  return await new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      resolve(w > 0 && h > 0 ? { w, h } : null);
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+/** Fit image inside a box without stretching (object-fit: contain, left-aligned). */
+function fitLogoInBox(
+  boxX: number,
+  boxY: number,
+  boxW: number,
+  boxH: number,
+  imgW: number,
+  imgH: number,
+  inset = 1.5,
+): { x: number; y: number; w: number; h: number } {
+  const maxW = Math.max(1, boxW - inset * 2);
+  const maxH = Math.max(1, boxH - inset * 2);
+  const scale = Math.min(maxW / imgW, maxH / imgH);
+  const w = imgW * scale;
+  const h = imgH * scale;
+  return {
+    x: boxX + inset,
+    y: boxY + inset + (maxH - h) / 2,
+    w,
+    h,
+  };
+}
+
 function styles(): string {
   return `
     * { box-sizing: border-box; }
@@ -264,11 +301,12 @@ function pdfFileName(preview: PayslipPlaygroundPreview): string {
 }
 
 /**
- * Landscape A4 vector PDF mirroring PayslipPlaygroundDocument.
- * Does not touch production SalarySlipDocument / salary-slip-print.
+ * Portrait A4 vector PDF for new-regime slips (playground + published).
+ * Layout tweaks here do not change the on-screen HTML document.
  */
 export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPreview): Promise<void> {
   const logoSrc = await resolveLogoDataUrl(preview.company.logoUrl);
+  const logoSize = logoSrc ? await logoNaturalSize(logoSrc) : null;
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -278,14 +316,15 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
 
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
-  const margin = 8;
-  const pad = 1.5;
+  const margin = 10;
+  const pad = 2.5;
   const x0 = margin + pad;
   const contentW = pageW - (margin + pad) * 2;
   let y = margin + pad;
 
   const ink = '#000000';
   const headFill: [number, number, number] = [250, 250, 250];
+  const cellPadX = 2;
 
   pdf.setDrawColor(ink);
   pdf.setTextColor(ink);
@@ -297,7 +336,7 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   }
 
   function ensureSpace(needed: number) {
-    if (y + needed <= pageH - margin) return;
+    if (y + needed <= pageH - margin - pad) return;
     pdf.setDrawColor(ink);
     pdf.rect(margin, margin, pageW - margin * 2, pageH - margin * 2);
     pdf.addPage();
@@ -322,64 +361,67 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
       } else {
         pdf.rect(x, y, w, rowH);
       }
-      setFont(Boolean(cell.bold), 7);
-      const padX = 1.2;
-      let tx = x + padX;
+      setFont(Boolean(cell.bold), 7.5);
+      let tx = x + cellPadX;
       const align = cell.align ?? 'left';
-      if (align === 'right') tx = x + w - padX;
+      if (align === 'right') tx = x + w - cellPadX;
       if (align === 'center') tx = x + w / 2;
-      const lines = pdf.splitTextToSize(cell.text, Math.max(4, w - padX * 2)) as string[];
-      pdf.text(lines[0] ?? '', tx, y + rowH / 2 + 0.9, { align });
+      const lines = pdf.splitTextToSize(cell.text, Math.max(4, w - cellPadX * 2)) as string[];
+      pdf.text(lines[0] ?? '', tx, y + rowH / 2 + 1, { align });
       x += w;
       col += span;
     }
     y += rowH;
   }
 
-  // Outer border drawn at end of page content via ensureSpace / finish
   const half = contentW / 2;
+  // Particulars get more width; amount/YTD stay compact so the page does not look stretched.
   const payWidths = [
-    contentW * 0.18,
-    contentW * 0.15,
-    contentW * 0.15,
     contentW * 0.22,
-    contentW * 0.15,
-    contentW * 0.15,
+    contentW * 0.13,
+    contentW * 0.13,
+    contentW * 0.26,
+    contentW * 0.13,
+    contentW * 0.13,
   ];
-  const twoCol = [contentW * 0.72, contentW * 0.28];
+  const twoCol = [contentW * 0.62, contentW * 0.38];
   const infoCol = [half, half];
   const titleCol = [contentW / 3, contentW / 3, contentW / 3];
   const fourCol = [contentW / 4, contentW / 4, contentW / 4, contentW / 4];
-  const fiveCol = [contentW * 0.44, contentW * 0.14, contentW * 0.14, contentW * 0.14, contentW * 0.14];
-  const rh = 4.2;
-  const rhHead = 4.6;
+  const fiveCol = [contentW * 0.4, contentW * 0.15, contentW * 0.15, contentW * 0.15, contentW * 0.15];
+  const rh = 5;
+  const rhHead = 5.4;
 
-  // Header
-  const headerH = 11;
+  // Header — narrower logo cell; image fitted with aspect ratio preserved.
+  const logoColW = contentW * 0.28;
+  const addrColW = contentW - logoColW;
+  const headerH = 14;
   ensureSpace(headerH);
-  pdf.rect(x0, y, contentW * 0.34, headerH);
+  pdf.rect(x0, y, logoColW, headerH);
   if (logoSrc) {
     try {
       const fmt = imageFormatFromDataUrl(logoSrc);
-      pdf.addImage(logoSrc, fmt, x0 + 2, y + 2, contentW * 0.34 - 4, headerH - 4, undefined, 'FAST');
+      const natural = logoSize ?? { w: 120, h: 40 };
+      const fitted = fitLogoInBox(x0, y, logoColW, headerH, natural.w, natural.h, 2);
+      pdf.addImage(logoSrc, fmt, fitted.x, fitted.y, fitted.w, fitted.h, undefined, 'FAST');
     } catch {
       setFont(false, 8);
-      pdf.text('Logo', x0 + 4, y + headerH / 2 + 1);
+      pdf.text('Logo', x0 + 3, y + headerH / 2 + 1);
     }
   } else {
     setFont(false, 8);
-    pdf.text('Logo', x0 + 4, y + headerH / 2 + 1);
+    pdf.text('Logo', x0 + 3, y + headerH / 2 + 1);
   }
-  pdf.rect(x0 + contentW * 0.34, y, contentW * 0.66, headerH);
+  pdf.rect(x0 + logoColW, y, addrColW, headerH);
   setFont(false, 7.5);
-  const addrLines = pdf.splitTextToSize(preview.company.address || '', contentW * 0.66 - 4) as string[];
-  let ay = y + 4;
+  const addrLines = pdf.splitTextToSize(preview.company.address || '', addrColW - cellPadX * 2) as string[];
+  let ay = y + 4.2;
   for (const line of addrLines.slice(0, 3)) {
-    pdf.text(line, x0 + contentW - 2, ay, { align: 'right' });
-    ay += 3;
+    pdf.text(line, x0 + contentW - cellPadX, ay, { align: 'right' });
+    ay += 3.2;
   }
   setFont(true, 9);
-  pdf.text(preview.company.name || '', x0 + contentW - 2, y + headerH - 3, { align: 'right' });
+  pdf.text(preview.company.name || '', x0 + contentW - cellPadX, y + headerH - 3.2, { align: 'right' });
   y += headerH;
 
   drawRow(
