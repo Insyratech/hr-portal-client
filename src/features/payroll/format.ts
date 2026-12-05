@@ -28,3 +28,23 @@ export function sanitizePayrollDaysInLabel(label: string): string {
     return `(${formatPayrollDays(n)}${unit})`;
   });
 }
+
+/** Canonical new-regime earnings label (older slips may say Bonus / Variable). */
+export function normalizeRegimeEarningsLabel(label: string): string {
+  const cleaned = sanitizePayrollDaysInLabel(label).trim();
+  const key = cleaned.toLowerCase().replace(/\s+/g, ' ');
+  if (
+    key === 'incentive/variable pay' ||
+    key === 'bonus / variable' ||
+    key === 'bonus/variable' ||
+    key === 'bonus / variable pay' ||
+    (key.includes('variable') && (key.includes('bonus') || key.includes('incentive')))
+  ) {
+    return 'Incentive/Variable Pay';
+  }
+  return cleaned;
+}
+
+export function isRegimeVariableEarningsLabel(label: string): boolean {
+  return normalizeRegimeEarningsLabel(label) === 'Incentive/Variable Pay';
+}

@@ -1,12 +1,16 @@
 'use client';
 
 import type { SalarySlip } from '@/types/api';
+import { amountInWordsInr } from '@/features/payroll/amount-in-words';
 import {
   formatFinancialYearLong,
   formatInr,
   formatPayrollDays,
-  sanitizePayrollDaysInLabel,
 } from '@/features/payroll/format';
+import {
+  syncNewRegimeDeductionsFromSlip,
+  syncNewRegimeEarningsFromSlip,
+} from '@/features/payroll/salary-slip-new-regime-view';
 
 const cell = 'border border-black';
 const head = 'border border-black bg-neutral-50';
@@ -40,7 +44,12 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
   }
 
   const tax = snap.tax;
-  const maxRows = Math.max(snap.earnings.length, snap.deductions.length);
+  const earnings = syncNewRegimeEarningsFromSlip(slip, snap.earnings);
+  const deductions = syncNewRegimeDeductionsFromSlip(slip, snap.deductions);
+  const snapMonthGross = snap.earnings.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
+  const grossYtd = Math.round((Number(snap.grossYtd ?? 0) - snapMonthGross + slip.gross) * 100) / 100;
+  const netInWords = amountInWordsInr(slip.net);
+  const maxRows = Math.max(earnings.length, deductions.length);
 
   return (
     <article
@@ -170,18 +179,14 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
         </thead>
         <tbody>
           {Array.from({ length: maxRows }).map((_, i) => {
-            const earn = snap.earnings[i];
-            const ded = snap.deductions[i];
+            const earn = earnings[i];
+            const ded = deductions[i];
             return (
               <tr key={i}>
-                <td className={td}>
-                  {earn ? sanitizePayrollDaysInLabel(earn.label) : ''}
-                </td>
+                <td className={td}>{earn ? earn.label : ''}</td>
                 {earn ? <MoneyCell value={earn.amount} /> : <td className={td} />}
                 {earn ? <MoneyCell value={earn.ytd} /> : <td className={td} />}
-                <td className={td}>
-                  {ded ? sanitizePayrollDaysInLabel(ded.label) : ''}
-                </td>
+                <td className={td}>{ded ? ded.label : ''}</td>
                 {ded ? <MoneyCell value={ded.amount} /> : <td className={td} />}
                 {ded ? <MoneyCell value={ded.ytd} /> : <td className={td} />}
               </tr>
@@ -190,7 +195,7 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
           <tr>
             <td className={`${td} font-semibold`}>Gross pay</td>
             <MoneyCell value={slip.gross} className="font-semibold" />
-            <MoneyCell value={snap.grossYtd} className="font-semibold" />
+            <MoneyCell value={grossYtd} className="font-semibold" />
             <td className={`${td} font-bold`}>Net pay for the month</td>
             <td className={`${td} text-right text-[11px] font-bold tabular-nums`} colSpan={2}>
               {formatInr(slip.net)}
@@ -198,7 +203,7 @@ export function SalarySlipNewRegimeDocument({ slip }: { slip: SalarySlip }) {
           </tr>
           <tr>
             <td className={td} colSpan={6}>
-              <span className="font-semibold">Net pay in words:</span> {snap.netInWords}
+              <span className="font-semibold">Net pay in words:</span> {netInWords}
             </td>
           </tr>
         </tbody>
