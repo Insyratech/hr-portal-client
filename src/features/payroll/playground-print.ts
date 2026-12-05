@@ -42,20 +42,6 @@ function imageFormatFromDataUrl(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   return 'PNG';
 }
 
-async function logoNaturalSize(dataUrl: string): Promise<{ w: number; h: number } | null> {
-  if (typeof Image === 'undefined') return null;
-  return await new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const w = img.naturalWidth || img.width;
-      const h = img.naturalHeight || img.height;
-      resolve(w > 0 && h > 0 ? { w, h } : null);
-    };
-    img.onerror = () => resolve(null);
-    img.src = dataUrl;
-  });
-}
-
 /** Fit image inside a box without stretching (object-fit: contain, left-aligned). */
 function fitLogoInBox(
   boxX: number,
@@ -306,7 +292,6 @@ function pdfFileName(preview: PayslipPlaygroundPreview): string {
  */
 export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPreview): Promise<void> {
   const logoSrc = await resolveLogoDataUrl(preview.company.logoUrl);
-  const logoSize = logoSrc ? await logoNaturalSize(logoSrc) : null;
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -392,17 +377,20 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   const rh = 5;
   const rhHead = 5.4;
 
-  // Header — narrower logo cell; image fitted with aspect ratio preserved.
-  const logoColW = contentW * 0.28;
+  // Taller header so the logo box is not wide+short (which looked stretched).
+  // Size the image from jsPDF image properties so aspect ratio stays correct.
+  const logoColW = contentW * 0.3;
   const addrColW = contentW - logoColW;
-  const headerH = 14;
+  const headerH = 22;
   ensureSpace(headerH);
   pdf.rect(x0, y, logoColW, headerH);
   if (logoSrc) {
     try {
       const fmt = imageFormatFromDataUrl(logoSrc);
-      const natural = logoSize ?? { w: 120, h: 40 };
-      const fitted = fitLogoInBox(x0, y, logoColW, headerH, natural.w, natural.h, 2);
+      const props = pdf.getImageProperties(logoSrc);
+      const imgW = Math.max(1, Number(props.width) || 1);
+      const imgH = Math.max(1, Number(props.height) || 1);
+      const fitted = fitLogoInBox(x0, y, logoColW, headerH, imgW, imgH, 2.5);
       pdf.addImage(logoSrc, fmt, fitted.x, fitted.y, fitted.w, fitted.h, undefined, 'FAST');
     } catch {
       setFont(false, 8);
@@ -415,13 +403,14 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   pdf.rect(x0 + logoColW, y, addrColW, headerH);
   setFont(false, 7.5);
   const addrLines = pdf.splitTextToSize(preview.company.address || '', addrColW - cellPadX * 2) as string[];
-  let ay = y + 4.2;
-  for (const line of addrLines.slice(0, 3)) {
+  const addrBlockH = Math.min(addrLines.length, 4) * 3.4;
+  let ay = y + Math.max(5, (headerH - addrBlockH - 5) / 2);
+  for (const line of addrLines.slice(0, 4)) {
     pdf.text(line, x0 + contentW - cellPadX, ay, { align: 'right' });
-    ay += 3.2;
+    ay += 3.4;
   }
   setFont(true, 9);
-  pdf.text(preview.company.name || '', x0 + contentW - cellPadX, y + headerH - 3.2, { align: 'right' });
+  pdf.text(preview.company.name || '', x0 + contentW - cellPadX, y + headerH - 4, { align: 'right' });
   y += headerH;
 
   drawRow(
