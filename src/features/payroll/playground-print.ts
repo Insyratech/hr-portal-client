@@ -19,47 +19,75 @@ function money(value: number): string {
   return esc(formatInr(value));
 }
 
-async function resolveLogoDataUrl(url: string | null): Promise<string | null> {
-  if (!url) return null;
+type PdfLogo = {
+  /** Always PNG so jsPDF does not mis-handle WEBP/JPEG aspect. */
+  dataUrl: string;
+  pixelW: number;
+  pixelH: number;
+};
+
+async function resolveLogoForPdf(url: string | null): Promise<PdfLogo | null> {
+  if (!url || typeof Image === 'undefined' || typeof document === 'undefined') return null;
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
     const blob = await res.blob();
-    return await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('logo load failed'));
+        el.src = objectUrl;
+      });
+      const pixelW = Math.max(1, img.naturalWidth || img.width);
+      const pixelH = Math.max(1, img.naturalHeight || img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = pixelW;
+      canvas.height = pixelH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, pixelW, pixelH);
+      ctx.drawImage(img, 0, 0, pixelW, pixelH);
+      return {
+        dataUrl: canvas.toDataURL('image/png'),
+        pixelW,
+        pixelH,
+      };
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
   } catch {
     return null;
   }
 }
 
-function imageFormatFromDataUrl(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
-  if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) return 'JPEG';
-  if (dataUrl.startsWith('data:image/webp')) return 'WEBP';
-  return 'PNG';
-}
-
-/** Fit image inside a box without stretching (object-fit: contain, left-aligned). */
-function fitLogoInBox(
+/**
+ * Place logo in the header cell without stretching.
+ * Prefer height (taller header) then clamp width — same idea as object-fit: contain.
+ */
+function placeLogoInHeaderCell(
   boxX: number,
   boxY: number,
   boxW: number,
   boxH: number,
-  imgW: number,
-  imgH: number,
-  inset = 1.5,
+  pixelW: number,
+  pixelH: number,
+  insetMm = 2.5,
 ): { x: number; y: number; w: number; h: number } {
-  const maxW = Math.max(1, boxW - inset * 2);
-  const maxH = Math.max(1, boxH - inset * 2);
-  const scale = Math.min(maxW / imgW, maxH / imgH);
-  const w = imgW * scale;
-  const h = imgH * scale;
+  const maxW = Math.max(1, boxW - insetMm * 2);
+  // Leave vertical padding so the mark is not forced to the full cell height.
+  const maxH = Math.max(1, Math.min(boxH - insetMm * 2, boxH * 0.72));
+  const aspect = pixelW / pixelH;
+  let h = maxH;
+  let w = h * aspect;
+  if (w > maxW) {
+    w = maxW;
+    h = w / aspect;
+  }
   return {
-    x: boxX + inset,
-    y: boxY + inset + (maxH - h) / 2,
+    x: boxX + insetMm,
+    y: boxY + (boxH - h) / 2,
     w,
     h,
   };
@@ -291,7 +319,7 @@ function pdfFileName(preview: PayslipPlaygroundPreview): string {
  * Layout tweaks here do not change the on-screen HTML document.
  */
 export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPreview): Promise<void> {
-  const logoSrc = await resolveLogoDataUrl(preview.company.logoUrl);
+  const logo = await resolveLogoForPdf(preview.company.logoUrl);
   const pdf = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -377,21 +405,16 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   const rh = 5;
   const rhHead = 5.4;
 
-  // Taller header so the logo box is not wide+short (which looked stretched).
-  // Size the image from jsPDF image properties so aspect ratio stays correct.
-  const logoColW = contentW * 0.3;
+  // Tall header + height-first logo placement (InsYra / 30M Genomics and any other company logo).
+  const logoColW = contentW * 0.32;
   const addrColW = contentW - logoColW;
-  const headerH = 22;
+  const headerH = 28;
   ensureSpace(headerH);
   pdf.rect(x0, y, logoColW, headerH);
-  if (logoSrc) {
+  if (logo) {
     try {
-      const fmt = imageFormatFromDataUrl(logoSrc);
-      const props = pdf.getImageProperties(logoSrc);
-      const imgW = Math.max(1, Number(props.width) || 1);
-      const imgH = Math.max(1, Number(props.height) || 1);
-      const fitted = fitLogoInBox(x0, y, logoColW, headerH, imgW, imgH, 2.5);
-      pdf.addImage(logoSrc, fmt, fitted.x, fitted.y, fitted.w, fitted.h, undefined, 'FAST');
+      const fitted = placeLogoInHeaderCell(x0, y, logoColW, headerH, logo.pixelW, logo.pixelH, 3);
+      pdf.addImage(logo.dataUrl, 'PNG', fitted.x, fitted.y, fitted.w, fitted.h, undefined, 'FAST');
     } catch {
       setFont(false, 8);
       pdf.text('Logo', x0 + 3, y + headerH / 2 + 1);
@@ -404,13 +427,13 @@ export async function downloadPayslipPlaygroundPdf(preview: PayslipPlaygroundPre
   setFont(false, 7.5);
   const addrLines = pdf.splitTextToSize(preview.company.address || '', addrColW - cellPadX * 2) as string[];
   const addrBlockH = Math.min(addrLines.length, 4) * 3.4;
-  let ay = y + Math.max(5, (headerH - addrBlockH - 5) / 2);
+  let ay = y + Math.max(5, (headerH - addrBlockH - 6) / 2);
   for (const line of addrLines.slice(0, 4)) {
     pdf.text(line, x0 + contentW - cellPadX, ay, { align: 'right' });
     ay += 3.4;
   }
   setFont(true, 9);
-  pdf.text(preview.company.name || '', x0 + contentW - cellPadX, y + headerH - 4, { align: 'right' });
+  pdf.text(preview.company.name || '', x0 + contentW - cellPadX, y + headerH - 4.5, { align: 'right' });
   y += headerH;
 
   drawRow(
