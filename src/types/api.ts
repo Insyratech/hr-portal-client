@@ -4678,3 +4678,201 @@ export type CreateHrInvoiceBody = {
   lines: { description: string; detail?: string; quantity: number; unitPrice: number }[];
 };
 
+export type QmsAccessLevel = 'DEPARTMENT_INCHARGE' | 'HIGH_AUTHORITY';
+
+export type QmsDepartment = {
+  id: string;
+  code: string;
+  name: string;
+  gcsFolderPrefix: string;
+  storageSaEmail: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QmsDocumentType = {
+  id: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QmsEmployeeOption = {
+  id: string;
+  employeeCode: string;
+  fullName: string;
+  email: string;
+};
+
+export type QmsAssignment = {
+  id: string;
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  employeeEmail: string;
+  accessLevel: QmsAccessLevel;
+  departmentId: string | null;
+  departmentCode: string | null;
+  departmentName: string | null;
+  isActive: boolean;
+  notes: string;
+  assignedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QmsMyAccess = {
+  highAuthority: boolean;
+  departments: Array<{
+    id: string;
+    code: string;
+    name: string;
+    gcsFolderPrefix: string;
+  }>;
+  canManageAssignments: boolean;
+  hasPortalAccess: boolean;
+};
+
+export type QmsDocumentLifecycleStatus =
+  | 'REGISTERED'
+  | 'EFFECTIVE'
+  | 'OBSOLETE'
+  | 'ARCHIVED';
+
+export type QmsConfidentialityLevel = 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED';
+
+export type QmsDocumentListItem = {
+  id: string;
+  documentCode: string;
+  documentName: string;
+  departmentId: string;
+  departmentCode: string;
+  departmentName: string;
+  documentTypeId: string;
+  documentTypeCode: string;
+  documentTypeName: string;
+  ownerEmployeeId: string | null;
+  ownerEmployeeName: string | null;
+  lifecycleStatus: QmsDocumentLifecycleStatus;
+  confidentialityLevel: QmsConfidentialityLevel;
+  currentVersionId: string | null;
+  currentRevisionLabel: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QmsDocumentDetail = QmsDocumentListItem;
+
+export type QmsSubmissionKind = 'NEW_DOCUMENT' | 'REVISION';
+
+export type QmsSubmissionStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'CHANGES_REQUESTED'
+  | 'REJECTED'
+  | 'APPROVED'
+  | 'WITHDRAWN';
+
+export type QmsApprovalDecision = 'REQUEST_CHANGES' | 'REJECT' | 'APPROVE' | 'PUBLISH';
+
+export type QmsApproval = {
+  id: string;
+  submissionId: string;
+  decision: QmsApprovalDecision;
+  comment: string;
+  actorEmployeeId: string;
+  actorEmployeeName: string;
+  createdAt: string;
+};
+
+export type QmsSubmission = {
+  id: string;
+  submissionKind: QmsSubmissionKind;
+  status: QmsSubmissionStatus;
+  departmentId: string;
+  departmentCode: string;
+  departmentName: string;
+  documentId: string | null;
+  documentCode: string | null;
+  documentName: string | null;
+  documentTypeId: string | null;
+  documentTypeCode: string | null;
+  documentTypeName: string | null;
+  proposedDocumentCode: string | null;
+  proposedDocumentName: string | null;
+  changeReason: string;
+  storageObjectId: string | null;
+  hasUploadedFile: boolean;
+  submittedBy: string;
+  submittedByName: string;
+  submittedAt: string | null;
+  resultingVersionId: string | null;
+  approvals: QmsApproval[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type QmsVersionStatus =
+  | 'APPROVED'
+  | 'EFFECTIVE'
+  | 'SUPERSEDED'
+  | 'OBSOLETE'
+  | 'ARCHIVED';
+
+export type QmsDocumentVersion = {
+  id: string;
+  documentId: string;
+  revisionNumber: number;
+  revisionLabel: string;
+  versionStatus: QmsVersionStatus;
+  storageObjectId: string;
+  objectKey: string;
+  originalFileName: string;
+  contentType: string;
+  sizeBytes: number;
+  changeReason: string;
+  approvedBy: string;
+  approvedByName: string;
+  approvedAt: string;
+  effectiveAt: string | null;
+  sourceSubmissionId: string | null;
+  createdAt: string;
+};
+
+export type QmsStorageUploadSession = {
+  objectId: string;
+  objectKey: string;
+  uploadUrl: string;
+  requiredHeaders: Record<string, string>;
+  expiresAt: string;
+  contentType: string;
+  expectedSizeBytes: number;
+};
+
+export type QmsStorageObjectSummary = {
+  id: string;
+  departmentId: string;
+  objectKey: string;
+  originalFileName: string;
+  contentType: string;
+  expectedSizeBytes: number;
+  sizeBytes: number | null;
+  sha256: string | null;
+  generation: string | null;
+  status: 'PENDING_UPLOAD' | 'UPLOADED' | 'FAILED';
+  uploadedAt: string | null;
+  createdAt: string;
+};
+
+export type QmsStorageDownloadSession = {
+  objectId: string;
+  downloadUrl: string;
+  expiresAt: string;
+};
+

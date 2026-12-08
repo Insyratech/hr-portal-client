@@ -69,6 +69,12 @@ export const MY_WORK_DOCS_NAV: readonly NavItem[] = [
   { href: '/policies', label: 'Policies', icon: 'file' },
 ];
 
+/** Shown only when the employee has QMS portal assignment (not a managerial hat). */
+export const QMS_NAV: readonly NavItem[] = [
+  { href: '/qms', label: 'QMS documents', icon: 'file' },
+  { href: '/qms/submissions', label: 'Submissions', icon: 'audit' },
+];
+
 export const MY_WORK_ACCOUNT_NAV: readonly NavItem[] = [
   { href: '/more/profile', label: 'Profile details', icon: 'user' },
   { href: '/more/password', label: 'Password', icon: 'settings' },
@@ -107,6 +113,7 @@ export const SUPER_ADMIN_POLICIES_NAV: readonly NavItem[] = [
 
 export const SUPER_ADMIN_SYSTEM_NAV: readonly NavItem[] = [
   { href: '/super-admin/inventory', label: 'Inventory', icon: 'grid' },
+  { href: '/super-admin/qms-access', label: 'QMS access', icon: 'file' },
   { href: '/super-admin/settings', label: 'Settings', icon: 'settings' },
   { href: '/super-admin/audit', label: 'Audit', icon: 'audit' },
   { href: '/super-admin/profile', label: 'Profile', icon: 'users' },

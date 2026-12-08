@@ -35,6 +35,7 @@ import {
   MY_WORK_DOCS_NAV,
   MY_WORK_LINK,
   MY_WORK_TIME_NAV,
+  QMS_NAV,
   SUPER_ADMIN_BOTTOM_NAV,
   SUPER_ADMIN_ORG_NAV,
   SUPER_ADMIN_OVERVIEW_NAV,
@@ -79,6 +80,13 @@ function employeeSection(): NavMenuSection {
 function myProjectSection(items: readonly NavItem[]): NavMenuSection {
   return {
     title: 'My project',
+    groups: [{ items }],
+  };
+}
+
+function qmsSection(items: readonly NavItem[]): NavMenuSection {
+  return {
+    title: 'QMS',
     groups: [{ items }],
   };
 }
@@ -158,6 +166,7 @@ export function shellMobileNavSections(
   variant: Exclude<ShellVariant, 'employee'>,
   myProjectItems: readonly NavItem[] = [],
   roles: readonly string[] = [],
+  qmsItems: readonly NavItem[] = [],
 ): NavMenuSection[] {
   if (variant === 'super-admin') {
     return [
@@ -183,6 +192,7 @@ export function shellMobileNavSections(
       ? managerialVariants.map((item) => managerialSection(item))
       : [managerialSection(fallbackVariant)];
   if (myProjectItems.length > 0) sections.push(myProjectSection(myProjectItems));
+  if (qmsItems.length > 0) sections.push(qmsSection(qmsItems));
   sections.push(employeeSection());
   return sections;
 }
@@ -204,6 +214,9 @@ export function shellNavItemActive(
 ): boolean {
   if (MY_PROJECT_NAV.some((item) => item.href === href)) {
     return isMyProjectNavActive(pathname, href);
+  }
+  if (QMS_NAV.some((item) => item.href === href)) {
+    return pathname === href || pathname.startsWith(`${href}/`);
   }
   return isNavActive(pathname, href, competingHrefs);
 }

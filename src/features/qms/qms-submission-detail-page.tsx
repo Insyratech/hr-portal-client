@@ -1,0 +1,292 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { PageHeader } from '@/components/layout/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageLoading } from '@/components/ui/page-loading';
+import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
+import { apiErrorMessage } from '@/lib/api-error';
+import { useToast } from '@/hooks/use-toast';
+import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
+import { useQmsAccess } from '@/features/qms/use-qms-access';
+import {
+  useApproveQmsSubmissionMutation,
+  useCompleteQmsSubmissionUploadMutation,
+  useCreateQmsSubmissionUploadUrlMutation,
+  useGetQmsSubmissionQuery,
+  usePublishQmsSubmissionMutation,
+  useRejectQmsSubmissionMutation,
+  useRequestQmsSubmissionChangesMutation,
+  useReviewQmsSubmissionMutation,
+  useSubmitQmsSubmissionMutation,
+} from '@/store/api/api';
+
+function QmsSubmissionDetailBody({ id }: { id: string }) {
+  const toast = useToast();
+  const { highAuthority } = useQmsAccess();
+  const { data, isLoading, isError, refetch } = useGetQmsSubmissionQuery(id);
+  const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
+  const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
+  const [submitSubmission] = useSubmitQmsSubmissionMutation();
+  const [startReview] = useReviewQmsSubmissionMutation();
+  const [requestChanges] = useRequestQmsSubmissionChangesMutation();
+  const [rejectSubmission] = useRejectQmsSubmissionMutation();
+  const [approveSubmission] = useApproveQmsSubmissionMutation();
+  const [publishSubmission] = usePublishQmsSubmissionMutation();
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submission = data?.data;
+
+  async function run(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try {
+      await action();
+      toast.success(success);
+      await refetch();
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Action failed.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onReupload(file: File) {
+    if (!submission) return;
+    setBusy(true);
+    try {
+      const session = await createUploadUrl({
+        id: submission.id,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        sizeBytes: file.size,
+      }).unwrap();
+      await putToUploadUrl({
+        uploadUrl: session.data.uploadUrl,
+        file,
+        requiredHeaders: session.data.requiredHeaders,
+      });
+      await completeUpload({ id: submission.id, objectId: session.data.objectId }).unwrap();
+      toast.success('File uploaded.');
+      await refetch();
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Upload failed.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isLoading) return <PageLoading compact message="Loading submission…" />;
+  if (isError || !submission) {
+    return (
+      <div className="space-y-4">
+        <PageHeader kicker="QMS" title="Submission not found" />
+        <Button asChild type="button" variant="outline" size="sm">
+          <Link href="/qms/submissions">Back</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const canEditUpload =
+    submission.status === 'DRAFT' || submission.status === 'CHANGES_REQUESTED';
+  const isPublished = submission.approvals.some(
+    (approval) => approval.decision === 'PUBLISH',
+  );
+
+  return (
+    <>
+      <DelayedLoadingOverlay active={busy} />
+      <PageHeader
+        kicker="QMS"
+        title={submission.documentCode || submission.proposedDocumentCode || 'Submission'}
+        actions={
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link href="/qms/submissions">All submissions</Link>
+          </Button>
+        }
+      />
+      <p className="mb-6 max-w-2xl text-sm text-muted">
+        {submission.documentName || submission.proposedDocumentName} · {submission.status}
+      </p>
+
+      <dl className="mb-8 grid max-w-2xl gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt className="text-muted">Kind</dt>
+          <dd className="mt-1 font-medium">{submission.submissionKind}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Department</dt>
+          <dd className="mt-1 font-medium">{submission.departmentName}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">File uploaded</dt>
+          <dd className="mt-1 font-medium">{submission.hasUploadedFile ? 'Yes' : 'No'}</dd>
+        </div>
+        <div>
+          <dt className="text-muted">Submitted by</dt>
+          <dd className="mt-1 font-medium">{submission.submittedByName}</dd>
+        </div>
+        {submission.changeReason ? (
+          <div className="sm:col-span-2">
+            <dt className="text-muted">Change reason</dt>
+            <dd className="mt-1 font-medium">{submission.changeReason}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {canEditUpload ? (
+        <div className="mb-6 max-w-xl space-y-3 rounded border border-border p-4">
+          <Label htmlFor="reupload">Upload / replace file</Label>
+          <Input
+            id="reupload"
+            type="file"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void onReupload(file);
+            }}
+          />
+          {submission.status === 'DRAFT' || submission.status === 'CHANGES_REQUESTED' ? (
+            <Button
+              type="button"
+              disabled={!submission.hasUploadedFile || busy}
+              onClick={() =>
+                void run(() => submitSubmission(submission.id).unwrap(), 'Submitted for review.')
+              }
+            >
+              Submit for review
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {highAuthority ? (
+        <div className="mb-8 max-w-xl space-y-3 rounded border border-border p-4">
+          <p className="text-sm font-medium">High-authority review</p>
+          <div>
+            <Label htmlFor="comment">Comment</Label>
+            <Input
+              id="comment"
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              placeholder="Required for reject / changes"
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {submission.status === 'SUBMITTED' ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(() => startReview(submission.id).unwrap(), 'Review started.')
+                }
+              >
+                Start review
+              </Button>
+            ) : null}
+            {submission.status === 'UNDER_REVIEW' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !comment.trim()}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        requestChanges({
+                          id: submission.id,
+                          comment: comment.trim(),
+                        }).unwrap(),
+                      'Changes requested.',
+                    )
+                  }
+                >
+                  Request changes
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !comment.trim()}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        rejectSubmission({
+                          id: submission.id,
+                          comment: comment.trim(),
+                        }).unwrap(),
+                      'Rejected.',
+                    )
+                  }
+                >
+                  Reject
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => approveSubmission({ id: submission.id, comment }).unwrap(),
+                      'Approved.',
+                    )
+                  }
+                >
+                  Approve
+                </Button>
+              </>
+            ) : null}
+            {submission.status === 'APPROVED' && !isPublished ? (
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(() => publishSubmission(submission.id).unwrap(), 'Published.')
+                }
+              >
+                Publish as effective
+              </Button>
+            ) : null}
+            {isPublished ? (
+              <p className="text-sm text-muted">This revision is published as effective.</p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {submission.approvals.length > 0 ? (
+        <div className="max-w-2xl space-y-3">
+          <h2 className="text-sm font-medium">Review history</h2>
+          <ul className="space-y-2 text-sm">
+            {submission.approvals.map((approval) => (
+              <li key={approval.id} className="rounded border border-border px-3 py-2">
+                <span className="font-medium">{approval.decision}</span> · {approval.actorEmployeeName}
+                {approval.comment ? (
+                  <p className="mt-1 text-muted">{approval.comment}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {submission.documentId ? (
+        <p className="mt-8 text-sm">
+          <Link href={`/qms/${submission.documentId}`} className="underline">
+            Open document register
+          </Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+export function QmsSubmissionDetailPage({ id }: { id: string }) {
+  return (
+    <QmsAccessGuard>
+      <QmsSubmissionDetailBody id={id} />
+    </QmsAccessGuard>
+  );
+}

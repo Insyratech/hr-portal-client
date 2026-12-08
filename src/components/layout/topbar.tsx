@@ -22,6 +22,7 @@ import { openConfirmDialog, setCommandPaletteOpen, toggleNotificationsOpen } fro
 import { cn } from '@/lib/utils';
 import { displayRoleCodes, type ShellVariant } from '@/features/auth/role-access';
 import { roleLabel } from '@/features/employees/onboarding-roles';
+import { useQmsNavItems } from '@/features/qms/use-qms-access';
 import { useMyProjectNavItems } from '@/features/work/my-projects';
 
 const EMPLOYEE_NAV_HREFS = EMPLOYEE_NAV.map((item) => item.href);
@@ -125,6 +126,26 @@ function EmployeeWorkMenu() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function EmployeeQmsLink() {
+  const pathname = usePathname();
+  const qmsItems = useQmsNavItems();
+  const item = qmsItems[0];
+  if (!item) return null;
+  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-sm transition-colors lg:px-3',
+        active ? 'bg-surface text-foreground' : 'text-muted hover:bg-surface hover:text-foreground',
+      )}
+    >
+      <Icon name={item.icon} className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">{item.label}</span>
+    </Link>
   );
 }
 
@@ -374,8 +395,9 @@ export function Topbar({ variant }: { variant: ShellVariant }) {
           {variant === 'employee' ? (
             <>
               <Meta>ERP Portal</Meta>
-              <div className="lg:hidden">
+              <div className="flex items-center gap-1 lg:hidden">
                 <MyProjectMenu />
+                <EmployeeQmsLink />
               </div>
               <nav className="hidden items-center gap-0.5 lg:flex lg:gap-1">
                 {EMPLOYEE_NAV.map((item) =>
@@ -383,6 +405,7 @@ export function Topbar({ variant }: { variant: ShellVariant }) {
                     <span key={item.href} className="contents">
                       <EmployeeWorkMenu />
                       <MyProjectMenu />
+                      <EmployeeQmsLink />
                     </span>
                   ) : (
                     <Link

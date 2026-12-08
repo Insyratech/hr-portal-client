@@ -160,6 +160,8 @@ function isEmployeeWorkspacePath(pathname: string): boolean {
     pathname.startsWith('/grievance') ||
     pathname.startsWith('/policies') ||
     pathname.startsWith('/work') ||
+    pathname === '/qms' ||
+    pathname.startsWith('/qms/') ||
     pathname === '/indents' ||
     pathname.startsWith('/indents/') ||
     pathname === '/expense-claims' ||
@@ -245,6 +247,10 @@ export function destinationAfterLogin(roles: string[], nextParam: string | null)
   if (isPrivileged(roles) && isEmployeeWorkspacePath(next)) {
     // CSO still does the personal work loop — honor /work deep-links from mail & alerts.
     if (isCso(roles) && (next === '/work' || next.startsWith('/work/'))) {
+      return next;
+    }
+    // QMS is assignment-based (not a hat) — honor /qms deep-links for any assignee.
+    if (next === '/qms' || next.startsWith('/qms/')) {
       return next;
     }
     return homePathForRoles(roles);

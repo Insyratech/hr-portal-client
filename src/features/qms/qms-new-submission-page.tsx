@@ -1,0 +1,162 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import { PageHeader } from '@/components/layout/page-header';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
+import { apiErrorMessage } from '@/lib/api-error';
+import { useToast } from '@/hooks/use-toast';
+import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
+import { useQmsAccess } from '@/features/qms/use-qms-access';
+import {
+  useCompleteQmsSubmissionUploadMutation,
+  useCreateQmsSubmissionMutation,
+  useCreateQmsSubmissionUploadUrlMutation,
+  useGetQmsPortalDocumentTypesQuery,
+  useSubmitQmsSubmissionMutation,
+} from '@/store/api/api';
+
+const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
+
+function QmsNewSubmissionBody() {
+  const router = useRouter();
+  const toast = useToast();
+  const { departments } = useQmsAccess();
+  const { data: typesData } = useGetQmsPortalDocumentTypesQuery();
+  const [createSubmission, { isLoading: creating }] = useCreateQmsSubmissionMutation();
+  const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
+  const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
+  const [submitSubmission] = useSubmitQmsSubmissionMutation();
+  const [busy, setBusy] = useState(false);
+
+  const types = typesData?.data ?? [];
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const departmentId = String(form.get('departmentId') ?? '');
+    const documentTypeId = String(form.get('documentTypeId') ?? '');
+    const proposedDocumentCode = String(form.get('proposedDocumentCode') ?? '').trim();
+    const proposedDocumentName = String(form.get('proposedDocumentName') ?? '').trim();
+    const file = form.get('file');
+    if (!(file instanceof File) || file.size === 0) {
+      toast.error('Choose a file to upload.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const created = await createSubmission({
+        submissionKind: 'NEW_DOCUMENT',
+        departmentId,
+        documentTypeId,
+        proposedDocumentCode,
+        proposedDocumentName,
+      }).unwrap();
+
+      const session = await createUploadUrl({
+        id: created.data.id,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        sizeBytes: file.size,
+      }).unwrap();
+
+      await putToUploadUrl({
+        uploadUrl: session.data.uploadUrl,
+        file,
+        requiredHeaders: session.data.requiredHeaders,
+      });
+
+      await completeUpload({ id: created.data.id, objectId: session.data.objectId }).unwrap();
+      await submitSubmission(created.data.id).unwrap();
+
+      toast.success('Submission sent for review.');
+      router.push(`/qms/submissions/${created.data.id}`);
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to create submission.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <DelayedLoadingOverlay active={busy || creating} />
+      <PageHeader
+        kicker="QMS"
+        title="New document submission"
+        actions={
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link href="/qms/submissions">Back</Link>
+          </Button>
+        }
+      />
+      <p className="mb-6 max-w-2xl text-sm text-muted">
+        Propose a new controlled document. It stays a submission until high-authority approves and
+        publishes it.
+      </p>
+      <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
+        <div>
+          <Label htmlFor="departmentId">Department</Label>
+          <select id="departmentId" name="departmentId" className={SELECT_CLASS} required defaultValue="">
+            <option value="" disabled>
+              Select department
+            </option>
+            {departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                {department.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="documentTypeId">Document type</Label>
+          <select id="documentTypeId" name="documentTypeId" className={SELECT_CLASS} required defaultValue="">
+            <option value="" disabled>
+              Select type
+            </option>
+            {types.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="proposedDocumentCode">Document code</Label>
+          <Input id="proposedDocumentCode" name="proposedDocumentCode" required placeholder="QA-SOP-001" />
+        </div>
+        <div>
+          <Label htmlFor="proposedDocumentName">Document name</Label>
+          <Input id="proposedDocumentName" name="proposedDocumentName" required />
+        </div>
+        <div>
+          <Label htmlFor="file">File (PDF / Word / image)</Label>
+          <Input id="file" name="file" type="file" required />
+        </div>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Submitting…' : 'Upload & submit'}
+          </Button>
+          <Button asChild type="button" variant="outline">
+            <Link href="/qms/submissions">Cancel</Link>
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+export function QmsNewSubmissionPage() {
+  return (
+    <QmsAccessGuard>
+      <QmsNewSubmissionBody />
+    </QmsAccessGuard>
+  );
+}

@@ -240,6 +240,21 @@ import type {
   CompOffEligibleLeave,
   ShiftChangeRequest,
   PptUploadConcern,
+  QmsAssignment,
+  QmsDepartment,
+  QmsDocumentDetail,
+  QmsDocumentLifecycleStatus,
+  QmsDocumentListItem,
+  QmsDocumentType,
+  QmsEmployeeOption,
+  QmsMyAccess,
+  QmsDocumentVersion,
+  QmsStorageDownloadSession,
+  QmsStorageObjectSummary,
+  QmsStorageUploadSession,
+  QmsSubmission,
+  QmsSubmissionKind,
+  QmsSubmissionStatus,
 } from '@/types/api';
 
 /** Single in-flight refresh so parallel 401s (e.g. unread-count poll) share one refresh. */
@@ -409,6 +424,14 @@ export const api = createApi({
     'InventorySops',
     'InventoryAlerts',
     'HrInvoices',
+    'QmsAssignments',
+    'QmsDepartments',
+    'QmsDocumentTypes',
+    'QmsDocuments',
+    'QmsMyAccess',
+    'QmsStorageObjects',
+    'QmsSubmissions',
+    'QmsVersions',
   ],
   endpoints: (builder) => ({
     getHealth: builder.query<ApiSuccess<HealthData>, void>({
@@ -4507,6 +4530,240 @@ export const api = createApi({
     sendHrInvoice: builder.mutation<ApiSuccess<{ sent: true; to: string }>, { id: string; to: string }>({
       query: ({ id, to }) => ({ url: `/api/v1/hr/invoices/${id}/send`, method: 'POST', body: { to } }),
     }),
+    getQmsMyAccess: builder.query<ApiSuccess<QmsMyAccess>, void>({
+      query: () => '/api/v1/qms/me/access',
+      providesTags: ['QmsMyAccess'],
+    }),
+    getQmsPortalDepartments: builder.query<
+      ApiSuccess<QmsMyAccess['departments']>,
+      void
+    >({
+      query: () => '/api/v1/qms/portal/departments',
+      providesTags: ['QmsDepartments'],
+    }),
+    getQmsPortalDocumentTypes: builder.query<ApiSuccess<QmsDocumentType[]>, void>({
+      query: () => '/api/v1/qms/portal/document-types',
+      providesTags: ['QmsDocumentTypes'],
+    }),
+    getQmsDocuments: builder.query<
+      ApiSuccess<QmsDocumentListItem[]>,
+      {
+        departmentId?: string;
+        documentTypeId?: string;
+        status?: QmsDocumentLifecycleStatus;
+        q?: string;
+      } | void
+    >({
+      query: (params) => {
+        const search = new URLSearchParams();
+        if (params?.departmentId) search.set('departmentId', params.departmentId);
+        if (params?.documentTypeId) search.set('documentTypeId', params.documentTypeId);
+        if (params?.status) search.set('status', params.status);
+        if (params?.q) search.set('q', params.q);
+        const qs = search.toString();
+        return qs ? `/api/v1/qms/documents?${qs}` : '/api/v1/qms/documents';
+      },
+      providesTags: ['QmsDocuments'],
+    }),
+    getQmsDocument: builder.query<ApiSuccess<QmsDocumentDetail>, string>({
+      query: (id) => `/api/v1/qms/documents/${id}`,
+      providesTags: (_result, _error, id) => [{ type: 'QmsDocuments', id }],
+    }),
+    getQmsDepartments: builder.query<ApiSuccess<QmsDepartment[]>, void>({
+      query: () => '/api/v1/qms/departments',
+      providesTags: ['QmsDepartments'],
+    }),
+    getQmsDocumentTypes: builder.query<ApiSuccess<QmsDocumentType[]>, void>({
+      query: () => '/api/v1/qms/document-types',
+      providesTags: ['QmsDocumentTypes'],
+    }),
+    getQmsEmployeeOptions: builder.query<ApiSuccess<QmsEmployeeOption[]>, void>({
+      query: () => '/api/v1/qms/employee-options',
+    }),
+    getQmsAssignments: builder.query<ApiSuccess<QmsAssignment[]>, void>({
+      query: () => '/api/v1/qms/assignments',
+      providesTags: ['QmsAssignments'],
+    }),
+    grantQmsAssignments: builder.mutation<
+      ApiSuccess<QmsAssignment[]>,
+      {
+        employeeId: string;
+        highAuthority?: boolean;
+        departmentIds?: string[];
+        notes?: string;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/qms/assignments', method: 'POST', body }),
+      invalidatesTags: ['QmsAssignments', 'QmsMyAccess'],
+    }),
+    updateQmsAssignment: builder.mutation<
+      ApiSuccess<QmsAssignment>,
+      { id: string; body: { notes?: string; isActive?: boolean } }
+    >({
+      query: ({ id, body }) => ({ url: `/api/v1/qms/assignments/${id}`, method: 'PATCH', body }),
+      invalidatesTags: ['QmsAssignments', 'QmsMyAccess'],
+    }),
+    deleteQmsAssignment: builder.mutation<ApiSuccess<{ id: string }>, string>({
+      query: (id) => ({ url: `/api/v1/qms/assignments/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['QmsAssignments', 'QmsMyAccess'],
+    }),
+    createQmsStorageUploadUrl: builder.mutation<
+      ApiSuccess<QmsStorageUploadSession>,
+      {
+        departmentId: string;
+        fileName: string;
+        contentType: string;
+        sizeBytes: number;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/qms/storage/upload-url', method: 'POST', body }),
+      invalidatesTags: ['QmsStorageObjects'],
+    }),
+    completeQmsStorageUpload: builder.mutation<
+      ApiSuccess<QmsStorageObjectSummary>,
+      { id: string; sha256?: string }
+    >({
+      query: ({ id, sha256 }) => ({
+        url: `/api/v1/qms/storage/objects/${id}/complete`,
+        method: 'POST',
+        body: sha256 ? { sha256 } : {},
+      }),
+      invalidatesTags: ['QmsStorageObjects'],
+    }),
+    getQmsStorageDownloadUrl: builder.query<ApiSuccess<QmsStorageDownloadSession>, string>({
+      query: (id) => `/api/v1/qms/storage/objects/${id}/download-url`,
+    }),
+    createQmsDocument: builder.mutation<
+      ApiSuccess<{ id: string; documentCode: string }>,
+      {
+        documentCode: string;
+        documentName: string;
+        departmentId: string;
+        documentTypeId: string;
+        confidentialityLevel?: string;
+        ownerEmployeeId?: string | null;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/qms/documents', method: 'POST', body }),
+      invalidatesTags: ['QmsDocuments'],
+    }),
+    archiveQmsDocument: builder.mutation<
+      ApiSuccess<{ id: string; lifecycleStatus: string }>,
+      { id: string; mode?: 'OBSOLETE' | 'ARCHIVED' }
+    >({
+      query: ({ id, mode }) => ({
+        url: `/api/v1/qms/documents/${id}/archive`,
+        method: 'POST',
+        body: { mode },
+      }),
+      invalidatesTags: ['QmsDocuments', 'QmsVersions'],
+    }),
+    getQmsDocumentVersions: builder.query<ApiSuccess<QmsDocumentVersion[]>, string>({
+      query: (documentId) => `/api/v1/qms/documents/${documentId}/versions`,
+      providesTags: ['QmsVersions'],
+    }),
+    getQmsVersionDownloadUrl: builder.query<ApiSuccess<QmsStorageDownloadSession>, string>({
+      query: (id) => `/api/v1/qms/versions/${id}/download-url`,
+    }),
+    getQmsSubmissions: builder.query<
+      ApiSuccess<QmsSubmission[]>,
+      { departmentId?: string; documentId?: string; status?: QmsSubmissionStatus } | void
+    >({
+      query: (params) => {
+        const search = new URLSearchParams();
+        if (params?.departmentId) search.set('departmentId', params.departmentId);
+        if (params?.documentId) search.set('documentId', params.documentId);
+        if (params?.status) search.set('status', params.status);
+        const qs = search.toString();
+        return qs ? `/api/v1/qms/submissions?${qs}` : '/api/v1/qms/submissions';
+      },
+      providesTags: ['QmsSubmissions'],
+    }),
+    getQmsSubmission: builder.query<ApiSuccess<QmsSubmission>, string>({
+      query: (id) => `/api/v1/qms/submissions/${id}`,
+      providesTags: (_r, _e, id) => [{ type: 'QmsSubmissions', id }],
+    }),
+    createQmsSubmission: builder.mutation<
+      ApiSuccess<QmsSubmission>,
+      {
+        submissionKind: QmsSubmissionKind;
+        departmentId: string;
+        documentId?: string;
+        documentTypeId?: string;
+        proposedDocumentCode?: string;
+        proposedDocumentName?: string;
+        changeReason?: string;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/qms/submissions', method: 'POST', body }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    createQmsSubmissionUploadUrl: builder.mutation<
+      ApiSuccess<QmsStorageUploadSession & { submissionId: string }>,
+      { id: string; fileName: string; contentType: string; sizeBytes: number }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/qms/submissions/${id}/upload-url`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    completeQmsSubmissionUpload: builder.mutation<
+      ApiSuccess<QmsSubmission>,
+      { id: string; objectId: string }
+    >({
+      query: ({ id, objectId }) => ({
+        url: `/api/v1/qms/submissions/${id}/complete`,
+        method: 'POST',
+        body: { objectId },
+      }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    submitQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
+      query: (id) => ({ url: `/api/v1/qms/submissions/${id}/submit`, method: 'POST' }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    reviewQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
+      query: (id) => ({ url: `/api/v1/qms/submissions/${id}/review`, method: 'POST' }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    requestQmsSubmissionChanges: builder.mutation<
+      ApiSuccess<QmsSubmission>,
+      { id: string; comment: string }
+    >({
+      query: ({ id, comment }) => ({
+        url: `/api/v1/qms/submissions/${id}/request-changes`,
+        method: 'POST',
+        body: { comment },
+      }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    rejectQmsSubmission: builder.mutation<
+      ApiSuccess<QmsSubmission>,
+      { id: string; comment: string }
+    >({
+      query: ({ id, comment }) => ({
+        url: `/api/v1/qms/submissions/${id}/reject`,
+        method: 'POST',
+        body: { comment },
+      }),
+      invalidatesTags: ['QmsSubmissions'],
+    }),
+    approveQmsSubmission: builder.mutation<
+      ApiSuccess<QmsSubmission>,
+      { id: string; comment?: string }
+    >({
+      query: ({ id, comment }) => ({
+        url: `/api/v1/qms/submissions/${id}/approve`,
+        method: 'POST',
+        body: { comment },
+      }),
+      invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
+    }),
+    publishQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
+      query: (id) => ({ url: `/api/v1/qms/submissions/${id}/publish`, method: 'POST' }),
+      invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
+    }),
   }),
 });
 
@@ -5030,4 +5287,34 @@ export const {
   useLazyGetHrInvoiceQuery,
   useCreateHrInvoiceMutation,
   useSendHrInvoiceMutation,
+  useGetQmsMyAccessQuery,
+  useGetQmsPortalDepartmentsQuery,
+  useGetQmsPortalDocumentTypesQuery,
+  useGetQmsDocumentsQuery,
+  useGetQmsDocumentQuery,
+  useGetQmsDepartmentsQuery,
+  useGetQmsDocumentTypesQuery,
+  useGetQmsEmployeeOptionsQuery,
+  useGetQmsAssignmentsQuery,
+  useGrantQmsAssignmentsMutation,
+  useUpdateQmsAssignmentMutation,
+  useDeleteQmsAssignmentMutation,
+  useCreateQmsStorageUploadUrlMutation,
+  useCompleteQmsStorageUploadMutation,
+  useLazyGetQmsStorageDownloadUrlQuery,
+  useCreateQmsDocumentMutation,
+  useArchiveQmsDocumentMutation,
+  useGetQmsDocumentVersionsQuery,
+  useLazyGetQmsVersionDownloadUrlQuery,
+  useGetQmsSubmissionsQuery,
+  useGetQmsSubmissionQuery,
+  useCreateQmsSubmissionMutation,
+  useCreateQmsSubmissionUploadUrlMutation,
+  useCompleteQmsSubmissionUploadMutation,
+  useSubmitQmsSubmissionMutation,
+  useReviewQmsSubmissionMutation,
+  useRequestQmsSubmissionChangesMutation,
+  useRejectQmsSubmissionMutation,
+  useApproveQmsSubmissionMutation,
+  usePublishQmsSubmissionMutation,
 } = api;

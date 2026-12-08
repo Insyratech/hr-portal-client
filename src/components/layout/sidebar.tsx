@@ -59,6 +59,7 @@ import {
   type ShellVariant,
 } from '@/features/auth/role-access';
 import { payDocsNavForViewer } from '@/features/payroll/playground-access';
+import { useQmsNavItems } from '@/features/qms/use-qms-access';
 import { useMyProjectNavItems } from '@/features/work/my-projects';
 import { useGetMeQuery } from '@/store/api/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -302,10 +303,13 @@ export function Sidebar({
   const dispatch = useAppDispatch();
   const pathname = usePathname();
   const projectItems = useMyProjectNavItems();
+  const qmsItems = useQmsNavItems();
   const sessionRoles = useAppSelector((state) => state.auth.user?.roles ?? []);
   const effectiveRoles = roles.length > 0 ? [...roles] : sessionRoles;
   const portalSections =
-    variant === 'super-admin' ? [] : shellMobileNavSections(variant, projectItems, effectiveRoles);
+    variant === 'super-admin'
+      ? []
+      : shellMobileNavSections(variant, projectItems, effectiveRoles, qmsItems);
   const fromRoles = managerialShellVariantsForRoles(effectiveRoles);
   const managerialVariants: ManagerialShellVariant[] =
     variant === 'super-admin'
@@ -316,6 +320,7 @@ export function Sidebar({
           ? ['gm']
           : [variant];
   const myProjectSection = portalSections.find((section) => section.title === 'My project');
+  const qmsSection = portalSections.find((section) => section.title === 'QMS');
   const employeeSection = portalSections.find((section) => section.title === 'Employee Features');
 
   return (
@@ -379,6 +384,17 @@ export function Sidebar({
                 containsActive={sectionContainsActive(pathname, myProjectSection)}
               >
                 <NavLinks items={projectItems} collapsed={collapsed} />
+              </NavSection>
+            ) : null}
+            {qmsSection && qmsItems.length > 0 ? (
+              <NavSection
+                title="QMS"
+                collapsed={collapsed}
+                showDivider
+                tone="orange"
+                containsActive={sectionContainsActive(pathname, qmsSection)}
+              >
+                <NavLinks items={qmsItems} collapsed={collapsed} />
               </NavSection>
             ) : null}
             {employeeSection ? (
