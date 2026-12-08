@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { formatQmsSubmissionStatus } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import {
   useGetQmsDocumentsQuery,
   useGetQmsPortalDocumentTypesQuery,
+  useGetQmsSubmissionsQuery,
 } from '@/store/api/api';
 import type { QmsDocumentLifecycleStatus } from '@/types/api';
 
@@ -46,8 +48,14 @@ function QmsDocumentsBody() {
   );
 
   const { data, isLoading, isError, isFetching } = useGetQmsDocumentsQuery(filters);
+  const { data: openSubsData } = useGetQmsSubmissionsQuery({
+    departmentId: departmentId || undefined,
+  });
   const rows = data?.data ?? [];
   const types = typesData?.data ?? [];
+  const openSubmissions = (openSubsData?.data ?? []).filter((row) =>
+    ['UPLOADED', 'SUBMITTED', 'UNDER_REVIEW'].includes(row.status),
+  );
 
   return (
     <>
@@ -63,8 +71,29 @@ function QmsDocumentsBody() {
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {highAuthority
           ? 'High-authority view across all QMS departments. Open a document to download versions or archive.'
-          : 'Documents in your assigned department(s). Propose revisions from a document, or create a new submission.'}
+          : 'Approved controlled documents appear here. Uploads stay under Submissions until high-authority approves them.'}
       </p>
+
+      {openSubmissions.length > 0 ? (
+        <section className="mb-8 max-w-3xl space-y-3 rounded border border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">Open submissions</h2>
+            <Button asChild type="button" variant="outline" size="sm">
+              <Link href="/qms/submissions">All submissions</Link>
+            </Button>
+          </div>
+          <ul className="space-y-2 text-sm">
+            {openSubmissions.slice(0, 8).map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
+                <Link href={`/qms/submissions/${row.id}`} className="font-medium underline">
+                  {row.documentCode || row.proposedDocumentCode || 'Submission'}
+                </Link>
+                <span className="text-muted">{formatQmsSubmissionStatus(row.status)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -163,8 +192,8 @@ function QmsDocumentsBody() {
         ]}
         rows={rows}
         loading={isLoading || isFetching}
-        emptyTitle="No documents yet"
-        emptyDescription="Create a new document submission to register the first controlled document."
+        emptyTitle="No approved documents yet"
+        emptyDescription="Upload under Submissions. After high-authority approve + publish, the document appears here."
       />
     </>
   );
