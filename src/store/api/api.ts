@@ -4683,6 +4683,9 @@ export const api = createApi({
       query: (id) => `/api/v1/qms/submissions/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'QmsSubmissions', id }],
     }),
+    getQmsSubmissionDownloadUrl: builder.query<ApiSuccess<QmsStorageDownloadSession>, string>({
+      query: (id) => `/api/v1/qms/submissions/${id}/download-url`,
+    }),
     createQmsSubmission: builder.mutation<
       ApiSuccess<QmsSubmission>,
       {
@@ -4725,17 +4728,6 @@ export const api = createApi({
     }),
     reviewQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
       query: (id) => ({ url: `/api/v1/qms/submissions/${id}/review`, method: 'POST' }),
-      invalidatesTags: ['QmsSubmissions'],
-    }),
-    requestQmsSubmissionChanges: builder.mutation<
-      ApiSuccess<QmsSubmission>,
-      { id: string; comment: string }
-    >({
-      query: ({ id, comment }) => ({
-        url: `/api/v1/qms/submissions/${id}/request-changes`,
-        method: 'POST',
-        body: { comment },
-      }),
       invalidatesTags: ['QmsSubmissions'],
     }),
     rejectQmsSubmission: builder.mutation<
@@ -5308,12 +5300,12 @@ export const {
   useLazyGetQmsVersionDownloadUrlQuery,
   useGetQmsSubmissionsQuery,
   useGetQmsSubmissionQuery,
+  useLazyGetQmsSubmissionDownloadUrlQuery,
   useCreateQmsSubmissionMutation,
   useCreateQmsSubmissionUploadUrlMutation,
   useCompleteQmsSubmissionUploadMutation,
   useSubmitQmsSubmissionMutation,
   useReviewQmsSubmissionMutation,
-  useRequestQmsSubmissionChangesMutation,
   useRejectQmsSubmissionMutation,
   useApproveQmsSubmissionMutation,
   usePublishQmsSubmissionMutation,

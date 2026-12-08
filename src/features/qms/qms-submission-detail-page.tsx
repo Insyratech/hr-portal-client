@@ -12,15 +12,16 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
+import { formatQmsSubmissionStatus } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import {
   useApproveQmsSubmissionMutation,
   useCompleteQmsSubmissionUploadMutation,
   useCreateQmsSubmissionUploadUrlMutation,
   useGetQmsSubmissionQuery,
+  useLazyGetQmsSubmissionDownloadUrlQuery,
   usePublishQmsSubmissionMutation,
   useRejectQmsSubmissionMutation,
-  useRequestQmsSubmissionChangesMutation,
   useReviewQmsSubmissionMutation,
   useSubmitQmsSubmissionMutation,
 } from '@/store/api/api';
@@ -29,11 +30,11 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
   const toast = useToast();
   const { highAuthority } = useQmsAccess();
   const { data, isLoading, isError, refetch } = useGetQmsSubmissionQuery(id);
+  const [fetchDownload] = useLazyGetQmsSubmissionDownloadUrlQuery();
   const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
   const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
   const [submitSubmission] = useSubmitQmsSubmissionMutation();
   const [startReview] = useReviewQmsSubmissionMutation();
-  const [requestChanges] = useRequestQmsSubmissionChangesMutation();
   const [rejectSubmission] = useRejectQmsSubmissionMutation();
   const [approveSubmission] = useApproveQmsSubmissionMutation();
   const [publishSubmission] = usePublishQmsSubmissionMutation();
@@ -50,6 +51,19 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
       await refetch();
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Action failed.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onViewFile() {
+    if (!submission?.hasUploadedFile) return;
+    setBusy(true);
+    try {
+      const result = await fetchDownload(submission.id).unwrap();
+      window.open(result.data.downloadUrl, '_blank', 'noopener,noreferrer');
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to open file.'));
     } finally {
       setBusy(false);
     }
@@ -92,8 +106,7 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
     );
   }
 
-  const canEditUpload =
-    submission.status === 'DRAFT' || submission.status === 'CHANGES_REQUESTED';
+  const canEditUpload = submission.status === 'UPLOADED';
   const isPublished = submission.approvals.some(
     (approval) => approval.decision === 'PUBLISH',
   );
@@ -105,13 +118,21 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
         kicker="QMS"
         title={submission.documentCode || submission.proposedDocumentCode || 'Submission'}
         actions={
-          <Button asChild type="button" variant="outline" size="sm">
-            <Link href="/qms/submissions">All submissions</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {submission.hasUploadedFile ? (
+              <Button type="button" size="sm" disabled={busy} onClick={() => void onViewFile()}>
+                View file
+              </Button>
+            ) : null}
+            <Button asChild type="button" variant="outline" size="sm">
+              <Link href="/qms/submissions">All submissions</Link>
+            </Button>
+          </div>
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        {submission.documentName || submission.proposedDocumentName} · {submission.status}
+        {submission.documentName || submission.proposedDocumentName} ·{' '}
+        {formatQmsSubmissionStatus(submission.status)}
       </p>
 
       <dl className="mb-8 grid max-w-2xl gap-4 text-sm sm:grid-cols-2">
@@ -124,8 +145,12 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
           <dd className="mt-1 font-medium">{submission.departmentName}</dd>
         </div>
         <div>
-          <dt className="text-muted">File uploaded</dt>
-          <dd className="mt-1 font-medium">{submission.hasUploadedFile ? 'Yes' : 'No'}</dd>
+          <dt className="text-muted">File</dt>
+          <dd className="mt-1 font-medium">
+            {submission.hasUploadedFile
+              ? submission.originalFileName || 'Uploaded'
+              : 'Not uploaded'}
+          </dd>
         </div>
         <div>
           <dt className="text-muted">Submitted by</dt>
@@ -139,6 +164,14 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
         ) : null}
       </dl>
 
+      {submission.hasUploadedFile ? (
+        <div className="mb-6">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void onViewFile()}>
+            View uploaded document
+          </Button>
+        </div>
+      ) : null}
+
       {canEditUpload ? (
         <div className="mb-6 max-w-xl space-y-3 rounded border border-border p-4">
           <Label htmlFor="reupload">Upload / replace file</Label>
@@ -150,17 +183,15 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
               if (file) void onReupload(file);
             }}
           />
-          {submission.status === 'DRAFT' || submission.status === 'CHANGES_REQUESTED' ? (
-            <Button
-              type="button"
-              disabled={!submission.hasUploadedFile || busy}
-              onClick={() =>
-                void run(() => submitSubmission(submission.id).unwrap(), 'Submitted for review.')
-              }
-            >
-              Submit for review
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            disabled={!submission.hasUploadedFile || busy}
+            onClick={() =>
+              void run(() => submitSubmission(submission.id).unwrap(), 'Submitted for review.')
+            }
+          >
+            Submit for review
+          </Button>
         </div>
       ) : null}
 
@@ -173,7 +204,7 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
               id="comment"
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="Required for reject / changes"
+              placeholder="Required for reject"
             />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -190,23 +221,6 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
             ) : null}
             {submission.status === 'UNDER_REVIEW' ? (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !comment.trim()}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        requestChanges({
-                          id: submission.id,
-                          comment: comment.trim(),
-                        }).unwrap(),
-                      'Changes requested.',
-                    )
-                  }
-                >
-                  Request changes
-                </Button>
                 <Button
                   type="button"
                   variant="outline"

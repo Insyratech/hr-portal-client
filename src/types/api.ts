@@ -4771,13 +4771,11 @@ export type QmsDocumentDetail = QmsDocumentListItem;
 export type QmsSubmissionKind = 'NEW_DOCUMENT' | 'REVISION';
 
 export type QmsSubmissionStatus =
-  | 'DRAFT'
+  | 'UPLOADED'
   | 'SUBMITTED'
   | 'UNDER_REVIEW'
-  | 'CHANGES_REQUESTED'
-  | 'REJECTED'
   | 'APPROVED'
-  | 'WITHDRAWN';
+  | 'REJECTED';
 
 export type QmsApprovalDecision = 'REQUEST_CHANGES' | 'REJECT' | 'APPROVE' | 'PUBLISH';
 
@@ -4809,6 +4807,8 @@ export type QmsSubmission = {
   changeReason: string;
   storageObjectId: string | null;
   hasUploadedFile: boolean;
+  originalFileName: string | null;
+  contentType: string | null;
   submittedBy: string;
   submittedByName: string;
   submittedAt: string | null;

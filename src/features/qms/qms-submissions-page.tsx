@@ -7,21 +7,15 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import {
+  formatQmsSubmissionStatus,
+  QMS_SUBMISSION_STATUS_OPTIONS,
+} from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsSubmissionsQuery } from '@/store/api/api';
 import type { QmsSubmissionStatus } from '@/types/api';
 
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
-
-const STATUS_OPTIONS: readonly { value: '' | QmsSubmissionStatus; label: string }[] = [
-  { value: '', label: 'All statuses' },
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'SUBMITTED', label: 'Submitted' },
-  { value: 'UNDER_REVIEW', label: 'Under review' },
-  { value: 'CHANGES_REQUESTED', label: 'Changes requested' },
-  { value: 'REJECTED', label: 'Rejected' },
-  { value: 'APPROVED', label: 'Approved' },
-];
 
 function QmsSubmissionsBody() {
   const { highAuthority, departments } = useQmsAccess();
@@ -81,7 +75,7 @@ function QmsSubmissionsBody() {
             value={status}
             onChange={(event) => setStatus(event.target.value as '' | QmsSubmissionStatus)}
           >
-            {STATUS_OPTIONS.map((option) => (
+            {QMS_SUBMISSION_STATUS_OPTIONS.map((option) => (
               <option key={option.value || 'all'} value={option.value}>
                 {option.label}
               </option>
@@ -110,8 +104,24 @@ function QmsSubmissionsBody() {
           },
           { id: 'kind', header: 'Kind', cell: (row) => row.submissionKind },
           { id: 'department', header: 'Department', cell: (row) => row.departmentName },
-          { id: 'status', header: 'Status', cell: (row) => row.status },
+          {
+            id: 'status',
+            header: 'Status',
+            cell: (row) => formatQmsSubmissionStatus(row.status),
+          },
           { id: 'by', header: 'Submitted by', cell: (row) => row.submittedByName },
+          {
+            id: 'view',
+            header: 'File',
+            cell: (row) =>
+              row.hasUploadedFile ? (
+                <Link href={`/qms/submissions/${row.id}`} className="underline">
+                  View
+                </Link>
+              ) : (
+                '—'
+              ),
+          },
         ]}
         rows={rows}
         loading={isLoading}
