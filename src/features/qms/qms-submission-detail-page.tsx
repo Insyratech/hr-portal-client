@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ActionConfirmDialog } from '@/components/dashboard/action-confirm-dialog';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,9 +23,10 @@ import {
   useLazyGetQmsSubmissionDownloadUrlQuery,
   usePublishQmsSubmissionMutation,
   useRejectQmsSubmissionMutation,
-  useReviewQmsSubmissionMutation,
   useSubmitQmsSubmissionMutation,
 } from '@/store/api/api';
+
+type ReviewDecision = 'APPROVE' | 'REJECT';
 
 function QmsSubmissionDetailBody({ id }: { id: string }) {
   const toast = useToast();
@@ -34,12 +36,12 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
   const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
   const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
   const [submitSubmission] = useSubmitQmsSubmissionMutation();
-  const [startReview] = useReviewQmsSubmissionMutation();
   const [rejectSubmission] = useRejectQmsSubmissionMutation();
   const [approveSubmission] = useApproveQmsSubmissionMutation();
   const [publishSubmission] = usePublishQmsSubmissionMutation();
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
 
   const submission = data?.data;
 
@@ -54,6 +56,35 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function requestDecision(decision: ReviewDecision) {
+    if (decision === 'REJECT' && !comment.trim()) {
+      toast.error('Comment is required to reject.');
+      return;
+    }
+    setPendingDecision(decision);
+  }
+
+  async function confirmDecision() {
+    if (!submission || !pendingDecision) return;
+    const decision = pendingDecision;
+    setPendingDecision(null);
+    if (decision === 'REJECT') {
+      await run(
+        () =>
+          rejectSubmission({
+            id: submission.id,
+            comment: comment.trim(),
+          }).unwrap(),
+        'Rejected.',
+      );
+      return;
+    }
+    await run(
+      () => approveSubmission({ id: submission.id, comment }).unwrap(),
+      'Approved.',
+    );
   }
 
   async function onViewFile() {
@@ -191,77 +222,72 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
       {highAuthority ? (
         <div className="mb-8 max-w-xl space-y-3 rounded border border-border p-4">
           <p className="text-sm font-medium">High-authority review</p>
-          <div>
-            <Label htmlFor="comment">Comment</Label>
-            <Input
-              id="comment"
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              placeholder="Required for reject"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {submission.status === 'SUBMITTED' ? (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => startReview(submission.id).unwrap(), 'Review started.')
-                }
-              >
-                Start review
-              </Button>
-            ) : null}
-            {submission.status === 'UNDER_REVIEW' ? (
-              <>
+          {submission.status === 'UNDER_REVIEW' || submission.status === 'SUBMITTED' ? (
+            <>
+              <div>
+                <Label htmlFor="comment">Comment</Label>
+                <Input
+                  id="comment"
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  placeholder="Required for reject"
+                  disabled={busy}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy || !comment.trim()}
-                  onClick={() =>
-                    void run(
-                      () =>
-                        rejectSubmission({
-                          id: submission.id,
-                          comment: comment.trim(),
-                        }).unwrap(),
-                      'Rejected.',
-                    )
-                  }
+                  disabled={busy}
+                  className="border-danger bg-[color-mix(in_srgb,var(--danger)_18%,transparent)] text-danger hover:bg-[color-mix(in_srgb,var(--danger)_28%,transparent)]"
+                  onClick={() => requestDecision('REJECT')}
                 >
                   Reject
                 </Button>
                 <Button
                   type="button"
+                  variant="outline"
                   disabled={busy}
-                  onClick={() =>
-                    void run(
-                      () => approveSubmission({ id: submission.id, comment }).unwrap(),
-                      'Approved.',
-                    )
-                  }
+                  className="border-success bg-[color-mix(in_srgb,var(--success)_18%,transparent)] text-success hover:bg-[color-mix(in_srgb,var(--success)_28%,transparent)]"
+                  onClick={() => requestDecision('APPROVE')}
                 >
                   Approve
                 </Button>
-              </>
-            ) : null}
-            {submission.status === 'APPROVED' && !isPublished ? (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(() => publishSubmission(submission.id).unwrap(), 'Published.')
-                }
-              >
-                Publish as effective
-              </Button>
-            ) : null}
-            {isPublished ? (
-              <p className="text-sm text-muted">This revision is published as effective.</p>
-            ) : null}
-          </div>
+              </div>
+            </>
+          ) : null}
+          {submission.status === 'APPROVED' && !isPublished ? (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(() => publishSubmission(submission.id).unwrap(), 'Published.')
+              }
+            >
+              Publish as effective
+            </Button>
+          ) : null}
+          {isPublished ? (
+            <p className="text-sm text-muted">This revision is published as effective.</p>
+          ) : null}
         </div>
       ) : null}
+
+      <ActionConfirmDialog
+        open={pendingDecision !== null}
+        title={pendingDecision === 'REJECT' ? 'Reject this submission?' : 'Approve this submission?'}
+        description={
+          pendingDecision === 'REJECT'
+            ? 'This will reject the submission. The comment you entered will be recorded.'
+            : 'This will approve the submission and register the document version.'
+        }
+        confirmLabel={pendingDecision === 'REJECT' ? 'Reject' : 'Approve'}
+        pending={busy}
+        onCancel={() => {
+          if (!busy) setPendingDecision(null);
+        }}
+        onConfirm={() => void confirmDecision()}
+      />
 
       {submission.approvals.length > 0 ? (
         <div className="max-w-2xl space-y-3">
