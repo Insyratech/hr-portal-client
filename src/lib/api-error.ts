@@ -5,5 +5,13 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return message;
     }
   }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+  if (error && typeof error === 'object' && 'error' in error) {
+    const nested = (error as { error?: unknown }).error;
+    if (typeof nested === 'string' && nested.trim()) return nested;
+    if (nested instanceof Error && nested.message.trim()) return nested.message;
+  }
   return fallback;
 }

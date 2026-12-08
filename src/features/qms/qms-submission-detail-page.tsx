@@ -118,16 +118,9 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
         kicker="QMS"
         title={submission.documentCode || submission.proposedDocumentCode || 'Submission'}
         actions={
-          <div className="flex flex-wrap gap-2">
-            {submission.hasUploadedFile ? (
-              <Button type="button" size="sm" disabled={busy} onClick={() => void onViewFile()}>
-                View file
-              </Button>
-            ) : null}
-            <Button asChild type="button" variant="outline" size="sm">
-              <Link href="/qms/submissions">All submissions</Link>
-            </Button>
-          </div>
+          <Button asChild type="button" variant="outline" size="sm">
+            <Link href="/qms/submissions">All submissions</Link>
+          </Button>
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
