@@ -15,6 +15,11 @@ import {
   leaveTooFarInAdvanceMessage,
 } from '@/lib/leave-booking-window';
 import {
+  countLeaveQuantity,
+  maxConsecutiveDaysExceededMessage,
+  patternOnDate,
+} from '@/lib/leave-day-count';
+import {
   assignmentOnDate,
   leaveNoticeHint,
   leaveNoticeMet,
@@ -24,6 +29,7 @@ import {
 } from '@/lib/leave-notice-window';
 import {
   useApplyLeaveMutation,
+  useGetHolidaysQuery,
   useGetLeaveBalancesQuery,
   useGetLeaveColleaguesQuery,
   useGetLeavePoliciesQuery,
@@ -31,6 +37,7 @@ import {
   useGetLeaveTypesQuery,
   useGetMeQuery,
   useGetMyScheduleQuery,
+  useGetSettingsQuery,
   useUpdateLeaveMutation,
 } from '@/store/api/api';
 import type { LeaveApplication } from '@/types/api';
@@ -60,6 +67,8 @@ export function ApplyLeaveForm({
   const { data: leaveProjects } = useGetLeaveProjectsQuery();
   const { data: me } = useGetMeQuery();
   const { data: scheduleData } = useGetMyScheduleQuery();
+  const { data: settingsData } = useGetSettingsQuery();
+  const { data: holidaysData } = useGetHolidaysQuery();
   const meEmployeeId = me?.data.employeeId;
   const [applyLeave, { isLoading: applying }] = useApplyLeaveMutation();
   const [updateLeave, { isLoading: saving }] = useUpdateLeaveMutation();
@@ -151,11 +160,34 @@ export function ApplyLeaveForm({
           shift: noticeShift,
         })
       : null;
+  const maxConsecutiveDays = rules?.maximumConsecutiveDays ?? null;
+  const workingDays = settingsData?.data.workingDays ?? ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+  const holidayDates = useMemo(
+    () =>
+      (holidaysData?.data ?? [])
+        .filter((row) => !row.optional)
+        .map((row) => row.date.slice(0, 10)),
+    [holidaysData?.data],
+  );
+  const workWeekHistory = scheduleData?.data.workWeek.history ?? [];
+  const rangeEndForQuantity = duration === 'half' ? startDate : endDate || startDate;
+  const estimatedQuantity =
+    startDate && rangeEndForQuantity
+      ? countLeaveQuantity({
+          startDate,
+          endDate: rangeEndForQuantity,
+          duration,
+          workingDays,
+          holidayDates,
+          weekPatternForDate: (isoDate) => patternOnDate(workWeekHistory, isoDate),
+        })
+      : 0;
   const ruleLine = rules
     ? [
         rules.noticePeriod.value > 0
           ? `${rules.noticePeriod.value}${rules.noticePeriod.unit === 'hours' ? 'h' : 'd'} notice before shift start`
           : null,
+        maxConsecutiveDays != null ? `Max ${maxConsecutiveDays} working day(s) per request` : null,
         (selectedType?.requiresHandover || rules.requiresHandover) && 'Handover required',
         (selectedType?.requiresPlApproval || rules.requiresPlApproval) && 'PL approval',
         (selectedType?.requiresHrApproval || rules.requiresHrApproval) && 'HR approval',
@@ -163,6 +195,12 @@ export function ApplyLeaveForm({
         .filter(Boolean)
         .join(' · ')
     : 'Select a leave type';
+  const maxDaysHint =
+    selectedType?.code === 'CL' && maxConsecutiveDays != null
+      ? `Casual Leave: at most ${maxConsecutiveDays} working day(s) in one request. For longer absences, use CL for up to ${maxConsecutiveDays} day(s) and another leave type (e.g. unpaid) for the rest.`
+      : maxConsecutiveDays != null
+        ? `At most ${maxConsecutiveDays} working day(s) in one request for this leave type.`
+        : null;
 
   const needsHandover = Boolean(selectedType?.requiresHandover || rules?.requiresHandover);
   const needsAttachment = Boolean(selectedType?.requiresAttachment || rules?.requiresAttachment);
@@ -239,6 +277,22 @@ export function ApplyLeaveForm({
       toast.warning('End date cannot be before start date.');
       return;
     }
+    if (maxConsecutiveDays != null) {
+      const quantity = countLeaveQuantity({
+        startDate: start,
+        endDate: end,
+        duration,
+        workingDays,
+        holidayDates,
+        weekPatternForDate: (isoDate) => patternOnDate(workWeekHistory, isoDate),
+      });
+      if (quantity > maxConsecutiveDays) {
+        const text = maxConsecutiveDaysExceededMessage(maxConsecutiveDays, selectedType.code);
+        toast.warning(text);
+        setMessage({ tone: 'warning', text });
+        return;
+      }
+    }
     if (needsProject && !projectId) {
       toast.warning('Select which project this leave relates to.');
       return;
@@ -286,8 +340,14 @@ export function ApplyLeaveForm({
     >
       <p className="text-xs uppercase tracking-[0.2em] text-meta">{editing ? 'Edit leave' : ruleLine}</p>
       <p className="text-sm text-muted">{bookingHint}</p>
+      {maxDaysHint ? <p className="text-sm text-muted">{maxDaysHint}</p> : null}
       {noticeHint ? <p className="text-sm text-muted">{noticeHint}</p> : null}
       {noticeTooLateText ? <StatusMessage tone="danger">{noticeTooLateText}</StatusMessage> : null}
+      {maxConsecutiveDays != null && estimatedQuantity > maxConsecutiveDays ? (
+        <StatusMessage tone="warning">
+          {maxConsecutiveDaysExceededMessage(maxConsecutiveDays, selectedType?.code)}
+        </StatusMessage>
+      ) : null}
       {activeTypes.length === 0 ? (
         <StatusMessage tone="warning">No leave types are allocated to you. Ask HR to add an entitlement first.</StatusMessage>
       ) : null}

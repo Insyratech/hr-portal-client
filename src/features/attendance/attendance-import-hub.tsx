@@ -132,7 +132,9 @@ export function AttendanceImportHub({
         <DialogContent className="max-w-lg">
           <DialogTitle>Upload monthly attendance</DialogTitle>
           <DialogDescription>
-            Upload the biometric workbook for a month (.xls or .xlsx). Flexible shifts are judged on hours worked, not
+            Upload the biometric workbook for a month (.xls or .xlsx). Punches are grouped on a 6:00 AM–5:59 AM work
+            day (evening late stays and night outs stay on the correct shift day). Flexible shifts are judged on hours
+            worked, not
             clock-in time. Confirm month turns on after every flagged day has a LOP choice.
           </DialogDescription>
           <form onSubmit={(event) => void onSubmit(event)} className="mt-6 space-y-4">
