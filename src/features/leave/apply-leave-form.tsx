@@ -25,6 +25,7 @@ import {
   leaveNoticeMet,
   leaveNoticeTooLateMessage,
   noticeHoursValue,
+  skipNoticeForHalfDaySickLeave,
   type LeaveNoticeShift,
 } from '@/lib/leave-notice-window';
 import {
@@ -133,11 +134,17 @@ export function ApplyLeaveForm({
     if (!row) return null;
     return { name: row.shiftName, startTime: row.startTime, endTime: row.endTime, minimumDurationMinutes: row.minimumDurationMinutes, flexible: row.flexible };
   }, [scheduleData?.data.shift, startDate]);
+  const skipHalfDaySlNotice = skipNoticeForHalfDaySickLeave({
+    leaveTypeCode: selectedType?.code,
+    duration,
+  });
   const noticeHint = rules
     ? leaveNoticeHint({
         noticePeriod: rules.noticePeriod,
         startDate: startDate || undefined,
         shift: noticeShift,
+        leaveTypeCode: selectedType?.code,
+        duration,
       })
     : null;
   const startUnchangedForEdit = Boolean(editing && startDate && startDate === dateValue(editing.startDate));
@@ -146,6 +153,7 @@ export function ApplyLeaveForm({
       rules.noticePeriod.value > 0 &&
       startDate &&
       !startUnchangedForEdit &&
+      !skipHalfDaySlNotice &&
       !leaveNoticeMet({
         startDate,
         noticeHours: noticeHoursValue(rules.noticePeriod),
@@ -258,6 +266,7 @@ export function ApplyLeaveForm({
       !startUnchanged &&
       rules &&
       rules.noticePeriod.value > 0 &&
+      !skipNoticeForHalfDaySickLeave({ leaveTypeCode: selectedType?.code, duration }) &&
       !leaveNoticeMet({
         startDate: start,
         noticeHours: noticeHoursValue(rules.noticePeriod),

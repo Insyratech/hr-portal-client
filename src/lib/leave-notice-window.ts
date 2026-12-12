@@ -98,6 +98,17 @@ export function noticeHoursValue(notice: { value: number; unit: 'hours' | 'days'
   return notice.unit === 'days' ? notice.value * 24 : notice.value;
 }
 
+/** Half-day sick leave may be applied during the shift (illness at work). */
+export function skipNoticeForHalfDaySickLeave(input: {
+  leaveTypeCode?: string | null;
+  duration?: string | null;
+}): boolean {
+  return (
+    String(input.duration ?? '').toLowerCase() === 'half' &&
+    String(input.leaveTypeCode ?? '').trim().toUpperCase() === 'SL'
+  );
+}
+
 function leaveNoticeDeadline(input: {
   startDate: string;
   noticeHours: number;
@@ -173,7 +184,12 @@ export function leaveNoticeHint(input: {
   noticePeriod: { value: number; unit: 'hours' | 'days' };
   startDate?: string;
   shift?: LeaveNoticeShift | null;
+  leaveTypeCode?: string | null;
+  duration?: string | null;
 }): string | null {
+  if (skipNoticeForHalfDaySickLeave(input)) {
+    return 'Half-day sick leave can be applied during the shift if you fall ill while at work.';
+  }
   if (input.noticePeriod.value <= 0) return null;
   const duration = formatNoticeDuration(input.noticePeriod.value, input.noticePeriod.unit);
   const clock = noticeClockForShift(input.shift);

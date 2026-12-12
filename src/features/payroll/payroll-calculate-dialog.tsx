@@ -17,7 +17,11 @@ import {
   type PayrollEditableKey,
   type PayrollEditableValues,
 } from '@/features/payroll/compensation-fields';
-import { applyBasicChange, deriveAllowancesFromBasic } from '@/features/payroll/new-structure';
+import {
+  applyBasicChange,
+  deriveAllowancesFromBasic,
+  otherWithShiftFood,
+} from '@/features/payroll/new-structure';
 import type { PayrollPreviewEmployee, SalarySlipFormat } from '@/types/api';
 import { useCalculatePayrollMutation, useGetPayrollPreviewQuery } from '@/store/api/api';
 
@@ -37,9 +41,20 @@ function initDraft(
       employee.compensation,
       Math.min(suggested, calendarDays),
       slipFormat,
+      employee.shiftFoodAllowance,
     );
   }
   return next;
+}
+
+function shiftFoodHint(employee: PayrollPreviewEmployee): string | null {
+  const food = employee.shiftFoodAllowance;
+  if (!food || food.amount <= 0) return null;
+  const parts: string[] = [];
+  if (food.morningDays > 0) parts.push(`Morning ${food.morningDays}×₹50`);
+  if (food.eveningDays > 0) parts.push(`Evening ${food.eveningDays}×₹100`);
+  if (food.nightDays > 0) parts.push(`Night ${food.nightDays}×2.5% basic`);
+  return parts.length > 0 ? `Auto Other: ${parts.join(' · ')}` : null;
 }
 
 export function PayrollCalculateDialog({
@@ -81,11 +96,23 @@ export function PayrollCalculateDialog({
 
   function setMoneyField(employeeId: string, key: PayrollEditableKey, value: string) {
     const amount = toNumber(value);
+    const shiftFood =
+      preview?.employees.find((row) => row.employeeId === employeeId)?.shiftFoodAllowance ?? null;
     setDraft((current) => {
       const row = current[employeeId];
       if (!row) return current;
       if (slipFormat === 'new_regime' && key === 'basic') {
-        return { ...current, [employeeId]: applyBasicChange(row, amount) };
+        return { ...current, [employeeId]: applyBasicChange(row, amount, shiftFood) };
+      }
+      if (key === 'basic' && shiftFood) {
+        return {
+          ...current,
+          [employeeId]: {
+            ...row,
+            basic: amount,
+            other: otherWithShiftFood(shiftFood.masterOther, shiftFood, amount),
+          },
+        };
       }
       return {
         ...current,
@@ -272,6 +299,12 @@ export function PayrollCalculateDialog({
                             {!employee.ready ? (
                               <div className="mt-1 text-[11px] text-muted">{employee.skipReason}</div>
                             ) : null}
+                            {(() => {
+                              const hint = shiftFoodHint(employee);
+                              return employee.ready && hint ? (
+                                <div className="mt-1 text-[11px] text-muted">{hint}</div>
+                              ) : null;
+                            })()}
                           </td>
                           <td className="px-3 py-2 align-top text-muted">{employee.lopDays}</td>
                           <td className="px-3 py-2 align-top">

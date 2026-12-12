@@ -1,5 +1,5 @@
-import type { PayrollCompensationParts } from '@/types/api';
-import { seedNewRegimeFromLegacy } from '@/features/payroll/new-structure';
+import type { PayrollCompensationParts, PayrollShiftFoodAllowance } from '@/types/api';
+import { otherWithShiftFood, seedNewRegimeFromLegacy } from '@/features/payroll/new-structure';
 
 export const PAYROLL_FIXED_EARNINGS = [
   { key: 'basic', label: 'Basic' },
@@ -47,15 +47,17 @@ export type PayrollEditableValues = Pick<PayrollCompensationParts, PayrollEditab
 export function editableFromCompensation(
   compensation: PayrollCompensationParts,
   workingDays: number,
+  shiftFood?: PayrollShiftFoodAllowance | null,
 ): PayrollEditableValues {
+  const masterOther = shiftFood?.masterOther ?? compensation.other;
   return {
     basic: compensation.basic,
     da: compensation.da,
     hra: compensation.hra,
     fuel: compensation.fuel,
     incentives: compensation.incentives,
-    shiftAllowance: compensation.shiftAllowance ?? 0,
-    other: compensation.other,
+    shiftAllowance: 0,
+    other: otherWithShiftFood(masterOther, shiftFood, compensation.basic),
     professionalTax: compensation.professionalTax,
     tds: compensation.tds,
     employeeWelfare: compensation.employeeWelfare,
@@ -69,11 +71,12 @@ export function editableFromCompensationForFormat(
   compensation: PayrollCompensationParts,
   workingDays: number,
   slipFormat: 'legacy' | 'new_regime',
+  shiftFood?: PayrollShiftFoodAllowance | null,
 ): PayrollEditableValues {
   if (slipFormat === 'new_regime') {
-    return seedNewRegimeFromLegacy(compensation, workingDays);
+    return seedNewRegimeFromLegacy(compensation, workingDays, shiftFood);
   }
-  return editableFromCompensation(compensation, workingDays);
+  return editableFromCompensation(compensation, workingDays, shiftFood);
 }
 
 export function toNumber(value: string): number {

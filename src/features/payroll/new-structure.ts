@@ -3,10 +3,31 @@
  * Keep formulas in sync with Backend/src/modules/payroll/new-structure.ts
  */
 
-import type { PayrollCompensationParts } from '@/types/api';
+import type { PayrollCompensationParts, PayrollShiftFoodAllowance } from '@/types/api';
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** Mirror Backend shift-food-allowance night rate (2.5% of basic per night day). */
+const NIGHT_BASIC_FRACTION = 0.025;
+const MORNING_PER_DAY = 50;
+const EVENING_PER_DAY = 100;
+
+/** Master Other + Morning ₹50 + Evening ₹100 + Night 2.5%×basic×days. */
+export function otherWithShiftFood(
+  masterOther: number,
+  shiftFood: Pick<PayrollShiftFoodAllowance, 'morningDays' | 'eveningDays' | 'nightDays'> | null | undefined,
+  basicForNight: number,
+): number {
+  if (!shiftFood) return roundMoney(Math.max(0, masterOther));
+  const nightPerDay = roundMoney(Math.max(0, basicForNight) * NIGHT_BASIC_FRACTION);
+  const food = roundMoney(
+    shiftFood.morningDays * MORNING_PER_DAY +
+      shiftFood.eveningDays * EVENING_PER_DAY +
+      shiftFood.nightDays * nightPerDay,
+  );
+  return roundMoney(Math.max(0, masterOther) + food);
 }
 
 export function legacyPackageSalary(c: Pick<PayrollCompensationParts, 'basic' | 'da' | 'hra' | 'fuel'>): number {
@@ -45,8 +66,10 @@ export function splitSalaryPackage(salary: number): {
 export function seedNewRegimeFromLegacy(
   legacy: PayrollCompensationParts,
   workingDays: number,
+  shiftFood?: PayrollShiftFoodAllowance | null,
 ): PayrollCompensationParts & { workingDays: number } {
   const split = splitSalaryPackage(legacyPackageSalary(legacy));
+  const masterOther = shiftFood?.masterOther ?? roundMoney(legacy.other + (legacy.shiftAllowance ?? 0));
   return {
     basic: split.basic,
     da: split.specialAllowance,
@@ -54,7 +77,7 @@ export function seedNewRegimeFromLegacy(
     fuel: 0,
     incentives: split.variable,
     shiftAllowance: 0,
-    other: roundMoney(legacy.other + (legacy.shiftAllowance ?? 0)),
+    other: otherWithShiftFood(masterOther, shiftFood, split.basic),
     professionalTax: legacy.professionalTax,
     tds: 0,
     employeeWelfare: legacy.employeeWelfare,
@@ -64,10 +87,15 @@ export function seedNewRegimeFromLegacy(
   };
 }
 
-/** When Basic is edited, re-derive HRA, Special, and default Variable. */
-export function applyBasicChange<T extends PayrollCompensationParts>(row: T, basic: number): T {
+/** When Basic is edited, re-derive HRA, Special, Variable, and Night food in Other. */
+export function applyBasicChange<T extends PayrollCompensationParts>(
+  row: T,
+  basic: number,
+  shiftFood?: PayrollShiftFoodAllowance | null,
+): T {
   const b = roundMoney(Math.max(0, basic));
   const { hra, specialAllowance } = deriveAllowancesFromBasic(b);
+  const masterOther = shiftFood?.masterOther;
   return {
     ...row,
     basic: b,
@@ -77,5 +105,8 @@ export function applyBasicChange<T extends PayrollCompensationParts>(row: T, bas
     incentives: defaultVariableFromBasic(b),
     kpi: 0,
     shiftAllowance: 0,
+    ...(masterOther !== undefined
+      ? { other: otherWithShiftFood(masterOther, shiftFood, b) }
+      : {}),
   };
 }

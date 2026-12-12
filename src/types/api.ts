@@ -1806,6 +1806,19 @@ export type PayrollCompensationParts = {
   otherDeductions: number;
 };
 
+/** Auto food (Morning/Evening) + Night allowance folded into Other on preview. */
+export type PayrollShiftFoodAllowance = {
+  morningDays: number;
+  eveningDays: number;
+  nightDays: number;
+  morningAmount: number;
+  eveningAmount: number;
+  nightAmount: number;
+  amount: number;
+  /** Master Other before food/night auto amount. */
+  masterOther: number;
+};
+
 export type PayrollPreviewEmployee = {
   employeeId: string;
   employeeCode: string;
@@ -1815,6 +1828,7 @@ export type PayrollPreviewEmployee = {
   /** Suggested payable working days from attendance (excludes week off / holiday). */
   suggestedWorkingDays: number;
   compensation: PayrollCompensationParts | null;
+  shiftFoodAllowance: PayrollShiftFoodAllowance | null;
   ready: boolean;
   skipReason: string | null;
 };
