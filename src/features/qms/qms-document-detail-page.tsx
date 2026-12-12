@@ -51,13 +51,13 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
     document.lifecycleStatus !== 'ARCHIVED' &&
     document.lifecycleStatus !== 'OBSOLETE';
 
-  async function onDownload(versionId: string) {
+  async function onViewDocument(versionId: string) {
     setBusy(true);
     try {
       const result = await fetchDownload(versionId).unwrap();
       window.open(result.data.downloadUrl, '_blank', 'noopener,noreferrer');
     } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Download failed.'));
+      toast.error(apiErrorMessage(cause, 'Unable to open document.'));
     } finally {
       setBusy(false);
     }
@@ -229,9 +229,9 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => void onDownload(version.id)}
+                  onClick={() => void onViewDocument(version.id)}
                 >
-                  Download
+                  View document
                 </Button>
               </li>
             ))}

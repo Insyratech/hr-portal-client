@@ -70,7 +70,7 @@ function QmsDocumentsBody() {
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {highAuthority
-          ? 'High-authority view across all QMS departments. Open a document to download versions or archive.'
+          ? 'High-authority view across all QMS departments. Open a document to view versions or archive.'
           : 'Approved controlled documents appear here. Uploads stay under Submissions until high-authority approves them.'}
       </p>
 

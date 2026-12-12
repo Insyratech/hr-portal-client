@@ -191,7 +191,7 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
       {submission.hasUploadedFile ? (
         <div className="mb-6">
           <Button type="button" variant="outline" disabled={busy} onClick={() => void onViewFile()}>
-            View uploaded document
+            View document
           </Button>
         </div>
       ) : null}
