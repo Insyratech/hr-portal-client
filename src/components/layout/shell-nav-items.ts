@@ -46,6 +46,7 @@ import {
   type NavItem,
 } from '@/constants/nav';
 import {
+  isSuperAdmin,
   managerialShellVariantsForRoles,
   type ManagerialShellVariant,
   type ShellVariant,
@@ -228,4 +229,57 @@ export function shellBottomNavItems(variant: Exclude<ShellVariant, 'employee'>):
   if (variant === 'cso') return CSO_BOTTOM_NAV;
   if (variant === 'inventory') return INVENTORY_BOTTOM_NAV;
   return FINANCE_BOTTOM_NAV;
+}
+
+/**
+ * Nav sections the signed-in user can open — same access rules as the sidebar.
+ * Used by the global command palette (⌘K) so search only returns reachable features.
+ */
+export function accessibleNavSectionsForSearch(input: {
+  roles: readonly string[];
+  myProjectItems?: readonly NavItem[];
+  qmsItems?: readonly NavItem[];
+  workItems?: readonly NavItem[];
+}): NavMenuSection[] {
+  const roles = [...input.roles];
+  const myProjectItems = input.myProjectItems ?? [];
+  const qmsItems = input.qmsItems ?? [];
+  const workItems = input.workItems ?? [];
+
+  if (isSuperAdmin(roles)) {
+    return [
+      {
+        title: 'Overview',
+        groups: [{ items: SUPER_ADMIN_OVERVIEW_NAV }],
+      },
+      {
+        title: 'Configuration',
+        groups: [
+          { label: 'Organization', items: SUPER_ADMIN_ORG_NAV },
+          { label: 'Policies', items: SUPER_ADMIN_POLICIES_NAV },
+          { label: 'System', items: SUPER_ADMIN_SYSTEM_NAV },
+        ],
+      },
+    ];
+  }
+
+  const managerialVariants = managerialShellVariantsForRoles(roles);
+  const sections: NavMenuSection[] =
+    managerialVariants.length > 0
+      ? managerialVariants.map((variant) => managerialSection(variant))
+      : [];
+
+  if (myProjectItems.length > 0) sections.push(myProjectSection(myProjectItems));
+  if (qmsItems.length > 0) sections.push(qmsSection(qmsItems));
+
+  const employeeGroups: NavMenuGroup[] = [
+    { items: [MY_WORK_DASHBOARD, MY_WORK_LINK] },
+    ...(workItems.length > 0 ? [{ label: 'My work', items: workItems }] : []),
+    { label: 'Time off', items: MY_WORK_TIME_NAV },
+    { label: 'Pay & docs', items: MY_WORK_DOCS_NAV },
+    { label: 'Account', items: MY_WORK_ACCOUNT_NAV },
+  ];
+  sections.push({ title: 'Employee Features', groups: employeeGroups });
+
+  return sections;
 }
