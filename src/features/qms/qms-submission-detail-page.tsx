@@ -12,6 +12,7 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
 import { formatQmsSubmissionStatus } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
@@ -92,7 +93,11 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
     setBusy(true);
     try {
       const result = await fetchDownload(submission.id).unwrap();
-      window.open(result.data.downloadUrl, '_blank', 'noopener,noreferrer');
+      openQmsDocumentView({
+        downloadUrl: result.data.downloadUrl,
+        fileName: result.data.fileName ?? submission.originalFileName,
+        contentType: result.data.contentType ?? submission.contentType,
+      });
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to open file.'));
     } finally {
@@ -160,30 +165,30 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
       </p>
 
       <dl className="mb-8 grid max-w-2xl gap-4 text-sm sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted">Kind</dt>
           <dd className="mt-1 font-medium">{submission.submissionKind}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted">Department</dt>
-          <dd className="mt-1 font-medium">{submission.departmentName}</dd>
+          <dd className="mt-1 break-words font-medium">{submission.departmentName}</dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted">File</dt>
-          <dd className="mt-1 font-medium">
+          <dd className="mt-1 break-all font-medium">
             {submission.hasUploadedFile
               ? submission.originalFileName || 'Uploaded'
               : 'Not uploaded'}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-muted">Submitted by</dt>
-          <dd className="mt-1 font-medium">{submission.submittedByName}</dd>
+          <dd className="mt-1 break-words font-medium">{submission.submittedByName}</dd>
         </div>
         {submission.changeReason ? (
-          <div className="sm:col-span-2">
+          <div className="min-w-0 sm:col-span-2">
             <dt className="text-muted">Change reason</dt>
-            <dd className="mt-1 font-medium">{submission.changeReason}</dd>
+            <dd className="mt-1 break-words font-medium">{submission.changeReason}</dd>
           </div>
         ) : null}
       </dl>

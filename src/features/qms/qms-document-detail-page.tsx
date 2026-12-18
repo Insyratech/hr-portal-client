@@ -13,6 +13,7 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import {
@@ -55,7 +56,12 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
     setBusy(true);
     try {
       const result = await fetchDownload(versionId).unwrap();
-      window.open(result.data.downloadUrl, '_blank', 'noopener,noreferrer');
+      const version = versions.find((entry) => entry.id === versionId);
+      openQmsDocumentView({
+        downloadUrl: result.data.downloadUrl,
+        fileName: result.data.fileName ?? version?.originalFileName,
+        contentType: result.data.contentType ?? version?.contentType,
+      });
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to open document.'));
     } finally {

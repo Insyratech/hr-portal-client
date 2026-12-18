@@ -4888,5 +4888,7 @@ export type QmsStorageDownloadSession = {
   objectId: string;
   downloadUrl: string;
   expiresAt: string;
+  fileName: string | null;
+  contentType: string | null;
 };
 
