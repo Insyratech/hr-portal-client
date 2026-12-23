@@ -1116,6 +1116,7 @@ function LabScanCard({
   >([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [components, setComponents] = useState<
     Array<{
       key: string;
@@ -1274,6 +1275,7 @@ function LabScanCard({
   async function onSubmitManual() {
     setError(null);
     setSuccess(null);
+    setWarning(null);
     if (!online) {
       setError('You are offline. Connect to the network before submitting — usage was not recorded.');
       return;
@@ -1343,6 +1345,7 @@ function LabScanCard({
   async function onSubmit() {
     setError(null);
     setSuccess(null);
+    setWarning(null);
     if (!online) {
       setError('You are offline. Connect to the network before submitting — usage was not recorded.');
       return;
@@ -1366,6 +1369,14 @@ function LabScanCard({
       }
       if (!recipeId) {
         setError('Select a master mix.');
+        return;
+      }
+      const selectedRecipe = recipes.find((row) => row.id === recipeId);
+      if (
+        selectedRecipe &&
+        !selectedRecipe.components.some((row) => row.catalogItemId)
+      ) {
+        setError(`Stock is not available for ${selectedRecipe.name}.`);
         return;
       }
       if (!multiplierOk) {
@@ -1416,11 +1427,16 @@ function LabScanCard({
         }).unwrap();
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
         const testingLabel = selectedPcrTestingType ? ` · ${selectedPcrTestingType.name}` : '';
-        setSuccess(
-          `Recorded ${result.data.activityName}${testingLabel} · ${result.data.recipeName} · ${multiplier}X for ${result.data.employeeName} (${result.data.employeeCode}).${
-            deducted ? ` Deducted master mix stock.` : ' Master mix has no catalog link yet — ask Inventory Manager to link it.'
-          }`,
-        );
+        const recorded = `Recorded ${result.data.activityName}${testingLabel} · ${result.data.recipeName} · ${multiplier}X for ${result.data.employeeName} (${result.data.employeeCode}).`;
+        if (!deducted) {
+          setWarning(
+            `${recorded} Master mix stock was not deducted — ask Inventory Manager to link the catalog item and receive a lot.`,
+          );
+          setSuccess(null);
+        } else {
+          setSuccess(`${recorded} Deducted master mix stock.`);
+          setWarning(null);
+        }
         setRecipeId('');
         setComponents([]);
         setHowMany('1');
@@ -2122,6 +2138,7 @@ function LabScanCard({
           ) : null}
 
           {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
+          {warning ? <StatusMessage tone="warning">{warning}</StatusMessage> : null}
           {success ? <StatusMessage tone="success">{success}</StatusMessage> : null}
 
           <Button
