@@ -2149,7 +2149,7 @@ export type SalarySlip = {
 };
 
 /**
- * Sep/Oct 2026 legacy slips also offer a derived new-regime view (not stored).
+ * Jun–Oct 2026 legacy slips also offer a derived new-regime view (not stored).
  * `slip` is always the published legacy row; `newRegimeSlip` is read-only Option A presentation.
  */
 export type SalarySlipDetail = {
