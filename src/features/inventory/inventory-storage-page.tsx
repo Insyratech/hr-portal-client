@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { DataTable, type DataTableColumn } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +46,116 @@ const AREA_META: Record<InventoryStorageKind, { title: string; transferHint?: st
     title: 'Stationery',
   },
 };
+
+function normalizeStorageSearch(value: string): string {
+  return value.trim().toLowerCase().replaceAll('µ', 'u').replaceAll('μ', 'u');
+}
+
+function matchesStorageSearch(
+  parts: Array<string | number | null | undefined>,
+  query: string,
+): boolean {
+  const tokens = normalizeStorageSearch(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = parts
+    .map((part) => normalizeStorageSearch(String(part ?? '')))
+    .filter(Boolean)
+    .join(' ');
+  return tokens.every((token) => haystack.includes(token));
+}
+
+function availabilityIntent(query: string): 'available' | 'unavailable' | null {
+  const q = normalizeStorageSearch(query);
+  if (q.length < 3) return null;
+  if (q === 'in stock' || 'available'.startsWith(q) || 'instock'.startsWith(q.replace(/\s+/g, ''))) {
+    return 'available';
+  }
+  if (
+    q === 'out of stock' ||
+    'unavailable'.startsWith(q) ||
+    'depleted'.startsWith(q) ||
+    'empty'.startsWith(q)
+  ) {
+    return 'unavailable';
+  }
+  return null;
+}
+
+function isAvailable(remaining: number, status?: string): boolean {
+  if (status === 'depleted' || status === 'void') return false;
+  return remaining > 0;
+}
+
+function matchesAvailability(query: string, remaining: number, status?: string): boolean | null {
+  const intent = availabilityIntent(query);
+  if (!intent) return null;
+  const available = isAvailable(remaining, status);
+  return intent === 'available' ? available : !available;
+}
+
+function matchesLotSearch(row: InventoryStorageLotRow, query: string): boolean {
+  const availability = matchesAvailability(query, row.remainingQty, row.status);
+  if (availability !== null) return availability;
+  const unitLabel = formatPlasticUnitLabel(row.unit);
+  return matchesStorageSearch(
+    [
+      row.lotCode,
+      row.catalogItemName,
+      row.categoryName,
+      row.catalogNumber,
+      row.remainingQty,
+      row.receivedQty,
+      row.unit,
+      unitLabel,
+      `${row.remainingQty} ${unitLabel} left`,
+      row.status,
+      row.locationName,
+      row.purchaseDate,
+      row.expiryDate,
+    ],
+    query,
+  );
+}
+
+function matchesPlasticSearch(row: InventoryStoragePlasticRow, query: string): boolean {
+  const availability = matchesAvailability(query, row.boxesOnHand);
+  if (availability !== null) return availability;
+  const unitLabel = formatPlasticUnitLabel(row.unit);
+  return matchesStorageSearch(
+    [
+      row.stockCode,
+      row.catalogItemName,
+      row.categoryName,
+      row.manufacturer,
+      row.sizeLabel,
+      row.boxesOnHand,
+      row.boxesReceived,
+      row.unit,
+      unitLabel,
+      `${row.boxesOnHand} ${unitLabel} left`,
+      row.locationName,
+    ],
+    query,
+  );
+}
+
+function matchesHistorySearch(row: InventoryStorageMovementRow, query: string): boolean {
+  return matchesStorageSearch(
+    [
+      row.createdAt,
+      new Date(row.createdAt).toLocaleString(),
+      row.movementType,
+      row.source,
+      row.label,
+      row.qty,
+      row.unit,
+      formatPlasticUnitLabel(row.unit),
+      row.employeeName,
+      row.notes,
+    ],
+    query,
+  );
+}
 
 function RemainingCell({ left, total, unit }: { left: number; total: number; unit: string }) {
   const unitLabel = formatPlasticUnitLabel(unit);
@@ -133,12 +245,27 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
   const canPlastic = permissions.includes(PERMISSIONS.INVENTORY_PLASTIC_MANAGE);
   const canView = canLots || canPlastic;
   const meta = AREA_META[kind];
+  const [search, setSearch] = useState('');
 
   const { data, isLoading, isError, refetch } = useGetInventoryStorageAreaQuery(kind, {
     skip: !canView,
   });
   const [transfer, { isLoading: transferring }] = useTransferInventoryLotInsideLabMutation();
   const area = data?.data;
+  const searchActive = Boolean(search.trim());
+
+  const filteredLots = useMemo(
+    () => (area?.lots ?? []).filter((row) => matchesLotSearch(row, search)),
+    [area?.lots, search],
+  );
+  const filteredPlastic = useMemo(
+    () => (area?.plastic ?? []).filter((row) => matchesPlasticSearch(row, search)),
+    [area?.plastic, search],
+  );
+  const filteredHistory = useMemo(
+    () => (area?.recentMovements ?? []).filter((row) => matchesHistorySearch(row, search)),
+    [area?.recentMovements, search],
+  );
 
   async function onTransfer(lotId: string, lotLabel: string) {
     if (
@@ -252,6 +379,10 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
     );
   }
 
+  const lotTotal = area?.lots.length ?? 0;
+  const plasticTotal = area?.plastic.length ?? 0;
+  const historyTotal = area?.recentMovements.length ?? 0;
+
   return (
     <>
       <DelayedLoadingOverlay active={isLoading || transferring} />
@@ -261,17 +392,48 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
       </p>
       {isError ? <p className="mb-4 text-sm text-danger">Unable to load this storage area.</p> : null}
 
+      <div className="mb-8 max-w-md space-y-2">
+        <Label htmlFor="storage-search">Search this area</Label>
+        <Input
+          id="storage-search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Item, lot, size, shelf, availability…"
+          autoComplete="off"
+        />
+        <p className="text-xs text-muted">
+          Search with a full word or a few letters. Matches item, lot, size, quantity left, shelf,
+          and status on this page only.
+        </p>
+        {searchActive ? (
+          <p className="text-xs text-muted">
+            {kind !== 'stationery'
+              ? `${filteredLots.length} of ${lotTotal} lot${lotTotal === 1 ? '' : 's'}`
+              : null}
+            {kind !== 'stationery' && kind !== 'inside_lab' ? ' · ' : null}
+            {kind !== 'inside_lab'
+              ? `${filteredPlastic.length} of ${plasticTotal} pack row${plasticTotal === 1 ? '' : 's'}`
+              : null}
+            {' · '}
+            {filteredHistory.length} of {historyTotal} movement
+            {historyTotal === 1 ? '' : 's'}
+          </p>
+        ) : null}
+      </div>
+
       {kind !== 'stationery' ? (
         <StoragePreviewTable
           title="Measured lots"
           columns={lotColumns}
-          rows={area?.lots ?? []}
+          rows={filteredLots}
           loading={isLoading}
-          emptyTitle="No measured lots here"
+          emptyTitle={searchActive ? 'No matching measured lots' : 'No measured lots here'}
           emptyDescription={
-            kind === 'stock_room'
-              ? 'Receive chemicals/reagents into Stock room, then transfer them to Inside lab.'
-              : 'Transfer lots from Stock room, or create output lots via Inside lab work.'
+            searchActive
+              ? 'Try a different item name, lot, quantity, shelf, or status.'
+              : kind === 'stock_room'
+                ? 'Receive chemicals/reagents into Stock room, then transfer them to Inside lab.'
+                : 'Transfer lots from Stock room, or create output lots via Inside lab work.'
           }
         />
       ) : null}
@@ -280,20 +442,28 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
         <StoragePreviewTable
           title="Pack stock"
           columns={plasticColumns}
-          rows={area?.plastic ?? []}
+          rows={filteredPlastic}
           loading={isLoading}
-          emptyTitle="No pack stock here"
-          emptyDescription="Receive plasticware or stationery via Receive and attach to this usage area."
+          emptyTitle={searchActive ? 'No matching pack stock' : 'No pack stock here'}
+          emptyDescription={
+            searchActive
+              ? 'Try a different item name, size, quantity left, or shelf.'
+              : 'Receive plasticware or stationery via Receive and attach to this usage area.'
+          }
         />
       ) : null}
 
       <StoragePreviewTable
         title="Recent history"
         columns={historyColumns}
-        rows={area?.recentMovements ?? []}
+        rows={filteredHistory}
         loading={isLoading}
-        emptyTitle="No movements yet"
-        emptyDescription="Receives, transfers, take-outs, and consumption appear here."
+        emptyTitle={searchActive ? 'No matching movements' : 'No movements yet'}
+        emptyDescription={
+          searchActive
+            ? 'Try a different item, movement type, employee, or note.'
+            : 'Receives, transfers, take-outs, and consumption appear here.'
+        }
       />
     </>
   );

@@ -3,5 +3,5 @@
 import { InventoryStoragePage } from '@/features/inventory/inventory-storage-page';
 
 export default function Page() {
-  return <InventoryStoragePage kind="stationery" />;
+  return <InventoryStoragePage key="stationery" kind="stationery" />;
 }
