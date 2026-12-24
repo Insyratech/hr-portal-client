@@ -19,6 +19,22 @@ function isLeadPriorityReview(item: NotificationItem): boolean {
   return /submitted for approval|resubmitted for approval/i.test(item.title);
 }
 
+function leaveApprovalReminderPath(item: NotificationItem, roles: string[]): string {
+  const id = item.referenceId?.trim() || null;
+  const hrManager = roles.includes('HR_MANAGER');
+  if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    if (/waiting at handover review/i.test(item.message)) return `/leave/handover/${encodeURIComponent(id)}`;
+    if (/waiting at project lead\./i.test(item.message)) return `/leave/lead/${encodeURIComponent(id)}`;
+    if (hrManager || /waiting at hr review/i.test(item.message) || /waiting at project lead missing/i.test(item.message)) {
+      return `/hr/leaves/${encodeURIComponent(id)}`;
+    }
+    return `/leave?applicationId=${encodeURIComponent(id)}`;
+  }
+  if (id?.startsWith('digest:HR_MANAGER:')) return '/hr/leaves';
+  if (hrManager && id?.startsWith('digest:MIXED:')) return '/hr/leaves';
+  return '/leave';
+}
+
 export function pathForNotification(item: NotificationItem, roles: string[]): string {
   const id = item.referenceId;
   const superAdmin = roles.includes('SUPER_ADMIN');
@@ -27,6 +43,10 @@ export function pathForNotification(item: NotificationItem, roles: string[]): st
   const cso = roles.includes('CSO');
   const finance = roles.includes('FINANCE_MANAGER');
   const inventory = roles.includes('INVENTORY_MANAGER');
+
+  if (item.referenceType === 'leave_approval_reminder') {
+    return leaveApprovalReminderPath(item, roles);
+  }
 
   if (item.referenceType === 'leave_application' && id) {
     const handoverRequest = /handover requested/i.test(item.title) || /asked you to take handover/i.test(item.message);
