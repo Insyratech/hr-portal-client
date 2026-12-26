@@ -1,6 +1,6 @@
 /**
  * PUT a file to an opaque upload URL (GCS V4 signed URL or QMS stub).
- * Do not use Supabase `uploadToSignedUrl` here — QMS storage is not Supabase-bound.
+ * QMS uploads go to the signed upload URL returned by the API.
  */
 export async function putToUploadUrl(input: {
   uploadUrl: string;

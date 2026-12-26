@@ -13,7 +13,8 @@ export type HealthData = {
   status: 'ok';
   service: string;
   phase: number;
-  supabaseConfigured: boolean;
+  postgresConfigured: boolean;
+  postgresOk: boolean;
 };
 
 export type MeData = {

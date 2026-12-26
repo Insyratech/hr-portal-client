@@ -25,8 +25,6 @@ Pair with the API: [`../Backend/README.md`](../Backend/README.md).
 ```
 Browser
    │
-   ├── Supabase Auth (anon key)     password, session, reset
-   │
    └── Next.js 15  (:3000)
             │
             │  Redux Toolkit Query
@@ -35,17 +33,15 @@ Browser
        Fastify API  (:3001)          see ../Backend/README.md
             │
             ▼
-       Supabase Postgres + Storage
+       Cloud SQL Postgres + GCS storage
 ```
 
 | Concern | Where it lives |
 |---|---|
-| Password / session | Supabase Auth (browser, anon key only) |
+| Password / session | Backend HR auth (access + refresh tokens) |
 | Business rules, balances, LOP, payroll math | Backend API |
 | UI, forms, navigation | This app |
-| Service-role key | **Never** in this app |
-
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` is the only Supabase secret in the browser, and it can only sign in.
+| Server secrets | **Never** in this app |
 
 ---
 
@@ -72,7 +68,7 @@ GET/POST /api/v1/...     { success, data, meta }
 table, form, queue, or empty state
 ```
 
-`SessionBootstrap` restores the Supabase session, stores the access token, and loads `GET /api/v1/me` (roles and permissions). A password sign-in is asked again after **7 days** (`src/lib/session-policy.ts`).
+`SessionBootstrap` restores the HR session, stores the access token, and loads `GET /api/v1/me` (roles and permissions). A password sign-in is asked again after **7 days** (`src/lib/session-policy.ts`).
 
 ### Login destination
 
@@ -272,7 +268,7 @@ HR, GM, CSO, Finance, and Inventory also see **My dashboard** and **My work**, e
   email + password
         │
         ▼
-Supabase signInWithPassword
+POST /api/v1/auth/login
         │
         ▼
 token saved in the auth slice
@@ -284,7 +280,7 @@ GET /api/v1/me
 homePathForRoles → that portal’s overview
 ```
 
-Forgot password sends the API reset mail. `/reset-password` sets the new password through Supabase, then returns to `/login`.
+Forgot password sends the API reset mail. `/reset-password` sets the new password through the API, then returns to `/login`.
 
 ---
 
@@ -416,7 +412,7 @@ Print QR
 | Nav tables | `src/constants/nav.ts` |
 | Role gates | `src/features/auth/role-access.ts` |
 | Browser env | `src/lib/env.ts` |
-| Supabase browser client | `src/lib/supabase.ts` |
+| HR session helpers | `src/lib/hr-auth.ts` |
 
 Shared widgets (buttons, dialogs, tables) sit in `src/components/`. A feature folder owns the page behaviour for one segment and is reused by every portal that shows that segment.
 
@@ -439,14 +435,12 @@ The API must already be running. See [`../Backend/README.md`](../Backend/README.
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:3001
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 # optional, for Web Push
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 ```
 
-Do **not** put `SUPABASE_SERVICE_ROLE_KEY` or other server secrets here.
+Do **not** put server secrets here.
 
 ---
 

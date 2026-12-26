@@ -18,6 +18,12 @@ import {
 import { computeGelComponents, formatGelPercentLabel } from '@/features/inventory/gel-chart';
 import { apiErrorMessage } from '@/lib/api-error';
 import {
+  createPdfPreviewUrl,
+  reservePdfPreviewWindow,
+  revokePdfPreviewUrl,
+  showPdfPreview,
+} from '@/lib/open-pdf-preview';
+import {
   useGetInventoryPublicLabCatalogQuery,
   useGetInventoryPublicLabGelChartQuery,
   useGetInventoryPublicLabRecipesQuery,
@@ -1977,24 +1983,20 @@ function LabScanCard({
                     size="sm"
                     disabled={loadingSop || !online}
                     onClick={() => {
+                      const previewWindow = reservePdfPreviewWindow();
+                      if (!previewWindow) {
+                        setError('Allow pop-ups to preview this SOP.');
+                        return;
+                      }
                       void (async () => {
                         setError(null);
                         try {
                           const result = await fetchSop({ token, recipeId: selectedRecipe.id }).unwrap();
-                          const binary = atob(result.data.contentBase64);
-                          const bytes = new Uint8Array(binary.length);
-                          for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-                          const blob = new Blob([bytes], { type: 'application/pdf' });
-                          const url = URL.createObjectURL(blob);
-                          const win = window.open(url, '_blank', 'noopener,noreferrer');
-                          if (!win) {
-                            const anchor = document.createElement('a');
-                            anchor.href = url;
-                            anchor.download = result.data.fileName;
-                            anchor.click();
-                          }
-                          window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                          const previewUrl = createPdfPreviewUrl(result.data.contentBase64);
+                          showPdfPreview(previewWindow, previewUrl);
+                          revokePdfPreviewUrl(previewUrl);
                         } catch (cause) {
+                          previewWindow.close();
                           setError(apiErrorMessage(cause, 'Unable to open SOP preview.'));
                         }
                       })();

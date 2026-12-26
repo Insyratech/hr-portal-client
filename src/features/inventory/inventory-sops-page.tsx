@@ -16,6 +16,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
+import {
+  createPdfPreviewUrl,
+  reservePdfPreviewWindow,
+  revokePdfPreviewUrl,
+  showPdfPreview,
+} from '@/lib/open-pdf-preview';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -45,22 +51,6 @@ function formatBytes(value: number): string {
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function openPdfPreview(contentBase64: string, fileName: string) {
-  const binary = atob(contentBase64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  const blob = new Blob([bytes], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const win = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!win) {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = fileName;
-    anchor.click();
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export function InventorySopsPage() {
@@ -213,10 +203,18 @@ export function InventorySopsPage() {
   }
 
   async function onPreview(file: InventorySopFile) {
+    const previewWindow = reservePdfPreviewWindow();
+    if (!previewWindow) {
+      toast.error('Allow pop-ups to preview this SOP.');
+      return;
+    }
     try {
       const result = await fetchPdf(file.id).unwrap();
-      openPdfPreview(result.data.contentBase64, result.data.fileName);
+      const previewUrl = createPdfPreviewUrl(result.data.contentBase64);
+      showPdfPreview(previewWindow, previewUrl);
+      revokePdfPreviewUrl(previewUrl);
     } catch (cause) {
+      previewWindow.close();
       toast.error(apiErrorMessage(cause, 'Unable to open SOP preview.'));
     }
   }
