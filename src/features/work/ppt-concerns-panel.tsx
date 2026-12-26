@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/dashboard/status-badge';
 import { PageLoading } from '@/components/ui/page-loading';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { PptUploadConcern } from '@/types/api';
 import {
   useCreatePptConcernMutation,
@@ -95,14 +95,17 @@ export function PptRaiseConcernPanel({
 
       const upload = result.data.screenshotUpload;
       if (upload && screenshot) {
-        const supabase = getSupabaseBrowserClient();
-        const { error } = await supabase.storage
-          .from(upload.bucket)
-          .uploadToSignedUrl(upload.path, upload.token, screenshot);
-        if (error) {
-          toast.error('Concern saved, but screenshot upload failed. You can still wait for CSO review.');
-        } else {
+        try {
+          await uploadToSignedSession({
+            uploadUrl: upload.uploadUrl,
+            path: upload.path,
+            token: upload.token,
+            bucket: upload.bucket,
+            file: screenshot,
+          });
           toast.success('Concern submitted with screenshot. Waiting for CSO review.');
+        } catch {
+          toast.error('Concern saved, but screenshot upload failed. You can still wait for CSO review.');
         }
       } else {
         toast.success('Concern submitted. Waiting for CSO review.');

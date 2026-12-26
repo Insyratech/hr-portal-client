@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { ApiSuccess, JcPptUploadSession } from '@/types/api';
 
 type CreateUpload = (arg: {
@@ -22,13 +22,13 @@ export async function uploadJcPpt(
     doiUrl: meta.doiUrl,
   }).unwrap();
 
-  const supabase = getSupabaseBrowserClient();
-  const { error } = await supabase.storage
-    .from(session.data.bucket)
-    .uploadToSignedUrl(session.data.path, session.data.token, file);
-  if (error) {
-    throw error;
-  }
+  await uploadToSignedSession({
+    uploadUrl: session.data.uploadUrl,
+    path: session.data.path,
+    token: session.data.token,
+    bucket: session.data.bucket,
+    file,
+  });
   return session.data;
 }
 

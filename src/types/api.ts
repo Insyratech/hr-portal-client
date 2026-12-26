@@ -2495,6 +2495,7 @@ export type FinanceSignedUpload = {
   path: string;
   token: string;
   bucket: string;
+  uploadUrl: string;
 };
 
 export type FinanceItem = {

@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { ApiSuccess, GrievanceUploadSession } from '@/types/api';
 
 type CreateAttachment = (arg: {
@@ -20,11 +20,11 @@ export async function uploadGrievanceFile(
     sizeBytes: file.size,
   }).unwrap();
 
-  const supabase = getSupabaseBrowserClient();
-  const { error } = await supabase.storage
-    .from('grievance-attachments')
-    .uploadToSignedUrl(session.data.path, session.data.token, file);
-  if (error) {
-    throw error;
-  }
+  await uploadToSignedSession({
+    uploadUrl: session.data.uploadUrl,
+    path: session.data.path,
+    token: session.data.token,
+    bucket: 'grievance-attachments',
+    file,
+  });
 }

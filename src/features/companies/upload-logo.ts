@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { ApiSuccess, CompanyLogoUpload } from '@/types/api';
 
 type CreateLogo = (arg: {
@@ -18,10 +18,11 @@ export async function uploadCompanyLogo(createLogo: CreateLogo, companyId: strin
     contentType: file.type || 'image/jpeg',
     sizeBytes: file.size,
   }).unwrap();
-  const { error } = await getSupabaseBrowserClient()
-    .storage.from('company-logos')
-    .uploadToSignedUrl(session.data.path, session.data.token, file);
-  if (error) {
-    throw error;
-  }
+  await uploadToSignedSession({
+    uploadUrl: session.data.uploadUrl,
+    path: session.data.path,
+    token: session.data.token,
+    bucket: 'company-logos',
+    file,
+  });
 }

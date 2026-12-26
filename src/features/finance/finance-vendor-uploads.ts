@@ -1,4 +1,4 @@
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { ApiSuccess, FinanceSignedUpload, FinanceVendorDocumentType } from '@/types/api';
 
 type CreateLogo = (arg: {
@@ -28,10 +28,13 @@ export async function uploadFinanceOrgLogo(createLogo: CreateLogo, profileId: st
     contentType: file.type || 'image/png',
     sizeBytes: file.size,
   }).unwrap();
-  const { error } = await getSupabaseBrowserClient()
-    .storage.from(session.data.bucket || 'finance-org-logos')
-    .uploadToSignedUrl(session.data.path, session.data.token, file);
-  if (error) throw error;
+  await uploadToSignedSession({
+    uploadUrl: session.data.uploadUrl,
+    path: session.data.path,
+    token: session.data.token,
+    bucket: session.data.bucket || 'finance-org-logos',
+    file,
+  });
 }
 
 export async function uploadFinanceVendorDocument(
@@ -50,8 +53,11 @@ export async function uploadFinanceVendorDocument(
     contentType: file.type || 'application/pdf',
     sizeBytes: file.size,
   }).unwrap();
-  const { error } = await getSupabaseBrowserClient()
-    .storage.from(session.data.bucket || 'finance-vendor-docs')
-    .uploadToSignedUrl(session.data.path, session.data.token, file);
-  if (error) throw error;
+  await uploadToSignedSession({
+    uploadUrl: session.data.uploadUrl,
+    path: session.data.path,
+    token: session.data.token,
+    bucket: session.data.bucket || 'finance-vendor-docs',
+    file,
+  });
 }
