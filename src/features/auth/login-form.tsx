@@ -13,9 +13,8 @@ import { StatusMessage, type StatusTone } from '@/components/ui/status-message';
 import { Meta } from '@/components/layout/meta';
 import { ThreeDotsSpinner } from '@/components/ui/three-dots-spinner';
 import { destinationAfterLogin } from '@/features/auth/role-access';
-import { isSupabaseBrowserConfigured } from '@/lib/env';
+import { clearHrSession, loginWithPassword } from '@/lib/hr-auth';
 import { recordPasswordAuth } from '@/lib/session-policy';
-import { getSupabaseBrowserClient } from '@/lib/supabase';
 import { api, useGetHealthQuery } from '@/store/api/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setAccessToken, setSession } from '@/store/slices/auth-slice';
@@ -55,7 +54,7 @@ export function LoginForm() {
     }
   }, [searchParams]);
 
-  // After SessionBootstrap restores a Supabase session, take the employee straight home.
+  // After SessionBootstrap restores an HR session, take the employee straight home.
   useEffect(() => {
     if (!hydrated || skipAutoEnter || !user) {
       return;
@@ -67,42 +66,27 @@ export function LoginForm() {
     event.preventDefault();
     setMessage(null);
 
-    if (!isSupabaseBrowserConfigured()) {
-      setMessage({ tone: 'warning', text: 'Supabase is not configured on this client.' });
-      return;
-    }
-
     const form = new FormData(event.currentTarget);
     const email = String(form.get('email') ?? '');
     const password = String(form.get('password') ?? '');
     setPending(true);
 
     try {
-      const supabase = getSupabaseBrowserClient();
-      const { data: signIn, error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-
-      if (signInError || !signIn.session) {
-        setMessage({ tone: 'danger', text: signInError?.message ?? 'Unable to sign in.' });
-        return;
-      }
-
-      dispatch(setAccessToken(signIn.session.access_token));
+      const session = await loginWithPassword(email, password);
+      dispatch(setAccessToken(session.accessToken));
       const meResult = await dispatch(
         api.endpoints.getMe.initiate(undefined, { forceRefetch: true }),
       );
       if (!('data' in meResult) || !meResult.data?.success) {
         setMessage({ tone: 'danger', text: 'Signed in, but the employee profile could not be loaded.' });
-        await supabase.auth.signOut();
+        clearHrSession();
         return;
       }
 
       const me = meResult.data.data;
       dispatch(
         setSession({
-          accessToken: signIn.session.access_token,
+          accessToken: session.accessToken,
           user: {
             employeeId: me.employeeId,
             authUserId: me.authUserId,
@@ -115,6 +99,9 @@ export function LoginForm() {
       dispatch(setPermissions(me.permissions as Permission[]));
       recordPasswordAuth();
       router.replace(destination(me.roles));
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Unable to sign in.';
+      setMessage({ tone: 'danger', text });
     } finally {
       setPending(false);
     }
@@ -183,4 +170,3 @@ export function LoginForm() {
     </>
   );
 }
-

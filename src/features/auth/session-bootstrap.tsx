@@ -2,14 +2,14 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { isSupabaseBrowserConfigured } from '@/lib/env';
 import {
   clearPasswordAuth,
   shouldRequirePasswordReauth,
   touchPasswordAuthIfMissing,
 } from '@/lib/session-policy';
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { clearHrSession, readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { unregisterWebPush } from '@/features/notifications/web-push-bootstrap';
+import { performSignOut } from '@/features/auth/sign-out';
 import { api } from '@/store/api/api';
 import { useAppDispatch } from '@/store/hooks';
 import { clearSession, setAccessToken, setHydrated, setSession } from '@/store/slices/auth-slice';
@@ -21,12 +21,6 @@ export function SessionBootstrap() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!isSupabaseBrowserConfigured()) {
-      dispatch(setHydrated(true));
-      return;
-    }
-
-    const supabase = getSupabaseBrowserClient();
     let cancelled = false;
     let hadSession = false;
 
@@ -35,9 +29,7 @@ export function SessionBootstrap() {
         void unregisterWebPush(dispatch);
       }
       clearPasswordAuth();
-      await supabase.auth.signOut();
-      dispatch(clearPermissions());
-      dispatch(clearSession());
+      await performSignOut(dispatch);
       hadSession = false;
       router.replace('/login?reason=credential_expired');
     }
@@ -67,9 +59,10 @@ export function SessionBootstrap() {
 
       if ('data' in result && result.data?.success) {
         const me = result.data.data;
+        const latestAccessToken = readHrAccessToken() ?? accessToken;
         dispatch(
           setSession({
-            accessToken,
+            accessToken: latestAccessToken,
             user: {
               employeeId: me.employeeId,
               authUserId: me.authUserId,
@@ -92,17 +85,33 @@ export function SessionBootstrap() {
       hadSession = false;
     }
 
-    void supabase.auth.getSession().then(({ data }) => {
-      void applyAccessToken(data.session?.access_token ?? null);
-    });
+    async function restoreSession(): Promise<void> {
+      const stored = readHrAccessToken();
+      if (stored) {
+        await applyAccessToken(stored);
+        if (!cancelled && hadSession) {
+          dispatch(setHydrated(true));
+          return;
+        }
+      }
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      void applyAccessToken(session?.access_token ?? null);
-    });
+      const refreshed = await refreshHrSession();
+      if (cancelled) {
+        return;
+      }
+      if (!refreshed) {
+        clearHrSession();
+      }
+      await applyAccessToken(refreshed?.accessToken ?? null);
+      if (!cancelled) {
+        dispatch(setHydrated(true));
+      }
+    }
+
+    void restoreSession();
 
     return () => {
       cancelled = true;
-      data.subscription.unsubscribe();
     };
   }, [dispatch, router]);
 

@@ -5,8 +5,8 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
-import { clientEnv, isSupabaseBrowserConfigured } from '@/lib/env';
-import { getSupabaseBrowserClient } from '@/lib/supabase';
+import { clientEnv } from '@/lib/env';
+import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
 import type {
@@ -261,17 +261,11 @@ import type {
 let accessTokenRefresh: Promise<string | null> | null = null;
 
 async function refreshBrowserAccessToken(): Promise<string | null> {
-  if (!isSupabaseBrowserConfigured()) return null;
   if (!accessTokenRefresh) {
     accessTokenRefresh = (async () => {
       try {
-        const supabase = getSupabaseBrowserClient();
-        const { data, error } = await supabase.auth.refreshSession();
-        if (!error && data.session?.access_token) {
-          return data.session.access_token;
-        }
-        const existing = await supabase.auth.getSession();
-        return existing.data.session?.access_token ?? null;
+        const session = await refreshHrSession();
+        return session?.accessToken ?? null;
       } catch {
         return null;
       } finally {
@@ -284,19 +278,9 @@ async function refreshBrowserAccessToken(): Promise<string | null> {
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: clientEnv.apiUrl,
-  prepareHeaders: async (headers, { getState }) => {
-    let token = (getState() as { auth: { accessToken: string | null } }).auth.accessToken;
-    // Prefer the live Supabase session so Redux does not keep sending a stale JWT.
-    if (typeof window !== 'undefined' && isSupabaseBrowserConfigured()) {
-      try {
-        const { data } = await getSupabaseBrowserClient().auth.getSession();
-        if (data.session?.access_token) {
-          token = data.session.access_token;
-        }
-      } catch {
-        // Keep Redux token if session read fails.
-      }
-    }
+  prepareHeaders: (headers, { getState }) => {
+    const token =
+      (getState() as { auth: { accessToken: string | null } }).auth.accessToken ?? readHrAccessToken();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
@@ -315,7 +299,7 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
   }
 
   const auth = (api.getState() as { auth: { accessToken: string | null; user: unknown } }).auth;
-  if (!auth.accessToken && !auth.user) {
+  if (!auth.accessToken && !auth.user && !readHrAccessToken()) {
     return result;
   }
 

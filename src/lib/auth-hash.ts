@@ -21,9 +21,15 @@ export function readRecoveryQuery(): { tokenHash: string } | null {
   return null;
 }
 
+export function readCloudResetToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  const token = new URLSearchParams(window.location.search).get('token');
+  return token && token.trim() ? token.trim() : null;
+}
+
 export function hasRecoveryTokenInUrl(): boolean {
   if (typeof window === 'undefined') return false;
-  if (readRecoveryQuery()) return true;
+  if (readCloudResetToken() || readRecoveryQuery()) return true;
   const hash = window.location.hash;
   if (parseAuthHashError()) return false;
   return hash.includes('type=recovery') || hash.includes('access_token=');
