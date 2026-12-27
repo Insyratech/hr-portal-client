@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
@@ -26,9 +26,14 @@ const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-
 
 function QmsNewSubmissionBody() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const toast = useToast();
   const { departments } = useQmsAccess();
   const { data: typesData } = useGetQmsPortalDocumentTypesQuery();
+  const presetCode = searchParams.get('code') ?? '';
+  const presetName = searchParams.get('name') ?? '';
+  const presetDepartmentId = searchParams.get('departmentId') ?? '';
+  const reportTypeId = (typesData?.data ?? []).find((type) => type.code === 'REPORT')?.id ?? '';
   const [createSubmission, { isLoading: creating }] = useCreateQmsSubmissionMutation();
   const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
   const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
@@ -98,7 +103,14 @@ function QmsNewSubmissionBody() {
       <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
         <div>
           <Label htmlFor="departmentId">Department</Label>
-          <select id="departmentId" name="departmentId" className={SELECT_CLASS} required defaultValue="">
+          <select
+            key={`${presetDepartmentId || 'department'}-${departments.length}`}
+            id="departmentId"
+            name="departmentId"
+            className={SELECT_CLASS}
+            required
+            defaultValue={presetDepartmentId}
+          >
             <option value="" disabled>
               Select department
             </option>
@@ -111,7 +123,14 @@ function QmsNewSubmissionBody() {
         </div>
         <div>
           <Label htmlFor="documentTypeId">Document type</Label>
-          <select id="documentTypeId" name="documentTypeId" className={SELECT_CLASS} required defaultValue="">
+          <select
+            key={`${reportTypeId || 'type'}-${types.length}`}
+            id="documentTypeId"
+            name="documentTypeId"
+            className={SELECT_CLASS}
+            required
+            defaultValue={presetCode ? reportTypeId : ''}
+          >
             <option value="" disabled>
               Select type
             </option>
@@ -124,11 +143,17 @@ function QmsNewSubmissionBody() {
         </div>
         <div>
           <Label htmlFor="proposedDocumentCode">Document code</Label>
-          <Input id="proposedDocumentCode" name="proposedDocumentCode" required placeholder="QA-SOP-001" />
+          <Input
+            id="proposedDocumentCode"
+            name="proposedDocumentCode"
+            required
+            placeholder="QA-SOP-001"
+            defaultValue={presetCode}
+          />
         </div>
         <div>
           <Label htmlFor="proposedDocumentName">Document name</Label>
-          <Input id="proposedDocumentName" name="proposedDocumentName" required />
+          <Input id="proposedDocumentName" name="proposedDocumentName" required defaultValue={presetName} />
         </div>
         <div>
           <Label htmlFor="file">File (PDF / Word / image)</Label>

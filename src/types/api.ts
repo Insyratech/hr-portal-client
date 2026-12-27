@@ -4894,3 +4894,40 @@ export type QmsStorageDownloadSession = {
   contentType: string | null;
 };
 
+export type QmsFormField = {
+  name: string;
+  label: string;
+  kind: 'date' | 'text' | 'daily-rows' | 'weekly-checkpoints';
+  required: boolean;
+};
+
+export type QmsFormTemplate = {
+  code: string;
+  name: string;
+  departmentId: string;
+  departmentCode: string;
+  departmentName: string;
+  documentType: string;
+  version: string;
+  fileNumber: string;
+  nextDocumentId: string;
+  isoStandard: string;
+  fields: QmsFormField[];
+};
+
+export type QmsFormIssue = {
+  id: string;
+  templateCode: string;
+  departmentId: string;
+  fileNumber: string;
+  documentId: string;
+  documentTitle: string;
+  departmentLabel: string;
+  documentType: string;
+  version: string;
+  controlStatus: string;
+  responsibleName: string;
+  downloadedByName: string;
+  downloadedAt: string;
+};
+

@@ -246,6 +246,8 @@ import type {
   QmsDocumentLifecycleStatus,
   QmsDocumentListItem,
   QmsDocumentType,
+  QmsFormIssue,
+  QmsFormTemplate,
   QmsEmployeeOption,
   QmsMyAccess,
   QmsDocumentVersion,
@@ -412,6 +414,7 @@ export const api = createApi({
     'QmsDepartments',
     'QmsDocumentTypes',
     'QmsDocuments',
+    'QmsForms',
     'QmsMyAccess',
     'QmsStorageObjects',
     'QmsSubmissions',
@@ -4708,7 +4711,7 @@ export const api = createApi({
     }),
     submitQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
       query: (id) => ({ url: `/api/v1/qms/submissions/${id}/submit`, method: 'POST' }),
-      invalidatesTags: ['QmsSubmissions'],
+      invalidatesTags: ['QmsSubmissions', 'QmsForms'],
     }),
     rejectQmsSubmission: builder.mutation<
       ApiSuccess<QmsSubmission>,
@@ -4719,7 +4722,7 @@ export const api = createApi({
         method: 'POST',
         body: { comment },
       }),
-      invalidatesTags: ['QmsSubmissions'],
+      invalidatesTags: ['QmsSubmissions', 'QmsForms'],
     }),
     approveQmsSubmission: builder.mutation<
       ApiSuccess<QmsSubmission>,
@@ -4730,7 +4733,19 @@ export const api = createApi({
         method: 'POST',
         body: { comment },
       }),
-      invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
+      invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions', 'QmsForms'],
+    }),
+    getQmsForms: builder.query<ApiSuccess<QmsFormTemplate[]>, void>({
+      query: () => '/api/v1/qms/forms',
+      providesTags: ['QmsForms'],
+    }),
+    getQmsForm: builder.query<ApiSuccess<QmsFormTemplate>, string>({
+      query: (code) => `/api/v1/qms/forms/${code}`,
+      providesTags: ['QmsForms'],
+    }),
+    getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
+      query: () => '/api/v1/qms/forms/register',
+      providesTags: ['QmsForms'],
     }),
   }),
 });
@@ -5283,4 +5298,7 @@ export const {
   useSubmitQmsSubmissionMutation,
   useRejectQmsSubmissionMutation,
   useApproveQmsSubmissionMutation,
+  useGetQmsFormsQuery,
+  useGetQmsFormQuery,
+  useGetQmsFormRegisterQuery,
 } = api;
