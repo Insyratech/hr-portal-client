@@ -1,21 +1,58 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { DataTable } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { downloadQmsFormRegister } from '@/features/qms/download-qms-form';
+import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
+import type { QmsFormTemplate } from '@/types/api';
+
+const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
+
+type FormRow = QmsFormTemplate & { id: string };
 
 function QmsFormsBody() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const toast = useToast();
+  const { departments, isLoading: accessLoading } = useQmsAccess();
   const forms = useGetQmsFormsQuery();
   const register = useGetQmsFormRegisterQuery();
   const [exporting, setExporting] = useState(false);
+
+  const requestedDepartmentId = searchParams.get('departmentId') ?? '';
+  const departmentId = departments.some((department) => department.id === requestedDepartmentId)
+    ? requestedDepartmentId
+    : '';
+  const selectedDepartment = departments.find((department) => department.id === departmentId) ?? null;
+
+  const departmentForms = useMemo<FormRow[]>(
+    () =>
+      (forms.data?.data ?? [])
+        .filter((form) => form.departmentId === departmentId)
+        .map((form) => ({ ...form, id: form.code })),
+    [forms.data?.data, departmentId],
+  );
+
+  const departmentIssues = useMemo(
+    () => (register.data?.data ?? []).filter((issue) => issue.departmentId === departmentId),
+    [register.data?.data, departmentId],
+  );
+
+  function selectDepartment(nextDepartmentId: string) {
+    const next = nextDepartmentId
+      ? `/qms/forms?departmentId=${encodeURIComponent(nextDepartmentId)}`
+      : '/qms/forms';
+    router.replace(next);
+  }
 
   async function onExport() {
     setExporting(true);
@@ -40,53 +77,87 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Download a controlled form for your department. The document ID and file number are assigned
-        on download, and the master register records who downloaded it.
+        Choose a department, then open the form you need. The document ID and file number are
+        assigned on download, and the master register records who downloaded it.
       </p>
 
-      {forms.isError ? <p className="mb-4 text-sm">Unable to load forms.</p> : null}
-      <div className="mb-8 grid gap-3 md:grid-cols-2">
-        {(forms.data?.data ?? []).map((form) => (
-          <Link
-            key={form.code}
-            href={`/qms/forms/${form.code}`}
-            className="rounded border border-border bg-background p-4 shadow-card hover:border-foreground"
-          >
-            <p className="text-sm font-medium">{form.name}</p>
-            <p className="mt-1 text-xs text-muted">{form.departmentName}</p>
-            <p className="mt-3 text-xs">Next document ID: {form.nextDocumentId}</p>
-            <p className="text-xs text-muted">File number: {form.fileNumber}</p>
-          </Link>
-        ))}
+      <div className="mb-6 max-w-md">
+        <Label htmlFor="qms-form-department">Department</Label>
+        <select
+          id="qms-form-department"
+          className={SELECT_CLASS}
+          value={departmentId}
+          onChange={(event) => selectDepartment(event.target.value)}
+          disabled={accessLoading}
+        >
+          <option value="">Select department</option>
+          {departments.map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
+            </option>
+          ))}
+        </select>
       </div>
-      {!forms.isLoading && (forms.data?.data.length ?? 0) === 0 ? (
-        <p className="mb-8 text-sm text-muted">No downloadable forms are available for your departments yet.</p>
-      ) : null}
 
-      <h2 className="mb-3 text-sm font-medium">Master register</h2>
-      {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
-      <DataTable
-        columns={[
-          { id: 'file', header: 'File number', cell: (row) => row.fileNumber },
-          { id: 'document', header: 'Document ID', cell: (row) => row.documentId },
-          { id: 'title', header: 'Document title', cell: (row) => row.documentTitle },
-          { id: 'department', header: 'Department', cell: (row) => row.departmentLabel },
-          { id: 'type', header: 'Type', cell: (row) => row.documentType },
-          { id: 'version', header: 'Version', cell: (row) => row.version },
-          { id: 'status', header: 'Control status', cell: (row) => row.controlStatus },
-          { id: 'responsible', header: 'Responsible', cell: (row) => row.responsibleName },
-          { id: 'by', header: 'Downloaded by', cell: (row) => row.downloadedByName },
-          {
-            id: 'at',
-            header: 'Downloaded at',
-            cell: (row) => new Date(row.downloadedAt).toLocaleString(),
-          },
-        ]}
-        rows={register.data?.data ?? []}
-        loading={register.isLoading || register.isFetching}
-        emptyTitle="No forms downloaded yet"
-        emptyDescription="Each download is recorded here with its document ID and file number."
-      />
+      {!departmentId ? (
+        <p className="mb-8 text-sm text-muted">Select a department to see its form documents.</p>
+      ) : (
+        <>
+          <h2 className="mb-3 text-sm font-medium">
+            {selectedDepartment?.name ?? 'Department'} forms
+          </h2>
+          {forms.isError ? <p className="mb-4 text-sm">Unable to load forms.</p> : null}
+          <div className="mb-8">
+            <DataTable
+              columns={[
+                {
+                  id: 'name',
+                  header: 'Form',
+                  cell: (row) => (
+                    <Link href={`/qms/forms/${row.code}`} className="font-medium hover:underline">
+                      {row.name}
+                    </Link>
+                  ),
+                },
+                { id: 'type', header: 'Type', cell: (row) => row.documentType },
+                { id: 'version', header: 'Version', cell: (row) => row.version },
+                { id: 'file', header: 'File number', cell: (row) => row.fileNumber },
+                { id: 'next', header: 'Next document ID', cell: (row) => row.nextDocumentId },
+              ]}
+              rows={departmentForms}
+              loading={forms.isLoading || forms.isFetching}
+              emptyTitle="No forms for this department yet"
+              emptyDescription="Controlled form documents for this department will appear here."
+              onRowClick={(row) => router.push(`/qms/forms/${row.code}`)}
+            />
+          </div>
+
+          <h2 className="mb-3 text-sm font-medium">Master register</h2>
+          {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
+          <DataTable
+            columns={[
+              { id: 'file', header: 'File number', cell: (row) => row.fileNumber },
+              { id: 'document', header: 'Document ID', cell: (row) => row.documentId },
+              { id: 'title', header: 'Document title', cell: (row) => row.documentTitle },
+              { id: 'department', header: 'Department', cell: (row) => row.departmentLabel },
+              { id: 'type', header: 'Type', cell: (row) => row.documentType },
+              { id: 'version', header: 'Version', cell: (row) => row.version },
+              { id: 'status', header: 'Control status', cell: (row) => row.controlStatus },
+              { id: 'responsible', header: 'Responsible', cell: (row) => row.responsibleName },
+              { id: 'by', header: 'Downloaded by', cell: (row) => row.downloadedByName },
+              {
+                id: 'at',
+                header: 'Downloaded at',
+                cell: (row) => new Date(row.downloadedAt).toLocaleString(),
+              },
+            ]}
+            rows={departmentIssues}
+            loading={register.isLoading || register.isFetching}
+            emptyTitle="No forms downloaded yet"
+            emptyDescription="Each download for this department is recorded here with its document ID and file number."
+          />
+        </>
+      )}
     </>
   );
 }

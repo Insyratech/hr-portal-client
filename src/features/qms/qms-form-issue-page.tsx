@@ -222,7 +222,9 @@ function QmsFormIssueBody({ code }: { code: string }) {
             {busy ? 'Downloading…' : 'Download form'}
           </Button>
           <Button asChild type="button" variant="outline">
-            <Link href="/qms/forms">Back to forms</Link>
+            <Link href={`/qms/forms?departmentId=${encodeURIComponent(form.departmentId)}`}>
+              Back to forms
+            </Link>
           </Button>
         </div>
       </form>
