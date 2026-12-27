@@ -6,14 +6,18 @@ import { DataTable } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
+import { apiErrorMessage } from '@/lib/api-error';
+import { useToast } from '@/hooks/use-toast';
+import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import {
   formatQmsSubmissionStatus,
   QMS_SUBMISSION_STATUS_OPTIONS,
 } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
-import { useGetQmsSubmissionsQuery } from '@/store/api/api';
-import type { QmsSubmissionStatus } from '@/types/api';
+import { useGetQmsSubmissionsQuery, useLazyGetQmsSubmissionDownloadUrlQuery } from '@/store/api/api';
+import type { QmsSubmission, QmsSubmissionStatus } from '@/types/api';
 
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
 
@@ -31,22 +35,43 @@ function QmsSubmissionsBody() {
   );
 
   const { data, isLoading, isError } = useGetQmsSubmissionsQuery(filters);
+  const [fetchDownload] = useLazyGetQmsSubmissionDownloadUrlQuery();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
   const rows = data?.data ?? [];
+
+  async function onViewFile(row: QmsSubmission) {
+    if (!row.hasUploadedFile) return;
+    setBusy(true);
+    try {
+      const result = await fetchDownload(row.id).unwrap();
+      openQmsDocumentView({
+        downloadUrl: result.data.downloadUrl,
+        fileName: result.data.fileName ?? row.originalFileName,
+        contentType: result.data.contentType ?? row.contentType,
+      });
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to open file.'));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
+      <DelayedLoadingOverlay active={busy} />
       <PageHeader
         kicker="QMS"
         title="Submissions"
         actions={
           <Button asChild type="button">
-            <Link href="/qms/submissions/new">New document submission</Link>
+            <Link href="/qms/submissions/new">New submission</Link>
           </Button>
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {highAuthority
-          ? 'Review queue across departments. Approve / reject / publish from each submission.'
+          ? 'Review queue across departments. Approve or reject from each submission.'
           : 'Your department submissions. Upload and submit for high-authority review.'}
       </p>
 
@@ -115,9 +140,14 @@ function QmsSubmissionsBody() {
             header: 'File',
             cell: (row) =>
               row.hasUploadedFile ? (
-                <Link href={`/qms/submissions/${row.id}`} className="underline">
-                  View
-                </Link>
+                <button
+                  type="button"
+                  className="underline"
+                  disabled={busy}
+                  onClick={() => void onViewFile(row)}
+                >
+                  View document
+                </button>
               ) : (
                 '—'
               ),

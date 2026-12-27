@@ -9,8 +9,6 @@ export const QMS_SUBMISSION_STATUS_OPTIONS: readonly {
   { value: 'UNDER_REVIEW', label: 'Under review' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'REJECTED', label: 'Rejected' },
-  // Legacy filter value; new submits go straight to UNDER_REVIEW.
-  { value: 'SUBMITTED', label: 'Submitted (legacy)' },
 ];
 
 export function formatQmsSubmissionStatus(status: QmsSubmissionStatus | string): string {

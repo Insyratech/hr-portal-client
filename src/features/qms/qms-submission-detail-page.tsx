@@ -22,7 +22,6 @@ import {
   useCreateQmsSubmissionUploadUrlMutation,
   useGetQmsSubmissionQuery,
   useLazyGetQmsSubmissionDownloadUrlQuery,
-  usePublishQmsSubmissionMutation,
   useRejectQmsSubmissionMutation,
   useSubmitQmsSubmissionMutation,
 } from '@/store/api/api';
@@ -39,7 +38,6 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
   const [submitSubmission] = useSubmitQmsSubmissionMutation();
   const [rejectSubmission] = useRejectQmsSubmissionMutation();
   const [approveSubmission] = useApproveQmsSubmissionMutation();
-  const [publishSubmission] = usePublishQmsSubmissionMutation();
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [pendingDecision, setPendingDecision] = useState<ReviewDecision | null>(null);
@@ -84,7 +82,7 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
     }
     await run(
       () => approveSubmission({ id: submission.id, comment }).unwrap(),
-      'Approved.',
+      'Approved and published.',
     );
   }
 
@@ -153,11 +151,6 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
       <PageHeader
         kicker="QMS"
         title={submission.documentCode || submission.proposedDocumentCode || 'Submission'}
-        actions={
-          <Button asChild type="button" variant="outline" size="sm">
-            <Link href="/qms/submissions">All submissions</Link>
-          </Button>
-        }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {submission.documentName || submission.proposedDocumentName} ·{' '}
@@ -265,15 +258,13 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
             <Button
               type="button"
               disabled={busy}
-              onClick={() =>
-                void run(() => publishSubmission(submission.id).unwrap(), 'Published.')
-              }
+              onClick={() => requestDecision('APPROVE')}
             >
-              Publish as effective
+              Approve
             </Button>
           ) : null}
           {isPublished ? (
-            <p className="text-sm text-muted">This revision is published as effective.</p>
+            <p className="text-sm text-muted">This revision is effective.</p>
           ) : null}
         </div>
       ) : null}
@@ -284,7 +275,7 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
         description={
           pendingDecision === 'REJECT'
             ? 'This will reject the submission. The comment you entered will be recorded.'
-            : 'This will approve the submission and register the document version.'
+            : 'This will approve the submission and make the revision effective.'
         }
         confirmLabel={pendingDecision === 'REJECT' ? 'Reject' : 'Approve'}
         pending={busy}

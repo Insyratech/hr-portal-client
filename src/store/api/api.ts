@@ -4710,10 +4710,6 @@ export const api = createApi({
       query: (id) => ({ url: `/api/v1/qms/submissions/${id}/submit`, method: 'POST' }),
       invalidatesTags: ['QmsSubmissions'],
     }),
-    reviewQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
-      query: (id) => ({ url: `/api/v1/qms/submissions/${id}/review`, method: 'POST' }),
-      invalidatesTags: ['QmsSubmissions'],
-    }),
     rejectQmsSubmission: builder.mutation<
       ApiSuccess<QmsSubmission>,
       { id: string; comment: string }
@@ -4734,10 +4730,6 @@ export const api = createApi({
         method: 'POST',
         body: { comment },
       }),
-      invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
-    }),
-    publishQmsSubmission: builder.mutation<ApiSuccess<QmsSubmission>, string>({
-      query: (id) => ({ url: `/api/v1/qms/submissions/${id}/publish`, method: 'POST' }),
       invalidatesTags: ['QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
     }),
   }),
@@ -5289,8 +5281,6 @@ export const {
   useCreateQmsSubmissionUploadUrlMutation,
   useCompleteQmsSubmissionUploadMutation,
   useSubmitQmsSubmissionMutation,
-  useReviewQmsSubmissionMutation,
   useRejectQmsSubmissionMutation,
   useApproveQmsSubmissionMutation,
-  usePublishQmsSubmissionMutation,
 } = api;

@@ -162,20 +162,7 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
   return (
     <>
       <DelayedLoadingOverlay active={busy} />
-      <PageHeader
-        kicker="QMS"
-        title={document.documentCode}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button asChild type="button" variant="outline" size="sm">
-              <Link href="/qms">All documents</Link>
-            </Button>
-            <Button asChild type="button" variant="outline" size="sm">
-              <Link href="/qms/submissions">Submissions</Link>
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader kicker="QMS" title={document.documentCode} />
       <p className="mb-6 max-w-2xl text-sm text-muted">{document.documentName}</p>
 
       <dl className="mb-8 grid max-w-2xl gap-4 text-sm sm:grid-cols-2">
@@ -249,7 +236,7 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
         <section className="mb-8 max-w-xl space-y-3 rounded border border-border p-4">
           <h2 className="text-sm font-medium">Propose revision</h2>
           <p className="text-sm text-muted">
-            Upload a new file. High-authority must approve and publish before it becomes effective.
+            Upload a new file. High-authority must approve it before it becomes effective.
           </p>
           <form className="space-y-3" onSubmit={onRevision}>
             <div>

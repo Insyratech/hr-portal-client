@@ -90,16 +90,10 @@ function QmsNewSubmissionBody() {
       <DelayedLoadingOverlay active={busy || creating} />
       <PageHeader
         kicker="QMS"
-        title="New document submission"
-        actions={
-          <Button asChild type="button" variant="outline" size="sm">
-            <Link href="/qms/submissions">Back</Link>
-          </Button>
-        }
+        title="New submission"
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Propose a new controlled document. It stays a submission until high-authority approves and
-        publishes it.
+        Propose a new controlled document. It stays a submission until high-authority approves it.
       </p>
       <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
         <div>
