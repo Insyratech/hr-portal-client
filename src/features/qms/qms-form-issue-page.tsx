@@ -107,7 +107,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
       <DelayedLoadingOverlay active={busy} />
       <PageHeader kicker="QMS" title={form.name} />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        File number {form.fileNumber}. The next document ID, {form.nextDocumentId}, is assigned when
+        File ID {form.fileNumber}. The next document ID, {form.nextDocumentId}, is assigned when
         you download. Sign the downloaded PDF, then submit the signed copy.
       </p>
 
@@ -232,7 +232,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
       {issued ? (
         <div className="mt-6 rounded border border-border p-4 text-sm">
           <p>Document ID: {issued.documentId}</p>
-          <p>File number: {issued.fileNumber}</p>
+          <p>File ID: {issued.fileNumber}</p>
           <p className="mt-2 text-muted">Sign the PDF, then submit the signed copy for review.</p>
           <Button asChild type="button" size="sm" className="mt-3">
             <Link href={submitHref}>Submit signed copy</Link>

@@ -121,7 +121,7 @@ function QmsFormsBody() {
                 },
                 { id: 'type', header: 'Type', cell: (row) => row.documentType },
                 { id: 'version', header: 'Version', cell: (row) => row.version },
-                { id: 'file', header: 'File number', cell: (row) => row.fileNumber },
+                { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
                 { id: 'next', header: 'Next document ID', cell: (row) => row.nextDocumentId },
               ]}
               rows={departmentForms}
@@ -136,7 +136,7 @@ function QmsFormsBody() {
           {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
           <DataTable
             columns={[
-              { id: 'file', header: 'File number', cell: (row) => row.fileNumber },
+              { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
               { id: 'document', header: 'Document ID', cell: (row) => row.documentId },
               { id: 'title', header: 'Document title', cell: (row) => row.documentTitle },
               { id: 'department', header: 'Department', cell: (row) => row.departmentLabel },
