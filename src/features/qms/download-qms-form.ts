@@ -56,6 +56,11 @@ export async function downloadQmsForm(
   return { documentId, fileNumber, documentTitle };
 }
 
+export async function downloadQmsBmr(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(`/api/v1/qms/bmr/${encodeURIComponent(id)}/pdf`);
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
 export async function downloadQmsFormRegister(): Promise<void> {
   const response = await authorizedFetch('/api/v1/qms/forms/register.xlsx');
   const blob = await response.blob();

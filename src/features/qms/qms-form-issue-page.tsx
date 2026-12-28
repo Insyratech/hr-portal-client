@@ -12,7 +12,12 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { QmsFacilityRosterForm } from '@/features/qms/qms-facility-roster-form';
-import { QmsReferenceDocumentSelect } from '@/features/qms/qms-reference-document-select';
+import { QmsBmrPage } from '@/features/qms/qms-bmr-page';
+import { BMR_CODE } from '@/features/qms/qms-bmr-types';
+import {
+  QmsReferenceDocumentSelect,
+  referenceDocumentPayload,
+} from '@/features/qms/qms-reference-document-select';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
 import { useGetQmsFormQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
@@ -55,9 +60,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
     if (!form) return;
     const fields = new FormData(event.currentTarget);
     const body: Record<string, unknown> = {};
-    if (form.referenceDocuments) {
-      body.referenceDocumentId = String(fields.get('referenceDocumentId') ?? '');
-    }
+    Object.assign(body, referenceDocumentPayload(form, fields));
 
     if (form.code === 'IT_DAILY_AUDIT_ROSTER') {
       body.dateFrom = String(fields.get('dateFrom') ?? '');
@@ -102,6 +105,8 @@ function QmsFormIssueBody({ code }: { code: string }) {
 
   if (isLoading) return <p className="text-sm text-muted">Loading form…</p>;
   if (isError || !form) return <p className="text-sm">Unable to load this form.</p>;
+
+  if (form.code === BMR_CODE) return <QmsBmrPage form={form} />;
 
   if (
     form.code === 'FACILITY_DAILY_AUDIT_ROSTER' ||
@@ -232,7 +237,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || form.referenceDocuments?.length === 0}>
+          <Button type="submit" disabled={busy}>
             {busy ? 'Downloading…' : 'Download document'}
           </Button>
           <Button asChild type="button" variant="outline">

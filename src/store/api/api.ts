@@ -6,6 +6,12 @@ import {
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
 import { clientEnv } from '@/lib/env';
+import type {
+  BmrInitialData,
+  BmrList,
+  BmrQcData,
+  BmrRecord,
+} from '@/features/qms/qms-bmr-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -4757,6 +4763,26 @@ export const api = createApi({
       query: (code) => `/api/v1/qms/forms/${code}`,
       providesTags: ['QmsForms', 'QmsDocuments', 'QmsVersions'],
     }),
+    getQmsBmrList: builder.query<ApiSuccess<BmrList>, void>({
+      query: () => ({ url: '/api/v1/qms/bmr', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsBmr: builder.query<ApiSuccess<BmrRecord>, string>({
+      query: (id) => ({ url: `/api/v1/qms/bmr/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsBmr: builder.mutation<ApiSuccess<BmrRecord>, BmrInitialData>({
+      query: (body) => ({ url: '/api/v1/qms/bmr', method: 'POST', body }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsBmr: builder.mutation<ApiSuccess<BmrRecord>, { id: string; qc: BmrQcData }>({
+      query: ({ id, qc }) => ({
+        url: `/api/v1/qms/bmr/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body: qc,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -5384,6 +5410,10 @@ export const {
   useGetQmsFormsQuery,
   useGetQmsFormQuery,
   useGetQmsFormRegisterQuery,
+  useGetQmsBmrListQuery,
+  useGetQmsBmrQuery,
+  useStartQmsBmrMutation,
+  useCompleteQmsBmrMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,

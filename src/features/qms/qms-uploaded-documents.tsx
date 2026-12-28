@@ -29,16 +29,18 @@ const FILE_TYPES: Record<string, string> = {
   jpeg: 'image/jpeg',
 };
 
-function UploadCompletedAudit({
+export function UploadCompletedAudit({
   departmentId,
   departmentName,
   initialDocumentId,
   onClose,
+  lockDocument = false,
 }: {
   departmentId: string;
   departmentName: string;
   initialDocumentId?: string;
   onClose: () => void;
+  lockDocument?: boolean;
 }) {
   const toast = useToast();
   const register = useGetQmsFormRegisterQuery(undefined, { refetchOnMountOrArgChange: true });
@@ -55,7 +57,7 @@ function UploadCompletedAudit({
   const initialIssue = issues.find((issue) => issue.documentId === initialDocumentId);
   const defaultIssue =
     initialIssue ?? issues.find((issue) => issue.controlStatus === 'Issued') ?? issues[0];
-  const selectedId = selection ?? defaultIssue?.id ?? '';
+  const selectedId = lockDocument ? (initialIssue?.id ?? '') : (selection ?? defaultIssue?.id ?? '');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,6 +75,10 @@ function UploadCompletedAudit({
     }
     if (file.size <= 0 || file.size > MAX_BYTES) {
       setError('Choose a file larger than 0 bytes and no larger than 25 MB.');
+      return;
+    }
+    if (lockDocument && !selectedId) {
+      setError('Unable to load this document. Close this window and try again.');
       return;
     }
     if (!selectedId && !title.trim()) {
@@ -100,14 +106,22 @@ function UploadCompletedAudit({
         setUploadedId(id);
       }
       const result = await completeUpload(id).unwrap();
+      const documentLabel = lockDocument ? 'document' : 'audit';
       toast.success(
         result.data.submissionId
-          ? 'Completed audit uploaded and submitted for review.'
-          : 'Completed audit uploaded.',
+          ? `Completed ${documentLabel} uploaded and submitted for review.`
+          : `Completed ${documentLabel} uploaded.`,
       );
       onClose();
     } catch (cause) {
-      setError(apiErrorMessage(cause, 'Unable to upload the completed audit.'));
+      setError(
+        apiErrorMessage(
+          cause,
+          lockDocument
+            ? 'Unable to upload the completed document.'
+            : 'Unable to upload the completed audit.',
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -121,7 +135,7 @@ function UploadCompletedAudit({
       }}
     >
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto" showClose={!busy}>
-        <DialogTitle>Upload completed audit</DialogTitle>
+        <DialogTitle>{lockDocument ? 'Upload completed document' : 'Upload completed audit'}</DialogTitle>
         <DialogDescription>{departmentName}</DialogDescription>
         <form className="mt-6 space-y-5" onSubmit={submit}>
           <fieldset className="space-y-5" disabled={busy || Boolean(uploadedId)}>
@@ -131,7 +145,7 @@ function UploadCompletedAudit({
                 id="completed-audit-document"
                 className="h-10 w-full rounded border border-border bg-background px-3 text-sm"
                 value={selectedId}
-                disabled={register.isLoading}
+                disabled={register.isLoading || lockDocument}
                 onChange={(event) => setSelection(event.target.value)}
               >
                 {issues.map((issue) => (
@@ -192,7 +206,13 @@ function UploadCompletedAudit({
             </Button>
             <Button
               type="submit"
-              disabled={busy || !file || register.isLoading || register.isError}
+              disabled={
+                busy ||
+                !file ||
+                register.isLoading ||
+                register.isError ||
+                (lockDocument && !selectedId)
+              }
             >
               {busy ? 'Uploading…' : uploadedId ? 'Retry saving' : 'Upload'}
             </Button>

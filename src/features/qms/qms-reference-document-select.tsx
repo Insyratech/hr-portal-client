@@ -2,8 +2,20 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { QmsFormTemplate } from '@/types/api';
+
+export function referenceDocumentPayload(
+  form: QmsFormTemplate,
+  fields: FormData,
+): Record<string, string> {
+  if (!form.referenceDocuments) return {};
+  if (form.referenceDocuments.length === 0) {
+    return { manualReference: String(fields.get('manualReference') ?? '').trim() };
+  }
+  return { referenceDocumentId: String(fields.get('referenceDocumentId') ?? '') };
+}
 
 export function QmsReferenceDocumentSelect({ form }: { form: QmsFormTemplate }) {
   const [selectedId, setSelectedId] = useState('');
@@ -11,6 +23,40 @@ export function QmsReferenceDocumentSelect({ form }: { form: QmsFormTemplate }) 
 
   const documents = form.referenceDocuments;
   const selected = documents.find((document) => document.id === selectedId);
+
+  if (documents.length === 0) {
+    return (
+      <div className="max-w-2xl">
+        <Label htmlFor="manualReference">Audit criteria / SOP references</Label>
+        <Input
+          id="manualReference"
+          name="manualReference"
+          required
+          maxLength={200}
+          autoComplete="off"
+          placeholder="Enter reference document name, ID, or SOP"
+          aria-describedby="manualReference-help"
+          onChange={(event) => {
+            const input = event.currentTarget;
+            input.setCustomValidity(
+              input.value && !input.value.trim() ? 'Enter a reference document or SOP.' : '',
+            );
+          }}
+        />
+        <p id="manualReference-help" className="mt-2 text-sm text-muted">
+          No approved documents are available in {form.departmentName}. Enter the reference for this
+          form, or{' '}
+          <Link
+            href={`/qms/submissions/new?departmentId=${encodeURIComponent(form.departmentId)}`}
+            className="underline"
+          >
+            upload a document
+          </Link>{' '}
+          for approval.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl">
@@ -35,18 +81,6 @@ export function QmsReferenceDocumentSelect({ form }: { form: QmsFormTemplate }) 
       {selected ? (
         <p className="mt-2 break-all text-sm text-muted">
           Reference Document ID: {selected.documentId}
-        </p>
-      ) : null}
-      {documents.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">
-          No approved documents are available in {form.departmentName}.{' '}
-          <Link
-            href={`/qms/submissions/new?departmentId=${encodeURIComponent(form.departmentId)}`}
-            className="underline"
-          >
-            Upload a document
-          </Link>{' '}
-          and have it approved before downloading this form.
         </p>
       ) : null}
     </div>
