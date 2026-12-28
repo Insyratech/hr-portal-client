@@ -229,7 +229,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
 
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy || form.referenceDocuments?.length === 0}>
-            {busy ? 'Downloading…' : 'Download form'}
+            {busy ? 'Downloading…' : 'Download document'}
           </Button>
           <Button asChild type="button" variant="outline">
             <Link href={`/qms/forms?departmentId=${encodeURIComponent(form.departmentId)}`}>

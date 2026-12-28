@@ -275,7 +275,7 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
             type="submit"
             disabled={busy || dates.length === 0 || form.referenceDocuments?.length === 0}
           >
-            {busy ? 'Downloading…' : 'Download form'}
+            {busy ? 'Downloading…' : 'Download document'}
           </Button>
           <Button asChild type="button" variant="outline">
             <Link href={backHref}>Back to forms</Link>
