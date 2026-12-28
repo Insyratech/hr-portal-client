@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { DataTable } from '@/components/dashboard/data-table';
+import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -45,7 +45,10 @@ function QmsFormsBody() {
   );
 
   const departmentIssues = useMemo(
-    () => (register.data?.data ?? []).filter((issue) => issue.departmentId === departmentId),
+    () =>
+      (register.data?.data ?? [])
+        .filter((issue) => issue.departmentId === departmentId)
+        .sort((a, b) => Date.parse(b.downloadedAt) - Date.parse(a.downloadedAt)),
     [register.data?.data, departmentId],
   );
 
@@ -110,7 +113,9 @@ function QmsFormsBody() {
           </h2>
           {forms.isError ? <p className="mb-4 text-sm">Unable to load forms.</p> : null}
           <div className="mb-8">
-            <DataTable
+            <QmsPreviewTable
+              key={`forms-${departmentId}`}
+              title={`${selectedDepartment?.name ?? 'Department'} forms`}
               columns={[
                 {
                   id: 'name',
@@ -151,7 +156,9 @@ function QmsFormsBody() {
 
           <h2 className="mb-3 text-sm font-medium">Master register</h2>
           {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
-          <DataTable
+          <QmsPreviewTable
+            key={`master-${departmentId}`}
+            title={`${selectedDepartment?.name ?? 'Department'} master register`}
             columns={[
               { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
               { id: 'document', header: 'Document ID', cell: (row) => row.documentId },

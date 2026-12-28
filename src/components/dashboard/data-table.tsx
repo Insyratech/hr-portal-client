@@ -8,6 +8,15 @@ export type DataTableColumn<T> = {
   cell: (row: T) => ReactNode;
 };
 
+export type DataTableProps<T extends { id: string }> = {
+  columns: DataTableColumn<T>[];
+  rows: T[];
+  emptyTitle: string;
+  emptyDescription: string;
+  loading?: boolean;
+  onRowClick?: (row: T) => void;
+};
+
 export function DataTable<T extends { id: string }>({
   columns,
   rows,
@@ -15,14 +24,7 @@ export function DataTable<T extends { id: string }>({
   emptyDescription,
   loading = false,
   onRowClick,
-}: {
-  columns: DataTableColumn<T>[];
-  rows: T[];
-  emptyTitle: string;
-  emptyDescription: string;
-  loading?: boolean;
-  onRowClick?: (row: T) => void;
-}) {
+}: DataTableProps<T>) {
   if (loading) {
     return <TableSkeleton columns={Math.max(columns.length, 3)} rows={6} />;
   }

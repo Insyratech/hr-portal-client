@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { apiErrorMessage } from '@/lib/api-error';
 import {
   useGetQmsFileDocumentsQuery,
@@ -150,6 +151,13 @@ function FileDetails({
   );
 }
 
+function fileActivityTime(file: QmsFile): number {
+  return Math.max(
+    Date.parse(file.createdAt) || 0,
+    file.lastDocumentAt ? Date.parse(file.lastDocumentAt) || 0 : 0,
+  );
+}
+
 export function QmsFileRegister({
   departmentId,
   departmentName,
@@ -165,41 +173,48 @@ export function QmsFileRegister({
   const allFiles = files.currentData?.data;
   const rows = useMemo(() => {
     const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return (allFiles ?? []).filter((file) => {
-      const text = [
-        file.fileNumber,
-        file.fileName,
-        file.fileType,
-        file.departmentName,
-        file.financialYear ?? '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return terms.every((term) => text.includes(term));
-    });
+    return [...(allFiles ?? [])]
+      .sort((a, b) => fileActivityTime(b) - fileActivityTime(a))
+      .filter((file) => {
+        const text = [
+          file.fileNumber,
+          file.fileName,
+          file.fileType,
+          file.departmentName,
+          file.financialYear ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        return terms.every((term) => text.includes(term));
+      });
   }, [allFiles, search]);
   const selected = allFiles?.find((file) => file.id === selectedId);
+  const searchInput = (
+    <div className="w-full sm:w-72">
+      <Input
+        type="search"
+        aria-label="Search file register"
+        placeholder="Search File ID, name, or type…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+    </div>
+  );
 
   return (
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-medium">{departmentName} file register</h2>
-        <div className="w-full sm:w-72">
-          <Input
-            type="search"
-            aria-label="Search file register"
-            placeholder="Search File ID, name, or type…"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
+        {searchInput}
       </div>
       {files.isError ? (
         <p className="text-sm">
           {apiErrorMessage(files.error, 'Unable to load the file register.')}
         </p>
       ) : (
-        <DataTable
+        <QmsPreviewTable
+          title={`${departmentName} file register`}
+          dialogToolbar={searchInput}
           columns={[
             {
               id: 'file',
