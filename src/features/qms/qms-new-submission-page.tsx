@@ -11,6 +11,10 @@ import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
+import {
+  QmsDepartmentSelect,
+  qmsDepartmentSelection,
+} from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
@@ -42,6 +46,7 @@ function QmsNewSubmissionBody() {
   const [submitSubmission] = useSubmitQmsSubmissionMutation();
   const [busy, setBusy] = useState(false);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(presetDepartmentId);
+  const [selectedParentCode, setSelectedParentCode] = useState('');
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [documentCode, setDocumentCode] = useState(presetCode);
   const [documentName, setDocumentName] = useState(presetName);
@@ -84,11 +89,15 @@ function QmsNewSubmissionBody() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const departmentId = String(form.get('departmentId') ?? '');
+    const departmentId = accessibleDepartmentId;
     const documentTypeId = String(form.get('documentTypeId') ?? '');
     const proposedDocumentCode = String(form.get('proposedDocumentCode') ?? '').trim();
     const proposedDocumentName = String(form.get('proposedDocumentName') ?? '').trim();
     const file = form.get('file');
+    if (!departmentId) {
+      toast.error('Select a department and, where applicable, a subdepartment.');
+      return;
+    }
     if (!(file instanceof File) || file.size === 0) {
       toast.error('Choose a file to upload.');
       return;
@@ -140,26 +149,18 @@ function QmsNewSubmissionBody() {
         Propose a new controlled document. It stays a submission until high-authority approves it.
       </p>
       <form className="max-w-xl space-y-4" onSubmit={onSubmit}>
-        <div>
-          <Label htmlFor="departmentId">Department</Label>
-          <select
-            key={`${presetDepartmentId || 'department'}-${departments.length}`}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <QmsDepartmentSelect
             id="departmentId"
-            name="departmentId"
-            className={SELECT_CLASS}
+            departments={departments}
+            value={qmsDepartmentSelection(departments, selectedDepartmentId, selectedParentCode)}
             required
-            defaultValue={presetDepartmentId}
-            onChange={(event) => setSelectedDepartmentId(event.target.value)}
-          >
-            <option value="" disabled>
-              Select department
-            </option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
+            disabled={busy}
+            onChange={(next) => {
+              setSelectedParentCode(next.parentCode);
+              setSelectedDepartmentId(next.departmentId);
+            }}
+          />
         </div>
         <div>
           <Label htmlFor="documentTypeId">Document type</Label>

@@ -12,6 +12,7 @@ import { PageLoading } from '@/components/ui/page-loading';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
+import { QmsDepartmentDetails } from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
@@ -166,10 +167,11 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
       <p className="mb-6 max-w-2xl text-sm text-muted">{document.documentName}</p>
 
       <dl className="mb-8 grid max-w-2xl gap-4 text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-muted">Department</dt>
-          <dd className="mt-1 font-medium">{document.departmentName}</dd>
-        </div>
+        <QmsDepartmentDetails
+          departmentId={document.departmentId}
+          departmentName={document.departmentName}
+          departments={departments}
+        />
         <div>
           <dt className="text-muted">Type</dt>
           <dd className="mt-1 font-medium">{document.documentTypeName}</dd>

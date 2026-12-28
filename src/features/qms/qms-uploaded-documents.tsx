@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
+import { qmsDepartmentColumns } from '@/features/qms/qms-department-select';
+import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
@@ -241,6 +243,7 @@ export function QmsUploadedDocuments({
   onInitialUploadClose?: () => void;
 }) {
   const toast = useToast();
+  const { departments } = useQmsAccess();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [search, setSearch] = useState('');
   const uploads = useGetQmsUploadedDocumentsQuery(departmentId, {
@@ -338,11 +341,11 @@ export function QmsUploadedDocuments({
         </div>
       ),
     },
-    {
-      id: 'department',
-      header: 'Department',
-      cell: (row) => <span className="block min-w-24 max-w-36">{row.departmentName}</span>,
-    },
+    ...qmsDepartmentColumns<QmsUploadedDocument>(
+      departments,
+      (row) => row.departmentName,
+      departments.find((item) => item.id === departmentId),
+    ),
     {
       id: 'status',
       header: 'Status',

@@ -4701,6 +4701,8 @@ export type QmsAccessLevel = 'DEPARTMENT_INCHARGE' | 'HIGH_AUTHORITY';
 
 export type QmsDepartment = {
   id: string;
+  parentCode?: string | null;
+  parentName?: string | null;
   code: string;
   name: string;
   gcsFolderPrefix: string;
@@ -4752,6 +4754,8 @@ export type QmsMyAccess = {
     code: string;
     name: string;
     gcsFolderPrefix: string;
+    parentCode?: string | null;
+    parentName?: string | null;
   }>;
   canManageAssignments: boolean;
   hasPortalAccess: boolean;

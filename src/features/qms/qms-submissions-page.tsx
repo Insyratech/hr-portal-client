@@ -10,6 +10,12 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { openQmsDocumentView } from '@/features/qms/open-qms-document';
+import {
+  QmsDepartmentPrompt,
+  QmsDepartmentSelect,
+  qmsDepartmentColumns,
+  type QmsDepartmentSelection,
+} from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import {
   formatQmsSubmissionStatus,
@@ -23,7 +29,9 @@ const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-
 
 function QmsSubmissionsBody() {
   const { highAuthority, departments } = useQmsAccess();
-  const [departmentId, setDepartmentId] = useState('');
+  const [selection, setSelection] = useState<QmsDepartmentSelection>({ parentCode: '', departmentId: '' });
+  const departmentId = selection.departmentId;
+  const selectedDepartment = departments.find((department) => department.id === departmentId);
   const [status, setStatus] = useState<'' | QmsSubmissionStatus>('');
 
   const filters = useMemo(
@@ -34,7 +42,9 @@ function QmsSubmissionsBody() {
     [departmentId, status],
   );
 
-  const { data, isLoading, isError } = useGetQmsSubmissionsQuery(filters);
+  const { currentData: data, isLoading, isError, isFetching } = useGetQmsSubmissionsQuery(filters, {
+    skip: !departmentId,
+  });
   const [fetchDownload] = useLazyGetQmsSubmissionDownloadUrlQuery();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -75,23 +85,13 @@ function QmsSubmissionsBody() {
           : 'Your department submissions. Upload and submit for high-authority review.'}
       </p>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="sub-dept">Department</Label>
-          <select
-            id="sub-dept"
-            className={SELECT_CLASS}
-            value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value)}
-          >
-            <option value="">All in scope</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <QmsDepartmentSelect
+          id="sub-dept"
+          departments={departments}
+          value={selection}
+          onChange={setSelection}
+        />
         <div>
           <Label htmlFor="sub-status">Status</Label>
           <select
@@ -111,53 +111,57 @@ function QmsSubmissionsBody() {
 
       {isError ? <p className="mb-4 text-sm">Unable to load submissions.</p> : null}
 
-      <DataTable
-        columns={[
-          {
-            id: 'code',
-            header: 'Document',
-            cell: (row) => (
-              <Link href={`/qms/submissions/${row.id}`} className="font-medium hover:underline">
-                {row.documentCode || row.proposedDocumentCode || '—'}
-              </Link>
-            ),
-          },
-          {
-            id: 'name',
-            header: 'Name',
-            cell: (row) => row.documentName || row.proposedDocumentName || '—',
-          },
-          { id: 'kind', header: 'Kind', cell: (row) => row.submissionKind },
-          { id: 'department', header: 'Department', cell: (row) => row.departmentName },
-          {
-            id: 'status',
-            header: 'Status',
-            cell: (row) => formatQmsSubmissionStatus(row.status),
-          },
-          { id: 'by', header: 'Submitted by', cell: (row) => row.submittedByName },
-          {
-            id: 'view',
-            header: 'File',
-            cell: (row) =>
-              row.hasUploadedFile ? (
-                <button
-                  type="button"
-                  className="underline"
-                  disabled={busy}
-                  onClick={() => void onViewFile(row)}
-                >
-                  View document
-                </button>
-              ) : (
-                '—'
+      {!departmentId ? (
+        <QmsDepartmentPrompt selection={selection} />
+      ) : (
+        <DataTable
+          columns={[
+            {
+              id: 'code',
+              header: 'Document',
+              cell: (row) => (
+                <Link href={`/qms/submissions/${row.id}`} className="font-medium hover:underline">
+                  {row.documentCode || row.proposedDocumentCode || '—'}
+                </Link>
               ),
-          },
-        ]}
-        rows={rows}
-        loading={isLoading}
-        emptyTitle="No submissions"
-        emptyDescription="Create a new document submission or open a document to propose a revision."
-      />
+            },
+            {
+              id: 'name',
+              header: 'Name',
+              cell: (row) => row.documentName || row.proposedDocumentName || '—',
+            },
+            { id: 'kind', header: 'Kind', cell: (row) => row.submissionKind },
+            ...qmsDepartmentColumns<QmsSubmission>(departments, (row) => row.departmentName, selectedDepartment),
+            {
+              id: 'status',
+              header: 'Status',
+              cell: (row) => formatQmsSubmissionStatus(row.status),
+            },
+            { id: 'by', header: 'Submitted by', cell: (row) => row.submittedByName },
+            {
+              id: 'view',
+              header: 'File',
+              cell: (row) =>
+                row.hasUploadedFile ? (
+                  <button
+                    type="button"
+                    className="underline"
+                    disabled={busy}
+                    onClick={() => void onViewFile(row)}
+                  >
+                    View document
+                  </button>
+                ) : (
+                  '—'
+                ),
+            },
+          ]}
+          rows={rows}
+          loading={isLoading || isFetching}
+          emptyTitle="No submissions"
+          emptyDescription="Create a new document submission or open a document to propose a revision."
+        />
+      )}
     </>
   );
 }

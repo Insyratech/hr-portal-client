@@ -7,7 +7,12 @@ import { QMS_TABLES, QmsTableSelector, type QmsTableId } from '@/features/qms/qm
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import {
+  QmsDepartmentPrompt,
+  QmsDepartmentSelect,
+  qmsDepartmentColumns,
+  qmsDepartmentSelection,
+} from '@/features/qms/qms-department-select';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
@@ -16,9 +21,7 @@ import { QmsUploadedDocuments } from '@/features/qms/qms-uploaded-documents';
 import { QmsFileRegister } from '@/features/qms/qms-file-register';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
-import type { QmsFormTemplate } from '@/types/api';
-
-const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
+import type { QmsFormIssue, QmsFormTemplate } from '@/types/api';
 
 type FormRow = QmsFormTemplate & { id: string };
 
@@ -52,6 +55,11 @@ function QmsFormsBody() {
     ? requestedDepartmentId
     : '';
   const selectedDepartment = departments.find((department) => department.id === departmentId) ?? null;
+  const selection = qmsDepartmentSelection(
+    departments,
+    departmentId,
+    searchParams.get('parent') ?? '',
+  );
 
   const departmentForms = useMemo<FormRow[]>(
     () =>
@@ -99,35 +107,31 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Choose a department, then open the form you need. The document ID and file number are
+        Choose a department and subdepartment, then open the form you need. The document ID and file number are
         assigned on download, and the master register records who downloaded it.
       </p>
 
-      <div className="mb-6 grid max-w-4xl gap-4 sm:grid-cols-2">
-        <div className="min-w-0">
-          <Label htmlFor="qms-form-department">Department</Label>
-          <select
-            id="qms-form-department"
-            className={SELECT_CLASS}
-            value={departmentId}
-            onChange={(event) => selectDepartment(event.target.value)}
-            disabled={accessLoading}
-          >
-            <option value="">Select department</option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="mb-6 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <QmsDepartmentSelect
+          id="qms-form-department"
+          departments={departments}
+          value={selection}
+          disabled={accessLoading}
+          onChange={(next) => {
+            if (next.departmentId || !next.parentCode) {
+              selectDepartment(next.departmentId);
+            } else {
+              router.replace(`/qms/forms?parent=${encodeURIComponent(next.parentCode)}`);
+            }
+          }}
+        />
         {departmentId ? (
           <QmsTableSelector selected={selectedTables} onChange={setSelectedTables} />
         ) : null}
       </div>
 
       {!departmentId ? (
-        <p className="mb-8 text-sm text-muted">Select a department to see its form documents.</p>
+        <QmsDepartmentPrompt selection={selection} />
       ) : (
         <>
           {selectedTables.length === 0 ? (
@@ -194,10 +198,18 @@ function QmsFormsBody() {
               key={`master-${departmentId}`}
               title={`${selectedDepartment?.name ?? 'Department'} master register`}
               columns={[
-                { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
-                { id: 'document', header: 'Document ID', cell: (row) => row.documentId },
+                {
+                  id: 'file',
+                  header: 'File ID',
+                  cell: (row) => <span className="whitespace-nowrap">{row.fileNumber}</span>,
+                },
+                {
+                  id: 'document',
+                  header: 'Document ID',
+                  cell: (row) => <span className="whitespace-nowrap">{row.documentId}</span>,
+                },
                 { id: 'title', header: 'Document title', cell: (row) => row.documentTitle },
-                { id: 'department', header: 'Department', cell: (row) => row.departmentLabel },
+                ...qmsDepartmentColumns<QmsFormIssue>(departments, (row) => row.departmentLabel, selectedDepartment),
                 { id: 'type', header: 'Type', cell: (row) => row.documentType },
                 { id: 'version', header: 'Version', cell: (row) => row.version },
                 { id: 'status', header: 'Control status', cell: (row) => row.controlStatus },

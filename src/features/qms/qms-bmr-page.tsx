@@ -431,7 +431,7 @@ function InitialForm({ form }: { form: QmsFormTemplate }) {
                   label="Document Reference"
                   value={data.documentReference}
                   onValue={(value) => update('documentReference', value)}
-                  placeholder="e.g. Reagent Preparation SOP / 30M/26-27/RGNT/002"
+                  placeholder="e.g. Reagent Preparation SOP / 30M/26-27/QAQC/REA/002"
                   maxLength={250}
                   hint="No approved documents are available in this department. Enter the reference document or SOP."
                 />

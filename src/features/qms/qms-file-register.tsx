@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { qmsDepartmentColumns, qmsDepartmentLabel } from '@/features/qms/qms-department-select';
+import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { apiErrorMessage } from '@/lib/api-error';
 import {
@@ -27,6 +29,8 @@ function FileDetails({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const { departments } = useQmsAccess();
+  const department = departments.find((item) => item.id === file.departmentId);
   const documents = useGetQmsFileDocumentsQuery(file.id, { refetchOnMountOrArgChange: true });
   const [renameFile, { isLoading: saving }] = useRenameQmsFileMutation();
   const [editing, setEditing] = useState(false);
@@ -54,7 +58,7 @@ function FileDetails({
       <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
         <DialogTitle>{file.fileNumber}</DialogTitle>
         <DialogDescription>
-          {file.fileName} · {file.fileType} · {file.departmentName}
+          {file.fileName} · {file.fileType} · {department ? qmsDepartmentLabel(department) : file.departmentName}
         </DialogDescription>
 
         {highAuthority ? (
@@ -167,6 +171,8 @@ export function QmsFileRegister({
   departmentName: string;
   highAuthority: boolean;
 }) {
+  const { departments } = useQmsAccess();
+  const department = departments.find((item) => item.id === departmentId);
   const files = useGetQmsFilesQuery(departmentId, { refetchOnMountOrArgChange: true });
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -180,14 +186,14 @@ export function QmsFileRegister({
           file.fileNumber,
           file.fileName,
           file.fileType,
-          file.departmentName,
+          department ? qmsDepartmentLabel(department) : file.departmentName,
           file.financialYear ?? '',
         ]
           .join(' ')
           .toLowerCase();
         return terms.every((term) => text.includes(term));
       });
-  }, [allFiles, search]);
+  }, [allFiles, search, department]);
   const selected = allFiles?.find((file) => file.id === selectedId);
   const searchInput = (
     <div className="w-full sm:w-72">
@@ -234,7 +240,7 @@ export function QmsFileRegister({
             },
             { id: 'name', header: 'File name', cell: (row) => row.fileName },
             { id: 'type', header: 'File type', cell: (row) => row.fileType },
-            { id: 'department', header: 'Department', cell: (row) => row.departmentName },
+            ...qmsDepartmentColumns<QmsFile>(departments, (row) => row.departmentName, department),
             { id: 'count', header: 'Documents', cell: (row) => row.documentCount },
             { id: 'year', header: 'Financial year', cell: (row) => row.financialYear ?? '—' },
             {

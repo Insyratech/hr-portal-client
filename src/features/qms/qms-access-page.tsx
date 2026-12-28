@@ -27,13 +27,21 @@ import {
   useGrantQmsAssignmentsMutation,
   useUpdateQmsAssignmentMutation,
 } from '@/store/api/api';
+import {
+  qmsDepartmentGroups,
+  qmsDepartmentLabel,
+  qmsHasSubdepartments,
+  type QmsDepartmentOption,
+} from '@/features/qms/qms-department-select';
 import type { QmsAssignment } from '@/types/api';
 
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
 
-function accessLabel(row: QmsAssignment): string {
+function accessLabel(row: QmsAssignment, departments: QmsDepartmentOption[]): string {
   if (row.accessLevel === 'HIGH_AUTHORITY') return 'High-authority (all departments)';
-  return row.departmentName ? `Incharge · ${row.departmentName}` : 'Department incharge';
+  const department = departments.find((item) => item.id === row.departmentId);
+  const name = department ? qmsDepartmentLabel(department) : row.departmentName;
+  return name ? `Incharge · ${name}` : 'Department incharge';
 }
 
 export function QmsAccessPage() {
@@ -170,7 +178,7 @@ export function QmsAccessPage() {
               </span>
             ),
           },
-          { id: 'access', header: 'Access', cell: (row) => accessLabel(row) },
+          { id: 'access', header: 'Access', cell: (row) => accessLabel(row, departments) },
           {
             id: 'status',
             header: 'Status',
@@ -239,20 +247,29 @@ export function QmsAccessPage() {
               </label>
               <div className="space-y-2 rounded border border-border p-3">
                 <p className="text-sm font-medium">Department incharge</p>
-                <div className="max-h-48 space-y-2 overflow-y-auto">
-                  {departments.map((department) => (
-                    <label key={department.id} className="flex items-start gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5"
-                        checked={selectedDepartments.includes(department.id)}
-                        onChange={() => toggleDepartment(department.id)}
-                      />
-                      <span>
-                        {department.name}
-                        <span className="block text-xs text-muted">{department.gcsFolderPrefix}/</span>
-                      </span>
-                    </label>
+                <div className="max-h-72 space-y-4 overflow-y-auto">
+                  {qmsDepartmentGroups(departments).map((group) => (
+                    <fieldset key={group.code} className="space-y-2">
+                      {qmsHasSubdepartments(group.code) ? (
+                        <legend className="mb-2 text-sm font-medium">{group.name}</legend>
+                      ) : null}
+                      <div className={qmsHasSubdepartments(group.code) ? 'space-y-2 pl-3' : 'space-y-2'}>
+                        {group.departments.map((department) => (
+                          <label key={department.id} className="flex items-start gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={selectedDepartments.includes(department.id)}
+                              onChange={() => toggleDepartment(department.id)}
+                            />
+                            <span>
+                              {department.name}
+                              <span className="block text-xs text-muted">{department.gcsFolderPrefix}/</span>
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
                   ))}
                 </div>
               </div>
@@ -279,7 +296,7 @@ export function QmsAccessPage() {
           <DialogDescription>
             {editing ? (
               <>
-                {editing.employeeName} ({editing.employeeCode}) — {accessLabel(editing)}
+                {editing.employeeName} ({editing.employeeCode}) — {accessLabel(editing, departments)}
               </>
             ) : null}
           </DialogDescription>

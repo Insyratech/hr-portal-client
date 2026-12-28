@@ -11,6 +11,7 @@ import { PageLoading } from '@/components/ui/page-loading';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
+import { QmsDepartmentDetails } from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
@@ -30,7 +31,7 @@ type ReviewDecision = 'APPROVE' | 'REJECT';
 
 function QmsSubmissionDetailBody({ id }: { id: string }) {
   const toast = useToast();
-  const { highAuthority } = useQmsAccess();
+  const { highAuthority, departments } = useQmsAccess();
   const { data, isLoading, isError, refetch } = useGetQmsSubmissionQuery(id);
   const [fetchDownload] = useLazyGetQmsSubmissionDownloadUrlQuery();
   const [createUploadUrl] = useCreateQmsSubmissionUploadUrlMutation();
@@ -162,10 +163,11 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
           <dt className="text-muted">Kind</dt>
           <dd className="mt-1 font-medium">{submission.submissionKind}</dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-muted">Department</dt>
-          <dd className="mt-1 break-words font-medium">{submission.departmentName}</dd>
-        </div>
+        <QmsDepartmentDetails
+          departmentId={submission.departmentId}
+          departmentName={submission.departmentName}
+          departments={departments}
+        />
         <div className="min-w-0">
           <dt className="text-muted">File</dt>
           <dd className="mt-1 break-all font-medium">

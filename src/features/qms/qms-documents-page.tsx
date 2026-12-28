@@ -7,10 +7,17 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  QmsDepartmentPrompt,
+  QmsDepartmentSelect,
+  qmsDepartmentColumns,
+  qmsDepartmentLabel,
+  type QmsDepartmentSelection,
+} from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsDocumentsQuery, useGetQmsPortalDocumentTypesQuery } from '@/store/api/api';
-import type { QmsDocumentLifecycleStatus } from '@/types/api';
+import type { QmsDocumentLifecycleStatus, QmsDocumentListItem } from '@/types/api';
 
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
 
@@ -26,7 +33,9 @@ function QmsDocumentsBody() {
   const { highAuthority, departments } = useQmsAccess();
   const { data: typesData } = useGetQmsPortalDocumentTypesQuery();
 
-  const [departmentId, setDepartmentId] = useState('');
+  const [selection, setSelection] = useState<QmsDepartmentSelection>({ parentCode: '', departmentId: '' });
+  const departmentId = selection.departmentId;
+  const selectedDepartment = departments.find((department) => department.id === departmentId);
   const [documentTypeId, setDocumentTypeId] = useState('');
   const [status, setStatus] = useState<'' | QmsDocumentLifecycleStatus>('');
   const [q, setQ] = useState('');
@@ -42,7 +51,9 @@ function QmsDocumentsBody() {
     [departmentId, documentTypeId, status, appliedQ],
   );
 
-  const { data, isLoading, isError, isFetching } = useGetQmsDocumentsQuery(filters);
+  const { currentData: data, isLoading, isError, isFetching } = useGetQmsDocumentsQuery(filters, {
+    skip: !departmentId,
+  });
   const rows = data?.data ?? [];
   const types = typesData?.data ?? [];
 
@@ -63,25 +74,15 @@ function QmsDocumentsBody() {
           : 'Approved controlled documents appear here. Uploads stay under Submissions until high-authority approves them.'}
       </p>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <Label htmlFor="qms-department">Department</Label>
-          <select
-            id="qms-department"
-            className={SELECT_CLASS}
-            value={departmentId}
-            onChange={(event) => setDepartmentId(event.target.value)}
-          >
-            <option value="">
-              {highAuthority ? 'All departments' : 'All assigned departments'}
-            </option>
-            {departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="mb-4 grid max-w-3xl gap-3 sm:grid-cols-2">
+        <QmsDepartmentSelect
+          id="qms-department"
+          departments={departments}
+          value={selection}
+          onChange={setSelection}
+        />
+      </div>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <Label htmlFor="qms-type">Document type</Label>
           <select
@@ -136,33 +137,42 @@ function QmsDocumentsBody() {
 
       {!highAuthority && departments.length > 0 ? (
         <p className="mb-4 text-xs text-muted">
-          Assigned: {departments.map((department) => department.name).join(' · ')}
+          Assigned: {departments.map(qmsDepartmentLabel).join(' · ')}
         </p>
       ) : null}
 
       {isError ? <p className="mb-4 text-sm">Unable to load documents.</p> : null}
 
-      <DataTable
-        columns={[
-          {
-            id: 'code',
-            header: 'Code',
-            cell: (row) => (
-              <Link href={`/qms/${row.id}`} className="font-medium hover:underline">
-                {row.documentCode}
-              </Link>
-            ),
-          },
-          { id: 'name', header: 'Name', cell: (row) => row.documentName },
-          { id: 'department', header: 'Department', cell: (row) => row.departmentName },
-          { id: 'type', header: 'Type', cell: (row) => row.documentTypeName },
-          { id: 'status', header: 'Status', cell: (row) => row.lifecycleStatus },
-        ]}
-        rows={rows}
-        loading={isLoading || isFetching}
-        emptyTitle="No approved documents yet"
-        emptyDescription="Upload under Submissions. After high-authority approval, the document appears here."
-      />
+      {!departmentId ? (
+        <QmsDepartmentPrompt selection={selection} />
+      ) : (
+        <DataTable
+          columns={[
+            {
+              id: 'code',
+              header: 'Code',
+              cell: (row) => (
+                <Link href={`/qms/${row.id}`} className="font-medium hover:underline">
+                  {row.documentCode}
+                </Link>
+              ),
+            },
+            { id: 'name', header: 'Name', cell: (row) => row.documentName },
+            {
+              id: 'file',
+              header: 'File ID',
+              cell: (row) => <span className="whitespace-nowrap">{row.fileNumber || '—'}</span>,
+            },
+            ...qmsDepartmentColumns<QmsDocumentListItem>(departments, (row) => row.departmentName, selectedDepartment),
+            { id: 'type', header: 'Type', cell: (row) => row.documentTypeName },
+            { id: 'status', header: 'Status', cell: (row) => row.lifecycleStatus },
+          ]}
+          rows={rows}
+          loading={isLoading || isFetching}
+          emptyTitle="No approved documents yet"
+          emptyDescription="Upload under Submissions. After high-authority approval, the document appears here."
+        />
+      )}
     </>
   );
 }
