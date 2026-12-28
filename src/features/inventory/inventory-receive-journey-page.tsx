@@ -26,6 +26,7 @@ import {
   clearReceiveJourneyDraft,
   emptyReceiveJourneyDraft,
   loadReceiveJourneyDraft,
+  MAX_RECEIVE_QUANTITY,
   saveReceiveJourneyDraft,
   type ReceiveJourneyDraft,
   type ReceiveJourneyStep,
@@ -44,6 +45,10 @@ import {
   useUpdateInventoryCatalogItemMutation,
 } from '@/store/api/api';
 import type { InventoryCategory, InventoryCatalogItem } from '@/types/api';
+
+function formatTotalAmount(amount: string, quantity: string): string {
+  return String(Math.round(Number(amount) * Number(quantity) * 10000) / 10000);
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -169,6 +174,10 @@ export function InventoryReceiveJourneyPage() {
     if (isMeasured) {
       const qty = Number(draft.qty);
       if (!Number.isFinite(qty) || qty <= 0) return 'Amount received must be a positive number.';
+      const quantity = Number(draft.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_RECEIVE_QUANTITY) {
+        return `Quantity must be a whole number between 1 and ${MAX_RECEIVE_QUANTITY}.`;
+      }
       const chipsError = validateQtyChipsField(draft.qtyChips, { integers: false });
       if (chipsError) return chipsError;
     } else if (isBox) {
@@ -269,6 +278,7 @@ export function InventoryReceiveJourneyPage() {
           supplierType: draft.supplierType,
           purchaseDate: draft.purchaseDate,
           qty: Number(draft.qty),
+          quantity: Number(draft.quantity),
           unit: selectedItem.unit,
           totalCost: Number(draft.totalCost) || 0,
           expiryDate: draft.expiryDate.trim() || null,
@@ -277,8 +287,16 @@ export function InventoryReceiveJourneyPage() {
           notes: draft.notes.trim(),
         }).unwrap();
         clearReceiveJourneyDraft();
-        toast.success(`Received and attached to ${selectedRoom?.name ?? 'usage area'}.`);
-        router.push(`/inventory/lots/${created.data.id}`);
+        const quantity = Number(draft.quantity);
+        if (quantity > 1) {
+          toast.success(
+            `Received ${quantity} items as separate lots and attached to ${selectedRoom?.name ?? 'usage area'}.`,
+          );
+          router.push('/inventory/lots');
+        } else {
+          toast.success(`Received and attached to ${selectedRoom?.name ?? 'usage area'}.`);
+          router.push(`/inventory/lots/${created.data.id}`);
+        }
         return;
       }
 
@@ -520,6 +538,7 @@ function StepDestination({
               catalogItemId: '',
               qtyChips: '',
               qty: '',
+              quantity: '1',
               boxes: '',
               sizeLabel: '',
               manufacturer: '',
@@ -658,6 +677,11 @@ function StepDetails({
             value={draft.totalCost}
             onChange={(event) => onChange({ totalCost: event.target.value })}
           />
+          {!isBox && Number(draft.quantity) > 1 ? (
+            <p className="mt-1 text-xs text-muted">
+              Total cost of all {draft.quantity} items, divided across their lots.
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -748,7 +772,7 @@ function StepDetails({
                 onChange={(event) => onChange({ qty: event.target.value })}
               />
               <p className="mt-1 text-xs text-muted">
-                Starting stock on hand in {selectedItem?.unit || 'catalog unit'}.
+                Amount in each bottle or container, in {selectedItem?.unit || 'catalog unit'}.
               </p>
             </div>
             <div>
@@ -760,6 +784,24 @@ function StepDetails({
                 placeholder="Select an item first"
                 className="bg-surface text-muted"
               />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                min={1}
+                max={MAX_RECEIVE_QUANTITY}
+                step={1}
+                value={draft.quantity}
+                onChange={(event) => onChange({ quantity: event.target.value })}
+              />
+              <p className="mt-1 text-xs text-muted">
+                Number of identical bottles or containers. Each one is received as a separate lot.
+                {Number(draft.qty) > 0 && Number.isInteger(Number(draft.quantity)) && Number(draft.quantity) > 1
+                  ? ` Total: ${formatTotalAmount(draft.qty, draft.quantity)} ${selectedItem?.unit ?? ''}.`
+                  : ''}
+              </p>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -887,12 +929,24 @@ function StepReview({
             </div>
           </>
         ) : (
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Amount</dt>
-            <dd>
-              {draft.qty || '—'} {item?.unit ?? ''}
-            </dd>
-          </div>
+          <>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Amount per item</dt>
+              <dd>
+                {draft.qty || '—'} {item?.unit ?? ''}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Quantity</dt>
+              <dd>{draft.quantity}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Total amount</dt>
+              <dd>
+                {formatTotalAmount(draft.qty, draft.quantity)} {item?.unit ?? ''}
+              </dd>
+            </div>
+          </>
         )}
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted">Total cost</dt>

@@ -1,5 +1,7 @@
 /** Local draft for the unified inventory receive journey. Survives refresh until dismissed. */
 
+export const MAX_RECEIVE_QUANTITY = 100;
+
 export const RECEIVE_JOURNEY_DRAFT_KEY = 'inventory-receive-journey-draft-v2';
 
 export type ReceiveJourneyStep = 1 | 2 | 3;
@@ -18,6 +20,7 @@ export type ReceiveJourneyDraft = {
   supplierName: string;
   supplierType: 'external' | 'internal';
   qty: string;
+  quantity: string;
   totalCost: string;
   expiryDate: string;
   openedOn: string;
@@ -42,6 +45,7 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     supplierName: '',
     supplierType: 'external',
     qty: '',
+    quantity: '1',
     totalCost: '0',
     expiryDate: '',
     openedOn: '',
@@ -64,6 +68,7 @@ export function loadReceiveJourneyDraft(): ReceiveJourneyDraft | null {
     return {
       ...base,
       ...parsed,
+      quantity: typeof parsed.quantity === 'string' ? parsed.quantity : '1',
       step: parsed.step === 2 || parsed.step === 3 ? parsed.step : 1,
       supplierType: parsed.supplierType === 'internal' ? 'internal' : 'external',
     };

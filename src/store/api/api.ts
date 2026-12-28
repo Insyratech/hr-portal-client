@@ -3937,6 +3937,7 @@ export const api = createApi({
         supplierType?: InventoryLot['supplierType'];
         purchaseDate: string;
         qty: number;
+        quantity?: number;
         unit?: string;
         totalCost?: number;
         expiryDate?: string | null;

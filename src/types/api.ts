@@ -4042,6 +4042,7 @@ export type InventoryPublicLabCatalogItem = {
   catalogNumber: string;
   categoryName: string;
   unit: string;
+  searchTerms?: string[];
 };
 
 /** Manual Save & submit: new work type + method + this run's usage. */
@@ -4188,6 +4189,7 @@ export type InventoryPublicCentralLotItem = {
   unit: string;
   qtyChips: number[];
   expiryDate: string | null;
+  searchTerms?: string[];
 };
 
 export type InventoryPublicIssueResult = {
@@ -4318,6 +4320,7 @@ export type InventoryPublicStationItem = {
   boxesOnHand: number;
   unit: string;
   qtyChips: number[];
+  searchTerms?: string[];
 };
 
 export type InventoryPublicLotScanCard = InventoryPublicScanCard & { kind: 'lot' };

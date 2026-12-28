@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catalog-item-picker';
+import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
+import type { InventorySearchOption } from '@/features/inventory/inventory-search';
 import {
   MANUAL_PROTOCOL_UNITS,
   MANUAL_WORK_TYPE_VALUE,
@@ -39,6 +41,8 @@ import {
   useTransferInventoryPublicInsideLabMutation,
 } from '@/store/api/api';
 import type {
+  InventoryEmployeeOption,
+  InventoryLabRecipe,
   InventoryPublicCentralCard,
   InventoryPublicCentralLabCard,
   InventoryPublicCentralLotItem,
@@ -88,7 +92,7 @@ export function InventoryPublicScanPage() {
   const online = useOnlineStatus();
   const { data, isLoading, isError, error, refetch, isFetching } = useGetInventoryPublicScanQuery(
     token,
-    { skip: !token },
+    { skip: !token, refetchOnMountOrArgChange: true },
   );
   const payload = data?.data;
 
@@ -184,7 +188,7 @@ function StorageGuideScanCard({
     isError: catalogError,
     error: catalogErrorCause,
     refetch: refetchCatalog,
-  } = useGetInventoryStorageGuideCatalogQuery(token, { skip: !token });
+  } = useGetInventoryStorageGuideCatalogQuery(token, { skip: !token, refetchOnMountOrArgChange: true });
   const {
     data: lookupData,
     isFetching: loadingLocations,
@@ -192,7 +196,7 @@ function StorageGuideScanCard({
     error: locationsErrorCause,
   } = useGetInventoryStorageGuideLocationsQuery(
     { token, catalogItemId },
-    { skip: !token || !catalogItemId },
+    { skip: !token || !catalogItemId, refetchOnMountOrArgChange: true },
   );
 
   const catalogItems = catalogData?.data ?? [];
@@ -295,6 +299,94 @@ function StorageGuideScanCard({
       </p>
     </main>
   );
+}
+
+function InventoryEmployeeSelect({
+  id,
+  employees,
+  value,
+  onChange,
+  emptyLabel,
+}: {
+  id: string;
+  employees: InventoryEmployeeOption[];
+  value: string;
+  onChange: (value: string) => void;
+  emptyLabel: string;
+}) {
+  const options = useMemo(
+    () =>
+      employees.map((employee) => ({
+        value: employee.id,
+        name: employee.fullName,
+        label: `${employee.fullName} (${employee.employeeCode})`,
+      })),
+    [employees],
+  );
+  return (
+    <InventorySearchSelect
+      id={id}
+      label="Employee"
+      value={value}
+      onChange={onChange}
+      options={options}
+      emptyLabel={emptyLabel}
+      searchPlaceholder="Search employee name or ID…"
+    />
+  );
+}
+
+function InventoryPackSelect({
+  index,
+  items,
+  value,
+  takenElsewhere,
+  onChange,
+}: {
+  index: number;
+  items: InventoryPublicStationItem[];
+  value: string;
+  takenElsewhere: Set<string>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <InventorySearchSelect
+      label={`Item ${index + 1}`}
+      value={value}
+      onChange={onChange}
+      searchPlaceholder="Search name, short name, size, or brand…"
+      options={items.map((item) => ({
+        value: item.id,
+        name: item.itemName,
+        size: item.sizeLabel,
+        label: `${item.itemName} · ${item.sizeLabel}${
+          item.manufacturer ? ` · ${item.manufacturer}` : ''
+        } (${item.boxesOnHand} ${item.unit})`,
+        searchTerms: [item.stockCode, ...(item.searchTerms ?? [])],
+        disabled: takenElsewhere.has(item.id),
+      }))}
+    />
+  );
+}
+
+function recipeSearchOption(recipe: InventoryLabRecipe, withVolume: boolean): InventorySearchOption {
+  return {
+    value: recipe.id,
+    name: recipe.name,
+    label: `${recipe.name}${
+      withVolume && recipe.finalVolumeValue != null
+        ? ` (${recipe.finalVolumeValue} ${recipe.finalVolumeUnit || 'ul'})`
+        : ''
+    }`,
+    searchTerms: [
+      recipe.outputCatalogItemName,
+      recipe.sopTitle,
+      ...(recipe.components ?? []).flatMap((component) => [
+        component.name,
+        component.catalogItemName,
+      ]),
+    ],
+  };
 }
 
 function LotScanCard({
@@ -404,19 +496,13 @@ function LotScanCard({
         <div className="mt-8 space-y-5">
           <div>
             <Label htmlFor="employeeId">1. Your name</Label>
-            <select
+            <InventoryEmployeeSelect
               id="employeeId"
-              className={SELECT_CLASS}
+              employees={card.employees}
               value={employeeId}
-              onChange={(event) => setEmployeeId(event.target.value)}
-            >
-              <option value="">Select employee</option>
-              {card.employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.fullName} ({employee.employeeCode})
-                </option>
-              ))}
-            </select>
+              onChange={setEmployeeId}
+              emptyLabel="Select employee"
+            />
           </div>
 
           <div>
@@ -588,19 +674,13 @@ function StationScanCard({
         <div className="mt-8 space-y-5">
           <div>
             <Label htmlFor="employeeId">1. Your name</Label>
-            <select
+            <InventoryEmployeeSelect
               id="employeeId"
-              className={SELECT_CLASS}
+              employees={card.employees}
               value={employeeId}
-              onChange={(event) => setEmployeeId(event.target.value)}
-            >
-              <option value="">Select employee</option>
-              {card.employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.fullName} ({employee.employeeCode})
-                </option>
-              ))}
-            </select>
+              onChange={setEmployeeId}
+              emptyLabel="Select employee"
+            />
           </div>
 
           <div className="space-y-4">
@@ -633,21 +713,15 @@ function StationScanCard({
                       </button>
                     ) : null}
                   </div>
-            <select
-              className={SELECT_CLASS}
-                    value={line.plasticStockId}
-                    onChange={(event) =>
-                      updateLine(line.key, { plasticStockId: event.target.value, boxes: null, custom: '' })
-                    }
-            >
-              <option value="">Select item</option>
-              {card.items.map((item) => (
-                      <option key={item.id} value={item.id} disabled={takenElsewhere.has(item.id)}>
-                  {item.itemName} · {item.sizeLabel}
-                        {item.manufacturer ? ` · ${item.manufacturer}` : ''} ({item.boxesOnHand} {item.unit})
-                </option>
-              ))}
-            </select>
+            <InventoryPackSelect
+              index={index}
+              items={card.items}
+              value={line.plasticStockId}
+              takenElsewhere={takenElsewhere}
+              onChange={(plasticStockId) =>
+                updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
+              }
+            />
                   {selected ? (
                     <>
                       <div className="flex flex-wrap gap-2">
@@ -840,19 +914,13 @@ function CentralScanCard({
         <div className="mt-8 space-y-5">
             <div>
             <Label htmlFor="central-employee">1. Your name</Label>
-            <select
+            <InventoryEmployeeSelect
               id="central-employee"
-              className={SELECT_CLASS}
+              employees={card.employees}
               value={employeeId}
-              onChange={(event) => setEmployeeId(event.target.value)}
-            >
-              <option value="">Select employee</option>
-              {card.employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.fullName} ({employee.employeeCode})
-                </option>
-              ))}
-            </select>
+              onChange={setEmployeeId}
+              emptyLabel="Select employee"
+            />
           </div>
 
           {card.centralKind === 'stock_room' && card.lots.length > 0 && card.plasticItems.length > 0 ? (
@@ -886,19 +954,25 @@ function CentralScanCard({
             <>
               <div>
                 <Label htmlFor="central-lot">2. Chemical / reagent lot</Label>
-                <select
+                <InventorySearchSelect
                   id="central-lot"
-                  className={SELECT_CLASS}
+                  label="Chemical / reagent lot"
                   value={lotId}
-                  onChange={(event) => setLotId(event.target.value)}
-                >
-                  <option value="">Select lot</option>
-                  {card.lots.map((lot) => (
-                    <option key={lot.id} value={lot.id}>
-                      {lot.itemName} · {lot.lotCode} ({lot.remainingQty} {lot.unit})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setLotId}
+                  emptyLabel="Select lot"
+                  searchPlaceholder="Search name, short name, lot, brand, or size…"
+                  options={card.lots.map((lot) => ({
+                    value: lot.id,
+                    name: lot.itemName,
+                    label: `${lot.itemName} · ${lot.lotCode} (${lot.remainingQty} ${lot.unit})`,
+                    searchTerms: [
+                      lot.catalogNumber,
+                      lot.categoryName,
+                      `${lot.remainingQty} ${lot.unit}`,
+                      ...(lot.searchTerms ?? []),
+                    ],
+                  }))}
+                />
                 <p className="mt-1 text-xs text-muted">
                   Moves the whole lot to Inside lab. Quantity is not consumed here.
                 </p>
@@ -961,30 +1035,15 @@ function CentralScanCard({
                           </button>
                         ) : null}
                       </div>
-                      <select
-                        className={SELECT_CLASS}
+                      <InventoryPackSelect
+                        index={index}
+                        items={card.plasticItems}
                         value={line.plasticStockId}
-                        onChange={(event) =>
-                          updateLine(line.key, {
-                            plasticStockId: event.target.value,
-                            boxes: null,
-                            custom: '',
-                          })
+                        takenElsewhere={takenElsewhere}
+                        onChange={(plasticStockId) =>
+                          updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
                         }
-                      >
-                        <option value="">Select item</option>
-                        {card.plasticItems.map((item) => (
-                          <option
-                            key={item.id}
-                            value={item.id}
-                            disabled={takenElsewhere.has(item.id)}
-                          >
-                            {item.itemName} · {item.sizeLabel}
-                            {item.manufacturer ? ` · ${item.manufacturer}` : ''} ({item.boxesOnHand}{' '}
-                            {item.unit})
-                          </option>
-                        ))}
-                      </select>
+                      />
                       {selected ? (
                         <>
                           <div className="flex flex-wrap gap-2">
@@ -1143,20 +1202,20 @@ function LabScanCard({
 
   const { data: recipesData, isFetching: loadingRecipes } = useGetInventoryPublicLabRecipesQuery(
     activityId,
-    { skip: !activityId || isGel || isManual },
+    { skip: !activityId || isGel || isManual, refetchOnMountOrArgChange: true },
   );
   const recipes = recipesData?.data ?? [];
   const { data: gelChartData, isFetching: loadingGel } = useGetInventoryPublicLabGelChartQuery(
     activityId,
-    { skip: !activityId || !isGel || isManual },
+    { skip: !activityId || !isGel || isManual, refetchOnMountOrArgChange: true },
   );
   const { data: labCatalogData, isFetching: loadingLabCatalog } = useGetInventoryPublicLabCatalogQuery(
     token,
-    { skip: !token || !isManual },
+    { skip: !token || !isManual, refetchOnMountOrArgChange: true },
   );
   const { data: pcrTestsData, isFetching: loadingPcrTests } = useGetInventoryPublicPcrTestingTypesQuery(
     activityId,
-    { skip: !activityId || !isPcr || !pcrTestingEnabled },
+    { skip: !activityId || !isPcr || !pcrTestingEnabled, refetchOnMountOrArgChange: true },
   );
   const labCatalogItems = labCatalogData?.data ?? [];
   const pcrTestingTypes = pcrTestsData?.data ?? [];
@@ -1548,37 +1607,33 @@ function LabScanCard({
         <div className="mt-8 space-y-5">
           <div>
             <Label htmlFor="lab-employee">Employee</Label>
-            <select
+            <InventoryEmployeeSelect
               id="lab-employee"
-              className={SELECT_CLASS}
+              employees={card.employees}
               value={employeeId}
-              onChange={(event) => setEmployeeId(event.target.value)}
-            >
-              <option value="">Select name (ID)</option>
-              {card.employees.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.fullName} ({employee.employeeCode})
-                </option>
-              ))}
-            </select>
+              onChange={setEmployeeId}
+              emptyLabel="Select name (ID)"
+            />
           </div>
 
           <div>
             <Label htmlFor="lab-activity">What are you doing?</Label>
-            <select
+            <InventorySearchSelect
               id="lab-activity"
-              className={SELECT_CLASS}
+              label="Work type"
               value={activityId}
-              onChange={(event) => setActivityId(event.target.value)}
-            >
-              <option value="">Select work type</option>
-              <option value={MANUAL_WORK_TYPE_VALUE}>Manual</option>
-              {card.activities.map((activity) => (
-                <option key={activity.id} value={activity.id}>
-                  {activity.name}
-                </option>
-              ))}
-            </select>
+              onChange={setActivityId}
+              emptyLabel="Select work type"
+              searchPlaceholder="Search work type…"
+              options={[
+                { value: MANUAL_WORK_TYPE_VALUE, label: 'Manual' },
+                ...card.activities.map((activity) => ({
+                  value: activity.id,
+                  label: activity.name,
+                  searchTerms: [activity.description],
+                })),
+              ]}
+            />
           </div>
 
           {isManual ? (
@@ -1722,25 +1777,25 @@ function LabScanCard({
               {pcrTestingEnabled ? (
                 <div>
                   <Label htmlFor="lab-pcr-testing-type">Testing type</Label>
-                  <select
+                  <InventorySearchSelect
                     id="lab-pcr-testing-type"
-                    className={SELECT_CLASS}
+                    label="Testing type"
                     value={pcrTestingTypeId}
-                    onChange={(event) => setPcrTestingTypeId(event.target.value)}
+                    onChange={setPcrTestingTypeId}
                     disabled={loadingPcrTests}
-                  >
-                    <option value="">
-                      {loadingPcrTests ? 'Loading…' : 'Select testing type'}
-                    </option>
-                    {pcrTestingTypes.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name}
-                        {row.totalVolumeValue != null
+                    emptyLabel={loadingPcrTests ? 'Loading…' : 'Select testing type'}
+                    searchPlaceholder="Search testing type or component…"
+                    options={pcrTestingTypes.map((row) => ({
+                      value: row.id,
+                      name: row.name,
+                      label: `${row.name}${
+                        row.totalVolumeValue != null
                           ? ` (Total vol: ${row.totalVolumeValue} ${row.totalVolumeUnit || 'ul'})`
-                          : ''}
-                      </option>
-                    ))}
-                  </select>
+                          : ''
+                      }`,
+                      searchTerms: (row.components ?? []).map((component) => component.name),
+                    }))}
+                  />
               </div>
               ) : null}
 
@@ -1758,25 +1813,16 @@ function LabScanCard({
               </div>
               <div>
                 <Label htmlFor="lab-pcr-master-mix">Master mix</Label>
-                <select
+                <InventorySearchSelect
                   id="lab-pcr-master-mix"
-                  className={SELECT_CLASS}
+                  label="Master mix"
                   value={recipeId}
-                  onChange={(event) => setRecipeId(event.target.value)}
+                  onChange={setRecipeId}
                   disabled={loadingRecipes}
-                >
-                  <option value="">
-                    {loadingRecipes ? 'Loading…' : 'Select master mix'}
-                  </option>
-                  {recipes.map((recipe) => (
-                    <option key={recipe.id} value={recipe.id}>
-                      {recipe.name}
-                      {recipe.finalVolumeValue != null
-                        ? ` (${recipe.finalVolumeValue} ${recipe.finalVolumeUnit || 'ul'})`
-                        : ''}
-                    </option>
-                  ))}
-                </select>
+                  emptyLabel={loadingRecipes ? 'Loading…' : 'Select master mix'}
+                  searchPlaceholder="Search master mix, ingredient, or volume…"
+                  options={recipes.map((recipe) => recipeSearchOption(recipe, true))}
+                />
               </div>
               <div className="grid grid-cols-[1fr_5.5rem] gap-2">
                 <div>
@@ -1909,37 +1955,35 @@ function LabScanCard({
             <>
               <div>
                 <Label htmlFor="lab-gel-percent">Agarose %</Label>
-                <select
+                <InventorySearchSelect
                   id="lab-gel-percent"
-                  className={SELECT_CLASS}
+                  label="Agarose %"
                   value={gelPercent}
-                  onChange={(event) => setGelPercent(event.target.value)}
+                  onChange={setGelPercent}
                   disabled={loadingGel}
-                >
-                  <option value="">{loadingGel ? 'Loading…' : 'Select percentage'}</option>
-                  {(gelChart?.percentages ?? []).map((percent) => (
-                    <option key={percent} value={String(percent)}>
-                      {formatGelPercentLabel(percent)}
-                    </option>
-                  ))}
-                </select>
+                  emptyLabel={loadingGel ? 'Loading…' : 'Select percentage'}
+                  searchPlaceholder="Search percentage…"
+                  options={(gelChart?.percentages ?? []).map((percent) => ({
+                    value: String(percent),
+                    label: formatGelPercentLabel(percent),
+                  }))}
+                />
               </div>
               <div>
                 <Label htmlFor="lab-gel-volume">Volume</Label>
-                <select
+                <InventorySearchSelect
                   id="lab-gel-volume"
-                  className={SELECT_CLASS}
+                  label="Volume"
                   value={gelVolumeMl}
-                  onChange={(event) => setGelVolumeMl(event.target.value)}
+                  onChange={setGelVolumeMl}
                   disabled={loadingGel}
-                >
-                  <option value="">{loadingGel ? 'Loading…' : 'Select volume'}</option>
-                  {(gelChart?.volumesMl ?? []).map((volume) => (
-                    <option key={volume} value={String(volume)}>
-                      {volume} mL
-                    </option>
-                  ))}
-                </select>
+                  emptyLabel={loadingGel ? 'Loading…' : 'Select volume'}
+                  searchPlaceholder="Search volume…"
+                  options={(gelChart?.volumesMl ?? []).map((volume) => ({
+                    value: String(volume),
+                    label: `${volume} mL`,
+                  }))}
+                />
               </div>
             </>
           ) : null}
@@ -1947,25 +1991,16 @@ function LabScanCard({
           {activityId && !isManual && !isPcr && !isGel ? (
             <div>
               <Label htmlFor="lab-recipe">{isMethod ? 'Method' : 'Recipe / type'}</Label>
-              <select
+              <InventorySearchSelect
                 id="lab-recipe"
-                className={SELECT_CLASS}
+                label={isMethod ? 'Method' : 'Recipe / type'}
                 value={recipeId}
-                onChange={(event) => setRecipeId(event.target.value)}
+                onChange={setRecipeId}
                 disabled={loadingRecipes}
-              >
-                <option value="">
-                  {loadingRecipes ? 'Loading…' : isMethod ? 'Select method' : 'Select recipe'}
-                </option>
-                {recipes.map((recipe) => (
-                  <option key={recipe.id} value={recipe.id}>
-                    {recipe.name}
-                    {!isMethod && recipe.finalVolumeValue != null
-                      ? ` (${recipe.finalVolumeValue} ${recipe.finalVolumeUnit})`
-                      : ''}
-                  </option>
-                ))}
-              </select>
+                emptyLabel={loadingRecipes ? 'Loading…' : isMethod ? 'Select method' : 'Select recipe'}
+                searchPlaceholder="Search recipe, method, or ingredient…"
+                options={recipes.map((recipe) => recipeSearchOption(recipe, !isMethod))}
+              />
             </div>
           ) : null}
 
