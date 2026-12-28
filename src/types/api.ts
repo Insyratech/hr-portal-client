@@ -4945,6 +4945,25 @@ export type QmsCompletedAuditList = {
   total: number;
 };
 
+export type QmsUploadedDocument = {
+  id: string;
+  departmentId: string;
+  departmentName: string;
+  submissionId: string | null;
+  registeredDocumentId: string | null;
+  documentName: string;
+  documentId: string | null;
+  fileNumber: string | null;
+  documentType: string | null;
+  version: string | null;
+  status: string;
+  originalFileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedByName: string;
+  uploadedAt: string;
+};
+
 export type QmsFile = {
   id: string;
   departmentId: string;

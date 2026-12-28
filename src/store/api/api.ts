@@ -249,6 +249,7 @@ import type {
   QmsFormIssue,
   QmsFile,
   QmsCompletedAudit,
+  QmsUploadedDocument,
   QmsCompletedAuditList,
   QmsFileDocument,
   QmsFormTemplate,
@@ -4795,6 +4796,14 @@ export const api = createApi({
     getQmsCompletedAuditDownload: builder.mutation<ApiSuccess<{ downloadUrl: string }>, string>({
       query: (id) => `/api/v1/qms/completed-audits/${encodeURIComponent(id)}/download-url`,
     }),
+    getQmsUploadedDocuments: builder.query<ApiSuccess<QmsUploadedDocument[]>, string>({
+      query: (departmentId) =>
+        `/api/v1/qms/uploaded-documents?departmentId=${encodeURIComponent(departmentId)}`,
+      providesTags: ['QmsForms', 'QmsSubmissions', 'QmsDocuments', 'QmsVersions'],
+    }),
+    getQmsUploadedDocumentDownload: builder.mutation<ApiSuccess<{ downloadUrl: string }>, string>({
+      query: (id) => `/api/v1/qms/uploaded-documents/${encodeURIComponent(id)}/download-url`,
+    }),
     renameQmsFile: builder.mutation<ApiSuccess<QmsFile>, { id: string; fileName: string }>({
       query: ({ id, fileName }) => ({
         url: `/api/v1/qms/files/${encodeURIComponent(id)}`,
@@ -5361,6 +5370,8 @@ export const {
   useGetQmsFileDocumentsQuery,
   useRenameQmsFileMutation,
   useGetQmsCompletedAuditsQuery,
+  useGetQmsUploadedDocumentsQuery,
+  useGetQmsUploadedDocumentDownloadMutation,
   useCreateQmsCompletedAuditUploadMutation,
   useCompleteQmsCompletedAuditMutation,
   useGetQmsCompletedAuditDownloadMutation,

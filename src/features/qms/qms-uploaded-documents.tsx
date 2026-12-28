@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
-import { DataTable, type DataTableColumn } from '@/components/dashboard/data-table';
+import type { DataTableColumn } from '@/components/dashboard/data-table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
@@ -14,11 +15,11 @@ import { reservePdfPreviewWindow, showPdfPreview } from '@/lib/open-pdf-preview'
 import {
   useCompleteQmsCompletedAuditMutation,
   useCreateQmsCompletedAuditUploadMutation,
-  useGetQmsCompletedAuditDownloadMutation,
-  useGetQmsCompletedAuditsQuery,
+  useGetQmsUploadedDocumentDownloadMutation,
+  useGetQmsUploadedDocumentsQuery,
   useGetQmsFormRegisterQuery,
 } from '@/store/api/api';
-import type { QmsCompletedAudit } from '@/types/api';
+import type { QmsUploadedDocument } from '@/types/api';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const FILE_TYPES: Record<string, string> = {
@@ -202,7 +203,13 @@ function UploadCompletedAudit({
   );
 }
 
-export function QmsCompletedAudits({
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function QmsUploadedDocuments({
   departmentId,
   departmentName,
   initialDocumentId,
@@ -215,22 +222,31 @@ export function QmsCompletedAudits({
 }) {
   const toast = useToast();
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const latest = useGetQmsCompletedAuditsQuery(
-    { departmentId },
-    { refetchOnMountOrArgChange: true },
-  );
-  const all = useGetQmsCompletedAuditsQuery(
-    { departmentId, all: true },
-    { skip: !showAll, refetchOnMountOrArgChange: true },
-  );
-  const [getDownload] = useGetQmsCompletedAuditDownloadMutation();
-  const total = latest.currentData?.data.total ?? 0;
+  const [search, setSearch] = useState('');
+  const uploads = useGetQmsUploadedDocumentsQuery(departmentId, {
+    refetchOnMountOrArgChange: true,
+  });
+  const [getDownload] = useGetQmsUploadedDocumentDownloadMutation();
+  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = (uploads.currentData?.data ?? []).filter((document) => {
+    const text = [
+      document.documentName,
+      document.documentId ?? '',
+      document.fileNumber ?? '',
+      document.documentType ?? '',
+      document.originalFileName,
+      document.status,
+      document.uploadedByName,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
 
-  async function view(audit: QmsCompletedAudit) {
+  async function view(document: QmsUploadedDocument) {
     const preview = reservePdfPreviewWindow();
     try {
-      const result = await getDownload(audit.id).unwrap();
+      const result = await getDownload(document.id).unwrap();
       if (preview) {
         showPdfPreview(preview, result.data.downloadUrl);
       } else {
@@ -238,52 +254,79 @@ export function QmsCompletedAudits({
       }
     } catch (cause) {
       preview?.close();
-      toast.error(apiErrorMessage(cause, 'Unable to open the completed audit.'));
+      toast.error(apiErrorMessage(cause, 'Unable to open the uploaded document.'));
     }
   }
 
   function closeUpload() {
     setUploadOpen(false);
     if (initialDocumentId) onInitialUploadClose?.();
-    void latest.refetch();
+    void uploads.refetch();
   }
 
-  const columns: DataTableColumn<QmsCompletedAudit>[] = [
+  const columns: DataTableColumn<QmsUploadedDocument>[] = [
+    {
+      id: 'name',
+      header: 'Document name',
+      cell: (row) => (
+        <div className="min-w-40 space-y-1">
+          <p className="font-medium">{row.documentName}</p>
+          <p className="break-all text-xs text-muted">
+            {row.originalFileName} · {formatSize(row.sizeBytes)}
+          </p>
+          <button
+            type="button"
+            className="text-xs font-medium underline underline-offset-2"
+            aria-label={`View ${row.documentName}`}
+            onClick={() => void view(row)}
+          >
+            View
+          </button>
+        </div>
+      ),
+    },
+    {
+      id: 'document',
+      header: 'Document ID',
+      cell: (row) => {
+        const href = row.registeredDocumentId
+          ? `/qms/${row.registeredDocumentId}`
+          : row.submissionId
+            ? `/qms/submissions/${row.submissionId}`
+            : null;
+        return href && row.documentId ? (
+          <Link href={href} className="whitespace-nowrap font-medium hover:underline">
+            {row.documentId}
+          </Link>
+        ) : (
+          <span className="whitespace-nowrap">{row.documentId ?? '—'}</span>
+        );
+      },
+    },
     {
       id: 'file',
       header: 'File ID',
       cell: (row) => <span className="whitespace-nowrap">{row.fileNumber ?? '—'}</span>,
     },
     {
-      id: 'document',
-      header: 'Document ID',
-      cell: (row) => <span className="whitespace-nowrap">{row.documentId ?? '—'}</span>,
-    },
-    {
-      id: 'audit',
-      header: 'Completed audit',
+      id: 'type',
+      header: 'Type / version',
       cell: (row) => (
-        <div className="min-w-40 space-y-1">
-          <p className="font-medium">{row.title}</p>
-          <p className="break-all text-xs text-muted">{row.originalFileName}</p>
+        <div className="space-y-1">
+          <p>{row.documentType ?? '—'}</p>
+          {row.version ? <p className="whitespace-nowrap text-xs text-muted">{row.version}</p> : null}
         </div>
       ),
     },
-    { id: 'department', header: 'Department', cell: (row) => row.departmentName },
+    {
+      id: 'department',
+      header: 'Department',
+      cell: (row) => <span className="block min-w-24 max-w-36">{row.departmentName}</span>,
+    },
     {
       id: 'status',
       header: 'Status',
-      cell: (row) =>
-        row.submissionId ? (
-          <Link
-            href={`/qms/submissions/${row.submissionId}`}
-            className="whitespace-nowrap hover:underline"
-          >
-            {row.status}
-          </Link>
-        ) : (
-          <span className="whitespace-nowrap">{row.status}</span>
-        ),
+      cell: (row) => <span className="whitespace-nowrap">{row.status}</span>,
     },
     {
       id: 'upload',
@@ -297,53 +340,60 @@ export function QmsCompletedAudits({
         </div>
       ),
     },
-    {
-      id: 'view',
-      header: 'File',
-      cell: (row) => (
-        <Button type="button" size="sm" variant="outline" onClick={() => void view(row)}>
-          View
-        </Button>
-      ),
-    },
   ];
+
+  const searchInput = (
+    <div className="w-full sm:w-72">
+      <Input
+        type="search"
+        aria-label="Search uploaded documents"
+        placeholder="Search document, Document ID, or File ID…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+    </div>
+  );
 
   return (
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">{departmentName} completed audits</h2>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => setUploadOpen(true)}
-          disabled={latest.isError}
-        >
-          Upload completed audit
-        </Button>
+        <h2 className="text-sm font-medium">{departmentName} uploaded documents</h2>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/qms/submissions/new?departmentId=${encodeURIComponent(departmentId)}`}>
+              Upload document
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setUploadOpen(true)}
+            disabled={uploads.isError}
+          >
+            Upload completed audit
+          </Button>
+        </div>
       </div>
+      <div className="mb-3">{searchInput}</div>
 
-      {latest.isError ? (
+      {uploads.isError ? (
         <p role="alert" className="text-sm">
-          {apiErrorMessage(latest.error, 'Unable to load completed audits.')}
+          {apiErrorMessage(uploads.error, 'Unable to load uploaded documents.')}
         </p>
       ) : (
-        <>
-          <DataTable
-            columns={columns}
-            rows={(latest.currentData?.data.items ?? []).slice(0, 5)}
-            loading={latest.isLoading || (!latest.currentData && latest.isFetching)}
-            emptyTitle="No completed audits uploaded yet"
-            emptyDescription="Uploaded photos and PDFs of completed audits for this department will appear here."
-          />
-          {total > 5 ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="text-sm text-muted">Showing the latest 5 of {total} completed audits</p>
-              <Button type="button" size="sm" variant="outline" onClick={() => setShowAll(true)}>
-                Show more
-              </Button>
-            </div>
-          ) : null}
-        </>
+        <QmsPreviewTable
+          title={`${departmentName} uploaded documents`}
+          dialogToolbar={searchInput}
+          columns={columns}
+          rows={rows}
+          loading={uploads.isLoading || (!uploads.currentData && uploads.isFetching)}
+          emptyTitle={terms.length ? 'No matching uploaded documents' : 'No documents uploaded yet'}
+          emptyDescription={
+            terms.length
+              ? 'Try another document name, Document ID, or File ID.'
+              : 'Documents and completed audits uploaded for this department will appear here.'
+          }
+        />
       )}
 
       {uploadOpen || initialDocumentId ? (
@@ -354,33 +404,6 @@ export function QmsCompletedAudits({
           onClose={closeUpload}
         />
       ) : null}
-
-      <Dialog open={showAll} onOpenChange={setShowAll}>
-        <DialogContent className="max-h-[90vh] max-w-7xl overflow-y-auto">
-          <DialogTitle>{departmentName} completed audits</DialogTitle>
-          <DialogDescription>All {total} completed audits, newest first.</DialogDescription>
-          <div className="mt-5 min-w-0">
-            {all.isError ? (
-              <p role="alert" className="text-sm">
-                {apiErrorMessage(all.error, 'Unable to load completed audits.')}
-              </p>
-            ) : (
-              <DataTable
-                columns={columns}
-                rows={all.currentData?.data.items ?? []}
-                loading={all.isLoading || (!all.currentData && all.isFetching)}
-                emptyTitle="No completed audits uploaded yet"
-                emptyDescription="Uploaded completed audits for this department will appear here."
-              />
-            )}
-          </div>
-          <div className="mt-5 flex justify-end">
-            <Button type="button" variant="outline" onClick={() => setShowAll(false)}>
-              Close
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

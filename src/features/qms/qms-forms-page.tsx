@@ -11,7 +11,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { downloadQmsFormRegister } from '@/features/qms/download-qms-form';
-import { QmsCompletedAudits } from '@/features/qms/qms-completed-audits';
+import { QmsUploadedDocuments } from '@/features/qms/qms-uploaded-documents';
 import { QmsFileRegister } from '@/features/qms/qms-file-register';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
@@ -146,8 +146,8 @@ function QmsFormsBody() {
             highAuthority={highAuthority}
           />
 
-          <QmsCompletedAudits
-            key={`completed-${departmentId}`}
+          <QmsUploadedDocuments
+            key={`uploaded-${departmentId}`}
             departmentId={departmentId}
             departmentName={selectedDepartment?.name ?? 'Department'}
             initialDocumentId={searchParams.get('uploadDocument') || undefined}
