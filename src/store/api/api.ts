@@ -3852,6 +3852,7 @@ export const api = createApi({
       {
         id: string;
         body: Partial<{
+          categoryId: string;
           name: string;
           brandName: string;
           catalogNumber: string;
@@ -3868,7 +3869,14 @@ export const api = createApi({
       }
     >({
       query: ({ id, body }) => ({ url: `/api/v1/inventory/catalog/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['InventoryCatalog', 'InventoryLots', 'InventoryOverview'],
+      invalidatesTags: (_result, _error, { body }) => [
+        'InventoryCatalog',
+        'InventoryLots',
+        'InventoryOverview',
+        ...(body.categoryId !== undefined
+          ? (['InventoryPreLots', 'InventoryPlastic', 'InventoryCentralQrs', 'InventoryStorage', 'InventoryLab', 'InventoryAlerts'] as const)
+          : []),
+      ],
     }),
     getInventoryEmployeeOptions: builder.query<ApiSuccess<InventoryEmployeeOption[]>, void>({
       query: () => '/api/v1/inventory/employee-options',

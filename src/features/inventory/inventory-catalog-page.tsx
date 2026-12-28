@@ -96,9 +96,17 @@ export function InventoryCatalogPage() {
   const [updateItem, { isLoading: updating }] = useUpdateInventoryCatalogItemMutation();
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryCatalogItem | null>(null);
+  const [editCategoryId, setEditCategoryId] = useState('');
   const [search, setSearch] = useState('');
   const categories = categoriesData?.data ?? [];
   const allItems = data?.data ?? [];
+  const originalCategory = categories.find((category) => category.id === editing?.categoryId);
+  const selectedEditCategory = categories.find((category) => category.id === editCategoryId);
+  const changesDeductionMode = Boolean(
+    originalCategory &&
+      selectedEditCategory &&
+      originalCategory.deductionMode !== selectedEditCategory.deductionMode,
+  );
   const filteredItems = useMemo(
     () => allItems.filter((item) => matchesCatalogSearch(item, search)),
     [allItems, search],
@@ -155,10 +163,11 @@ export function InventoryCatalogPage() {
       toast.error('At most 15 default qty chips are allowed.');
       return;
     }
+    const categoryId = String(form.get('categoryId') ?? '');
     const name = String(form.get('name') ?? '').trim();
     const catalogNumber = String(form.get('catalogNumber') ?? '').trim();
     const duplicate = findCatalogDuplicate(allItems, {
-      categoryId: editing.categoryId,
+      categoryId,
       name,
       catalogNumber,
       excludeId: editing.id,
@@ -174,6 +183,7 @@ export function InventoryCatalogPage() {
       await updateItem({
         id: editing.id,
         body: {
+          categoryId,
           name,
           brandName: String(form.get('brandName') ?? '').trim(),
           catalogNumber,
@@ -280,7 +290,13 @@ export function InventoryCatalogPage() {
             id: 'actions',
             header: '',
             cell: (row) => (
-              <EditIconButton label={`Edit ${row.name}`} onClick={() => setEditing(row)} />
+              <EditIconButton
+                label={`Edit ${row.name}`}
+                onClick={() => {
+                  setEditing(row);
+                  setEditCategoryId(row.categoryId);
+                }}
+              />
             ),
           },
         ]}
@@ -431,12 +447,39 @@ export function InventoryCatalogPage() {
         <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
           <DialogTitle>Edit catalog item</DialogTitle>
           <DialogDescription>
-            {editing?.categoryName} · category is fixed after create
+            Update the item details and category. Existing stock remains linked to this item.
           </DialogDescription>
           {editing ? (
             <form key={editing.id} className="mt-4 space-y-5" onSubmit={onUpdate}>
               <section className="space-y-3">
                 <Meta>Identity</Meta>
+                <div>
+                  <Label htmlFor="edit-categoryId">Category</Label>
+                  <select
+                    id="edit-categoryId"
+                    name="categoryId"
+                    className={SELECT_CLASS}
+                    required
+                    value={editCategoryId}
+                    onChange={(event) => setEditCategoryId(event.target.value)}
+                  >
+                    {!categories.some((category) => category.id === editing.categoryId) ? (
+                      <option value={editing.categoryId}>{editing.categoryName}</option>
+                    ) : null}
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                  {changesDeductionMode && selectedEditCategory ? (
+                    <p className="mt-1 text-xs text-muted">
+                      New stock will be received as{' '}
+                      {selectedEditCategory.deductionMode === 'box' ? 'pack stock' : 'measured stock'}.
+                      Existing stock keeps its current quantities and deduction method.
+                    </p>
+                  ) : null}
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="edit-name">Name</Label>
