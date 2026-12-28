@@ -4918,6 +4918,29 @@ export type QmsFormTemplate = {
   fields: QmsFormField[];
 };
 
+export type QmsFile = {
+  id: string;
+  departmentId: string;
+  departmentName: string;
+  fileNumber: string;
+  fileName: string;
+  fileType: string;
+  financialYear: string | null;
+  documentCount: number;
+  lastDocumentAt: string | null;
+  createdAt: string;
+};
+
+export type QmsFileDocument = {
+  id: string;
+  documentId: string;
+  documentTitle: string;
+  documentType: string;
+  controlStatus: string;
+  createdAt: string;
+  registeredDocumentId: string | null;
+};
+
 export type QmsFormIssue = {
   id: string;
   templateCode: string;

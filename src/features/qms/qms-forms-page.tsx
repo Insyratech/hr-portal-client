@@ -11,6 +11,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { downloadQmsFormRegister } from '@/features/qms/download-qms-form';
+import { QmsFileRegister } from '@/features/qms/qms-file-register';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
 import type { QmsFormTemplate } from '@/types/api';
@@ -23,7 +24,7 @@ function QmsFormsBody() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
-  const { departments, isLoading: accessLoading } = useQmsAccess();
+  const { departments, highAuthority, isLoading: accessLoading } = useQmsAccess();
   const forms = useGetQmsFormsQuery();
   const register = useGetQmsFormRegisterQuery();
   const [exporting, setExporting] = useState(false);
@@ -131,6 +132,13 @@ function QmsFormsBody() {
               onRowClick={(row) => router.push(`/qms/forms/${row.code}`)}
             />
           </div>
+
+          <QmsFileRegister
+            key={departmentId}
+            departmentId={departmentId}
+            departmentName={selectedDepartment?.name ?? 'Department'}
+            highAuthority={highAuthority}
+          />
 
           <h2 className="mb-3 text-sm font-medium">Master register</h2>
           {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}

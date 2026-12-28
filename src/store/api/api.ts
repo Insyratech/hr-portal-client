@@ -247,6 +247,8 @@ import type {
   QmsDocumentListItem,
   QmsDocumentType,
   QmsFormIssue,
+  QmsFile,
+  QmsFileDocument,
   QmsFormTemplate,
   QmsEmployeeOption,
   QmsMyAccess,
@@ -4748,6 +4750,22 @@ export const api = createApi({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
     }),
+    getQmsFiles: builder.query<ApiSuccess<QmsFile[]>, string>({
+      query: (departmentId) => `/api/v1/qms/files?departmentId=${encodeURIComponent(departmentId)}`,
+      providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
+    getQmsFileDocuments: builder.query<ApiSuccess<QmsFileDocument[]>, string>({
+      query: (id) => `/api/v1/qms/files/${encodeURIComponent(id)}/documents`,
+      providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
+    renameQmsFile: builder.mutation<ApiSuccess<QmsFile>, { id: string; fileName: string }>({
+      query: ({ id, fileName }) => ({
+        url: `/api/v1/qms/files/${encodeURIComponent(id)}`,
+        method: 'PATCH',
+        body: { fileName },
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
   }),
 });
 
@@ -5302,4 +5320,7 @@ export const {
   useGetQmsFormsQuery,
   useGetQmsFormQuery,
   useGetQmsFormRegisterQuery,
+  useGetQmsFilesQuery,
+  useGetQmsFileDocumentsQuery,
+  useRenameQmsFileMutation,
 } = api;
