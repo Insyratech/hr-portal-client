@@ -4765,6 +4765,16 @@ export const api = createApi({
       query: (departmentId) => `/api/v1/qms/files?departmentId=${encodeURIComponent(departmentId)}`,
       providesTags: ['QmsForms', 'QmsDocuments'],
     }),
+    getQmsFilePreview: builder.query<
+      ApiSuccess<{ fileNumber: string; fileName: string; isNew: boolean } | null>,
+      { departmentId: string; documentTypeId: string; documentName: string; documentCode: string }
+    >({
+      query: (input) => ({
+        url: '/api/v1/qms/files/preview',
+        params: input,
+      }),
+      providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
     getQmsFileDocuments: builder.query<ApiSuccess<QmsFileDocument[]>, string>({
       query: (id) => `/api/v1/qms/files/${encodeURIComponent(id)}/documents`,
       providesTags: ['QmsForms', 'QmsDocuments'],
@@ -5375,6 +5385,7 @@ export const {
   useGetQmsFormQuery,
   useGetQmsFormRegisterQuery,
   useGetQmsFilesQuery,
+  useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
   useRenameQmsFileMutation,
   useGetQmsCompletedAuditsQuery,

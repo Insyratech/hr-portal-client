@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import {
   useCompleteQmsSubmissionUploadMutation,
   useCreateQmsSubmissionMutation,
   useCreateQmsSubmissionUploadUrlMutation,
+  useGetQmsFilePreviewQuery,
   useGetQmsFilesQuery,
   useGetQmsPortalDocumentTypesQuery,
   useSubmitQmsSubmissionMutation,
@@ -43,6 +44,15 @@ function QmsNewSubmissionBody() {
   const [selectedDepartmentId, setSelectedDepartmentId] = useState(presetDepartmentId);
   const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
   const [documentCode, setDocumentCode] = useState(presetCode);
+  const [documentName, setDocumentName] = useState(presetName);
+  const [debouncedPreview, setDebouncedPreview] = useState({ name: presetName, code: presetCode });
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPreview({ name: documentName.trim(), code: documentCode.trim() });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [documentName, documentCode]);
 
   const types = typesData?.data ?? [];
   const accessibleDepartmentId = departments.some((department) => department.id === selectedDepartmentId)
@@ -55,25 +65,21 @@ function QmsNewSubmissionBody() {
   const selectedType = types.find(
     (type) => type.id === (selectedTypeId ?? (presetCode ? reportTypeId : '')),
   );
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: 'numeric',
-  }).formatToParts(now);
-  const currentYear = Number(parts.find((part) => part.type === 'year')?.value);
-  const currentMonth = Number(parts.find((part) => part.type === 'month')?.value);
-  const startYear = currentMonth < 4 ? currentYear - 1 : currentYear;
-  const financialYear =
-    documentCode.trim().toUpperCase().match(/^30M\/(\d{2}-\d{2})\/[^/]+\/\d+(?:\/|$)/)?.[1] ??
-    `${String(startYear % 100).padStart(2, '0')}-${String((startYear + 1) % 100).padStart(2, '0')}`;
-  const mappedFile = (files.currentData?.data ?? []).find(
-    (file) =>
-      selectedType &&
-      file.fileType.toUpperCase() === selectedType.code.toUpperCase() &&
-      file.financialYear === financialYear &&
-      /^30M\/\d{2}-\d{2}\/[^/]+\/\d{3}$/.test(file.fileNumber),
+  const previewPending =
+    debouncedPreview.name !== documentName.trim() || debouncedPreview.code !== documentCode.trim();
+  const preview = useGetQmsFilePreviewQuery(
+    {
+      departmentId: accessibleDepartmentId,
+      documentTypeId: selectedType?.id ?? '',
+      documentName: debouncedPreview.name,
+      documentCode: debouncedPreview.code,
+    },
+    {
+      skip: !accessibleDepartmentId || !selectedType || !debouncedPreview.name,
+      refetchOnMountOrArgChange: true,
+    },
   );
+  const mappedFile = !previewPending && documentName.trim() ? preview.currentData?.data : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,28 +182,6 @@ function QmsNewSubmissionBody() {
             ))}
           </select>
         </div>
-        {accessibleDepartmentId && selectedType ? (
-          <div className="rounded border border-border bg-surface p-3 text-sm" aria-live="polite">
-            <p className="text-muted">File ID</p>
-            {files.isError ? (
-              <p className="mt-1">Unable to load the File ID. The document will be mapped automatically after approval.</p>
-            ) : files.isLoading || (!files.currentData && files.isFetching) ? (
-              <p className="mt-1">Loading File ID…</p>
-            ) : mappedFile ? (
-              <p className="mt-1 font-medium">
-                {mappedFile.fileNumber} · {mappedFile.fileName}
-              </p>
-            ) : (
-              <p className="mt-1">The File ID will be assigned automatically after approval.</p>
-            )}
-            {mappedFile ? (
-              <p className="mt-1 text-xs text-muted">
-                This document will be added to this file automatically after approval.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
         <div>
           <Label htmlFor="proposedDocumentCode">Document code</Label>
           <Input
@@ -211,8 +195,53 @@ function QmsNewSubmissionBody() {
         </div>
         <div>
           <Label htmlFor="proposedDocumentName">Document name</Label>
-          <Input id="proposedDocumentName" name="proposedDocumentName" required defaultValue={presetName} />
+          <Input
+            id="proposedDocumentName"
+            name="proposedDocumentName"
+            required
+            list="qms-document-file-names"
+            value={documentName}
+            onChange={(event) => setDocumentName(event.target.value)}
+          />
+          <datalist id="qms-document-file-names">
+            {(files.currentData?.data ?? [])
+              .filter(
+                (file, index, all) =>
+                  all.findIndex((other) => other.fileName === file.fileName) === index,
+              )
+              .map((file) => (
+                <option key={file.id} value={file.fileName}>
+                  {file.fileNumber}
+                </option>
+              ))}
+          </datalist>
         </div>
+        {accessibleDepartmentId && selectedType ? (
+          <div className="rounded border border-border bg-surface p-3 text-sm" aria-live="polite">
+            <p className="text-muted">File ID</p>
+            {!documentName.trim() ? (
+              <p className="mt-1">Enter or select a document name to see its File ID.</p>
+            ) : previewPending || preview.isFetching ? (
+              <p className="mt-1">Loading File ID…</p>
+            ) : preview.isError ? (
+              <p className="mt-1">Unable to load the File ID. The document will be mapped automatically after approval.</p>
+            ) : mappedFile ? (
+              <>
+                <p className="mt-1 font-medium">
+                  {mappedFile.fileNumber} · {mappedFile.fileName}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {mappedFile.isNew
+                    ? 'A new file will be created for this document when you submit it.'
+                    : 'This document will be added to this file automatically.'}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1">The File ID will be assigned automatically after approval.</p>
+            )}
+          </div>
+        ) : null}
+
         <div>
           <Label htmlFor="file">File (PDF / Word / image)</Label>
           <Input id="file" name="file" type="file" required />
