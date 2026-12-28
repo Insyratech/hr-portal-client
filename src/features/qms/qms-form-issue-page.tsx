@@ -11,6 +11,7 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { QmsFacilityRosterForm } from '@/features/qms/qms-facility-roster-form';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
 import { useGetQmsFormQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
@@ -97,6 +98,10 @@ function QmsFormIssueBody({ code }: { code: string }) {
 
   if (isLoading) return <p className="text-sm text-muted">Loading form…</p>;
   if (isError || !form) return <p className="text-sm">Unable to load this form.</p>;
+
+  if (form.code === 'FACILITY_DAILY_AUDIT_ROSTER' || form.code === 'FACILITY_WEEKLY_AUDIT_ROSTER') {
+    return <QmsFacilityRosterForm key={form.code} form={form} />;
+  }
 
   const submitHref = issued
     ? `/qms/submissions/new?code=${encodeURIComponent(issued.documentId)}&name=${encodeURIComponent(issued.documentTitle)}&departmentId=${encodeURIComponent(form.departmentId)}`

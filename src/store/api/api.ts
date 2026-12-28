@@ -248,6 +248,8 @@ import type {
   QmsDocumentType,
   QmsFormIssue,
   QmsFile,
+  QmsCompletedAudit,
+  QmsCompletedAuditList,
   QmsFileDocument,
   QmsFormTemplate,
   QmsEmployeeOption,
@@ -4758,6 +4760,41 @@ export const api = createApi({
       query: (id) => `/api/v1/qms/files/${encodeURIComponent(id)}/documents`,
       providesTags: ['QmsForms', 'QmsDocuments'],
     }),
+    getQmsCompletedAudits: builder.query<
+      ApiSuccess<QmsCompletedAuditList>,
+      { departmentId: string; all?: boolean }
+    >({
+      query: ({ departmentId, all }) =>
+        `/api/v1/qms/completed-audits?departmentId=${encodeURIComponent(departmentId)}${all ? '&all=true' : ''}`,
+      providesTags: ['QmsForms', 'QmsSubmissions'],
+    }),
+    createQmsCompletedAuditUpload: builder.mutation<
+      ApiSuccess<{ id: string; uploadUrl: string; requiredHeaders: Record<string, string> }>,
+      {
+        departmentId: string;
+        formIssueId?: string;
+        title?: string;
+        fileName: string;
+        contentType: string;
+        sizeBytes: number;
+      }
+    >({
+      query: (body) => ({
+        url: '/api/v1/qms/completed-audits/upload-url',
+        method: 'POST',
+        body,
+      }),
+    }),
+    completeQmsCompletedAudit: builder.mutation<ApiSuccess<QmsCompletedAudit>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/completed-audits/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['QmsForms', 'QmsSubmissions', 'QmsDocuments'],
+    }),
+    getQmsCompletedAuditDownload: builder.mutation<ApiSuccess<{ downloadUrl: string }>, string>({
+      query: (id) => `/api/v1/qms/completed-audits/${encodeURIComponent(id)}/download-url`,
+    }),
     renameQmsFile: builder.mutation<ApiSuccess<QmsFile>, { id: string; fileName: string }>({
       query: ({ id, fileName }) => ({
         url: `/api/v1/qms/files/${encodeURIComponent(id)}`,
@@ -5323,4 +5360,8 @@ export const {
   useGetQmsFilesQuery,
   useGetQmsFileDocumentsQuery,
   useRenameQmsFileMutation,
+  useGetQmsCompletedAuditsQuery,
+  useCreateQmsCompletedAuditUploadMutation,
+  useCompleteQmsCompletedAuditMutation,
+  useGetQmsCompletedAuditDownloadMutation,
 } = api;

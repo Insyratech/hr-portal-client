@@ -4900,7 +4900,7 @@ export type QmsStorageDownloadSession = {
 export type QmsFormField = {
   name: string;
   label: string;
-  kind: 'date' | 'text' | 'daily-rows' | 'weekly-checkpoints';
+  kind: 'date' | 'text' | 'daily-rows' | 'weekly-checkpoints' | 'month' | 'roster-rows';
   required: boolean;
 };
 
@@ -4916,6 +4916,33 @@ export type QmsFormTemplate = {
   nextDocumentId: string;
   isoStandard: string;
   fields: QmsFormField[];
+  rosterColumns?: Array<{
+    key: string;
+    label: string;
+    kind: 'status' | 'text' | 'date';
+  }>;
+};
+
+export type QmsCompletedAudit = {
+  id: string;
+  departmentId: string;
+  departmentName: string;
+  formIssueId: string | null;
+  submissionId: string | null;
+  title: string;
+  fileNumber: string | null;
+  documentId: string | null;
+  originalFileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedByName: string;
+  uploadedAt: string;
+  status: string;
+};
+
+export type QmsCompletedAuditList = {
+  items: QmsCompletedAudit[];
+  total: number;
 };
 
 export type QmsFile = {
