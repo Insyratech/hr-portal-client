@@ -8,6 +8,7 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
+import { QmsReferenceDocumentSelect } from '@/features/qms/qms-reference-document-select';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useAppSelector } from '@/store/hooks';
@@ -93,7 +94,11 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
     }
     setBusy(true);
     try {
+      const fields = new FormData(event.currentTarget);
       const result = await downloadQmsForm(form.code, {
+        ...(form.referenceDocuments
+          ? { referenceDocumentId: String(fields.get('referenceDocumentId') ?? '') }
+          : {}),
         ...(daily ? { dateFrom: period } : { month: period }),
         auditorName: auditorName.trim(),
         rows: dates.map((auditDate) => ({
@@ -126,6 +131,7 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
       </div>
 
       <form className="space-y-6" onSubmit={submit}>
+        <QmsReferenceDocumentSelect form={form} />
         <div className="grid gap-5 rounded border border-border p-5 md:grid-cols-2">
           <div>
             <Label htmlFor="facility-audit-period">
@@ -265,7 +271,10 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
         </section>
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={busy || dates.length === 0}>
+          <Button
+            type="submit"
+            disabled={busy || dates.length === 0 || form.referenceDocuments?.length === 0}
+          >
             {busy ? 'Downloading…' : 'Download form'}
           </Button>
           <Button asChild type="button" variant="outline">

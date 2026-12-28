@@ -4916,6 +4916,12 @@ export type QmsFormTemplate = {
   nextDocumentId: string;
   isoStandard: string;
   fields: QmsFormField[];
+  referenceDocuments?: Array<{
+    id: string;
+    documentId: string;
+    documentName: string;
+    revisionNumber: number | null;
+  }>;
   rosterColumns?: Array<{
     key: string;
     label: string;

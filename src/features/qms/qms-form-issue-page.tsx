@@ -12,6 +12,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { QmsFacilityRosterForm } from '@/features/qms/qms-facility-roster-form';
+import { QmsReferenceDocumentSelect } from '@/features/qms/qms-reference-document-select';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
 import { useGetQmsFormQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
@@ -42,7 +43,7 @@ function defaultWeekLabel(isoDate: string): string {
 function QmsFormIssueBody({ code }: { code: string }) {
   const toast = useToast();
   const userName = useAppSelector((state) => state.auth.user?.name ?? '');
-  const { data, isLoading, isError } = useGetQmsFormQuery(code);
+  const { data, isLoading, isError } = useGetQmsFormQuery(code, { refetchOnMountOrArgChange: true });
   const form = data?.data;
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<IssuedQmsForm | null>(null);
@@ -54,6 +55,9 @@ function QmsFormIssueBody({ code }: { code: string }) {
     if (!form) return;
     const fields = new FormData(event.currentTarget);
     const body: Record<string, unknown> = {};
+    if (form.referenceDocuments) {
+      body.referenceDocumentId = String(fields.get('referenceDocumentId') ?? '');
+    }
 
     if (form.code === 'IT_DAILY_AUDIT_ROSTER') {
       body.dateFrom = String(fields.get('dateFrom') ?? '');
@@ -117,6 +121,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
       </p>
 
       <form className="space-y-6" onSubmit={onSubmit}>
+        <QmsReferenceDocumentSelect key={form.code} form={form} />
         {form.code === 'IT_DAILY_AUDIT_ROSTER' ? (
           <>
             <div className="grid gap-4 md:grid-cols-3">
@@ -223,7 +228,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || form.referenceDocuments?.length === 0}>
             {busy ? 'Downloading…' : 'Download form'}
           </Button>
           <Button asChild type="button" variant="outline">

@@ -4747,7 +4747,7 @@ export const api = createApi({
     }),
     getQmsForm: builder.query<ApiSuccess<QmsFormTemplate>, string>({
       query: (code) => `/api/v1/qms/forms/${code}`,
-      providesTags: ['QmsForms'],
+      providesTags: ['QmsForms', 'QmsDocuments', 'QmsVersions'],
     }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
