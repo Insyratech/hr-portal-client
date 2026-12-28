@@ -3821,7 +3821,7 @@ export const api = createApi({
       }
     >({
       query: ({ id, body }) => ({ url: `/api/v1/inventory/categories/${id}`, method: 'PATCH', body }),
-      invalidatesTags: ['InventoryCategories', 'InventoryOverview'],
+      invalidatesTags: ['InventoryCategories', 'InventoryLots', 'InventoryOverview'],
     }),
     getInventoryCatalog: builder.query<ApiSuccess<InventoryCatalogItem[]>, void>({
       query: () => '/api/v1/inventory/catalog',
@@ -3903,7 +3903,7 @@ export const api = createApi({
       invalidatesTags: ['InventoryAuthorizations', 'InventoryOverview'],
     }),
     getInventoryLots: builder.query<ApiSuccess<InventoryLot[]>, void>({
-      query: () => '/api/v1/inventory/lots',
+      query: () => ({ url: '/api/v1/inventory/lots', cache: 'no-store' }),
       providesTags: ['InventoryLots'],
     }),
     getInventoryPreLots: builder.query<ApiSuccess<InventoryPreLot[]>, void>({

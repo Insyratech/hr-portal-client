@@ -351,6 +351,7 @@ export const INVENTORY_OVERVIEW_NAV: readonly NavItem[] = [
 export const INVENTORY_STOCK_NAV: readonly NavItem[] = [
   { href: '/inventory/receive', label: 'Receive', icon: 'file' },
   { href: '/inventory/lots', label: 'Lots', icon: 'grid' },
+  { href: '/inventory/kits', label: 'Kits', icon: 'grid' },
   { href: '/inventory/pre-lots', label: 'Pre-lot', icon: 'grid' },
   { href: '/inventory/plastic', label: 'Plastic', icon: 'grid' },
   { href: '/inventory/central-qrs', label: 'Usage areas', icon: 'building' },
