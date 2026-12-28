@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { QmsTableSelector, type QmsTableId } from '@/features/qms/qms-table-selector';
+import { QMS_TABLES, QmsTableSelector, type QmsTableId } from '@/features/qms/qms-table-selector';
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
@@ -45,6 +45,9 @@ function QmsFormsBody() {
   }
 
   const requestedDepartmentId = searchParams.get('departmentId') ?? '';
+  const firstVisibleTable = QMS_TABLES.find((table) => selectedTables.includes(table.id))?.id;
+  const separatorClass = (table: QmsTableId) =>
+    firstVisibleTable !== table ? 'border-t border-border pt-8' : undefined;
   const departmentId = departments.some((department) => department.id === requestedDepartmentId)
     ? requestedDepartmentId
     : '';
@@ -165,7 +168,7 @@ function QmsFormsBody() {
             </div>
           </div>
 
-          <div hidden={!selectedTables.includes('files')}>
+          <div hidden={!selectedTables.includes('files')} className={separatorClass('files')}>
             <QmsFileRegister
               key={departmentId}
               departmentId={departmentId}
@@ -174,7 +177,7 @@ function QmsFormsBody() {
             />
           </div>
 
-          <div hidden={!selectedTables.includes('uploaded')}>
+          <div hidden={!selectedTables.includes('uploaded')} className={separatorClass('uploaded')}>
             <QmsUploadedDocuments
               key={`uploaded-${departmentId}`}
               departmentId={departmentId}
@@ -184,7 +187,7 @@ function QmsFormsBody() {
             />
           </div>
 
-          <div hidden={!selectedTables.includes('master')}>
+          <div hidden={!selectedTables.includes('master')} className={separatorClass('master')}>
             <h2 className="mb-3 text-sm font-medium">Master register</h2>
             {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
             <QmsPreviewTable
