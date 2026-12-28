@@ -135,7 +135,7 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
         <div className="grid gap-5 rounded border border-border p-5 md:grid-cols-2">
           <div>
             <Label htmlFor="facility-audit-period">
-              {daily ? 'Week starting Monday' : 'Audit month'}
+              {daily ? 'Week starting Monday' : 'Month'}
             </Label>
             <Input
               id="facility-audit-period"
@@ -167,8 +167,13 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
             <h2 className="text-sm font-medium">Audit entries</h2>
             {dates.length > 0 ? (
               <p className="text-sm text-muted">
-                {displayDate(dates[0]!)} {dates[0]!.slice(0, 4)} –{' '}
-                {displayDate(dates[dates.length - 1]!)} {dates[dates.length - 1]!.slice(0, 4)}
+                {daily
+                  ? `${displayDate(dates[0]!)} ${dates[0]!.slice(0, 4)} – ${displayDate(dates[dates.length - 1]!)} ${dates[dates.length - 1]!.slice(0, 4)}`
+                  : new Date(`${period}-01T00:00:00.000Z`).toLocaleDateString('en-GB', {
+                      month: 'long',
+                      year: 'numeric',
+                      timeZone: 'UTC',
+                    })}
               </p>
             ) : null}
           </div>

@@ -103,7 +103,11 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (isLoading) return <p className="text-sm text-muted">Loading form…</p>;
   if (isError || !form) return <p className="text-sm">Unable to load this form.</p>;
 
-  if (form.code === 'FACILITY_DAILY_AUDIT_ROSTER' || form.code === 'FACILITY_WEEKLY_AUDIT_ROSTER') {
+  if (
+    form.code === 'FACILITY_DAILY_AUDIT_ROSTER' ||
+    form.code === 'FACILITY_WEEKLY_AUDIT_ROSTER' ||
+    form.code === 'QA_QC_WEEKLY_AUDIT_ROSTER'
+  ) {
     return <QmsFacilityRosterForm key={form.code} form={form} />;
   }
 
