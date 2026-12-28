@@ -175,6 +175,10 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
           <dd className="mt-1 font-medium">{document.documentTypeName}</dd>
         </div>
         <div>
+          <dt className="text-muted">File ID</dt>
+          <dd className="mt-1 break-all font-medium">{document.fileNumber ?? '—'}</dd>
+        </div>
+        <div>
           <dt className="text-muted">Status</dt>
           <dd className="mt-1 font-medium">{document.lifecycleStatus}</dd>
         </div>

@@ -4769,6 +4769,7 @@ export type QmsDocumentListItem = {
   id: string;
   documentCode: string;
   documentName: string;
+  fileNumber?: string | null;
   departmentId: string;
   departmentCode: string;
   departmentName: string;

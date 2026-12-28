@@ -18,6 +18,7 @@ import {
   useCompleteQmsSubmissionUploadMutation,
   useCreateQmsSubmissionMutation,
   useCreateQmsSubmissionUploadUrlMutation,
+  useGetQmsFilesQuery,
   useGetQmsPortalDocumentTypesQuery,
   useSubmitQmsSubmissionMutation,
 } from '@/store/api/api';
@@ -39,8 +40,40 @@ function QmsNewSubmissionBody() {
   const [completeUpload] = useCompleteQmsSubmissionUploadMutation();
   const [submitSubmission] = useSubmitQmsSubmissionMutation();
   const [busy, setBusy] = useState(false);
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState(presetDepartmentId);
+  const [selectedTypeId, setSelectedTypeId] = useState<string | null>(null);
+  const [documentCode, setDocumentCode] = useState(presetCode);
 
   const types = typesData?.data ?? [];
+  const accessibleDepartmentId = departments.some((department) => department.id === selectedDepartmentId)
+    ? selectedDepartmentId
+    : '';
+  const files = useGetQmsFilesQuery(accessibleDepartmentId, {
+    skip: !accessibleDepartmentId,
+    refetchOnMountOrArgChange: true,
+  });
+  const selectedType = types.find(
+    (type) => type.id === (selectedTypeId ?? (presetCode ? reportTypeId : '')),
+  );
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  const currentYear = Number(parts.find((part) => part.type === 'year')?.value);
+  const currentMonth = Number(parts.find((part) => part.type === 'month')?.value);
+  const startYear = currentMonth < 4 ? currentYear - 1 : currentYear;
+  const financialYear =
+    documentCode.trim().toUpperCase().match(/^30M\/(\d{2}-\d{2})\/[^/]+\/\d+(?:\/|$)/)?.[1] ??
+    `${String(startYear % 100).padStart(2, '0')}-${String((startYear + 1) % 100).padStart(2, '0')}`;
+  const mappedFile = (files.currentData?.data ?? []).find(
+    (file) =>
+      selectedType &&
+      file.fileType.toUpperCase() === selectedType.code.toUpperCase() &&
+      file.financialYear === financialYear &&
+      /^30M\/\d{2}-\d{2}\/[^/]+\/\d{3}$/.test(file.fileNumber),
+  );
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,6 +143,7 @@ function QmsNewSubmissionBody() {
             className={SELECT_CLASS}
             required
             defaultValue={presetDepartmentId}
+            onChange={(event) => setSelectedDepartmentId(event.target.value)}
           >
             <option value="" disabled>
               Select department
@@ -129,7 +163,8 @@ function QmsNewSubmissionBody() {
             name="documentTypeId"
             className={SELECT_CLASS}
             required
-            defaultValue={presetCode ? reportTypeId : ''}
+            defaultValue={selectedTypeId ?? (presetCode ? reportTypeId : '')}
+            onChange={(event) => setSelectedTypeId(event.target.value)}
           >
             <option value="" disabled>
               Select type
@@ -141,6 +176,28 @@ function QmsNewSubmissionBody() {
             ))}
           </select>
         </div>
+        {accessibleDepartmentId && selectedType ? (
+          <div className="rounded border border-border bg-surface p-3 text-sm" aria-live="polite">
+            <p className="text-muted">File ID</p>
+            {files.isError ? (
+              <p className="mt-1">Unable to load the File ID. The document will be mapped automatically after approval.</p>
+            ) : files.isLoading || (!files.currentData && files.isFetching) ? (
+              <p className="mt-1">Loading File ID…</p>
+            ) : mappedFile ? (
+              <p className="mt-1 font-medium">
+                {mappedFile.fileNumber} · {mappedFile.fileName}
+              </p>
+            ) : (
+              <p className="mt-1">The File ID will be assigned automatically after approval.</p>
+            )}
+            {mappedFile ? (
+              <p className="mt-1 text-xs text-muted">
+                This document will be added to this file automatically after approval.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
         <div>
           <Label htmlFor="proposedDocumentCode">Document code</Label>
           <Input
@@ -148,7 +205,8 @@ function QmsNewSubmissionBody() {
             name="proposedDocumentCode"
             required
             placeholder="QA-SOP-001"
-            defaultValue={presetCode}
+            value={documentCode}
+            onChange={(event) => setDocumentCode(event.target.value)}
           />
         </div>
         <div>
