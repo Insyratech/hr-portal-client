@@ -1,5 +1,6 @@
 /** Mirrors Backend shift-change date rules — keep in sync with leave booking window. */
 
+import { istTodayUtcDate } from '@/lib/ist-format';
 import {
   latestBookableLeaveStartDate,
   leaveBookingWindowHint,
@@ -14,10 +15,6 @@ function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function utcToday(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
 function addUtcDays(date: Date, days: number): Date {
   const next = new Date(date.getTime());
   next.setUTCDate(next.getUTCDate() + days);
@@ -25,7 +22,7 @@ function addUtcDays(date: Date, days: number): Date {
 }
 
 export function earliestShiftChangeStartDate(now = new Date()): string {
-  return formatIsoDate(addUtcDays(utcToday(now), 1));
+  return formatIsoDate(addUtcDays(istTodayUtcDate(now), 1));
 }
 
 export function latestShiftChangeEndDate(now = new Date()): string {

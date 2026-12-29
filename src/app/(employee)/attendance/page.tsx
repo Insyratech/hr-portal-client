@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGetAttendanceMeQuery } from '@/store/api/api';
+import { monthInIst } from '@/lib/ist-format';
 
 function tone(status: string): 'pending' | 'approved' | 'rejected' {
   if (status === 'PRESENT' || status === 'LEAVE' || status === 'HOLIDAY' || status === 'WEEK_OFF') return 'approved';
@@ -16,7 +17,7 @@ function tone(status: string): 'pending' | 'approved' | 'rejected' {
 }
 
 function thisMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+  return monthInIst();
 }
 
 function AttendancePageBody() {

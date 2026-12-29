@@ -13,6 +13,7 @@ import {
   workKindLabel,
 } from '@/features/comp-off-work/format';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import {
   useCancelCompOffAdjustmentMutation,
@@ -43,6 +44,11 @@ export function CompOffStatusList() {
         columns={[
           { id: 'kind', header: 'Type', cell: (row) => workKindLabel(row) },
           { id: 'work', header: 'Work date', cell: (row) => row.workDate },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           {
             id: 'qty',
             header: 'Credit',
@@ -89,6 +95,11 @@ export function CompOffStatusList() {
       <DataTable
         columns={[
           { id: 'leave', header: 'Leave day', cell: (row) => row.leaveDate },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           {
             id: 'type',
             header: 'Original leave',

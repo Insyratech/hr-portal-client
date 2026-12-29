@@ -22,6 +22,7 @@ import {
   useGetWorkWeekQuery,
 } from '@/store/api/api';
 import type { WorkHistoryMonth, WorkPriorityApprovalStatus } from '@/types/api';
+import { monthInIst } from '@/lib/ist-format';
 
 const selectClass =
   'h-10 w-full rounded border border-border bg-background px-3 text-sm text-foreground shadow-card outline-none focus:border-foreground';
@@ -169,7 +170,7 @@ export function EmployeeWorkPanel({ employeeId }: { employeeId: string }) {
   const toast = useToast();
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canFeedback = permissions.includes(PERMISSIONS.WORK_FEEDBACK);
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => monthInIst());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);

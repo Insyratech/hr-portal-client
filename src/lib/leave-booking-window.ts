@@ -1,5 +1,7 @@
 /** Mirrors Backend/src/modules/leave/booking-window.ts — keep in sync. */
 
+import { istTodayUtcDate } from '@/lib/ist-format';
+
 export const LEAVE_MAX_ADVANCE_MONTHS = 1;
 
 function parseIsoDate(value: string): Date {
@@ -9,10 +11,6 @@ function parseIsoDate(value: string): Date {
 
 function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
-}
-
-function utcToday(now: Date): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 function addUtcMonths(date: Date, months: number): Date {
@@ -26,7 +24,7 @@ function addUtcMonths(date: Date, months: number): Date {
 }
 
 export function latestBookableLeaveStartDate(now = new Date()): string {
-  return formatIsoDate(addUtcMonths(utcToday(now), LEAVE_MAX_ADVANCE_MONTHS));
+  return formatIsoDate(addUtcMonths(istTodayUtcDate(now), LEAVE_MAX_ADVANCE_MONTHS));
 }
 
 export function isLeaveStartWithinBookingWindow(startDate: string, now = new Date()): boolean {

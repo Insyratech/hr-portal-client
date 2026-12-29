@@ -1,9 +1,10 @@
 import { StatCard } from '@/components/dashboard/stat-card';
 import { Meta } from '@/components/layout/meta';
+import { yearInIst } from '@/lib/ist-format';
 import type { LeaveApplication } from '@/types/api';
 
 export function LeaveStats({ items }: { items: LeaveApplication[] }) {
-  const year = String(new Date().getFullYear());
+  const year = String(yearInIst());
   const thisYear = items.filter((row) => row.startDate.startsWith(year));
   const pending = items.filter((row) => row.status === 'PENDING').length;
   const approvedDays = thisYear

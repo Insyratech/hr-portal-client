@@ -7,6 +7,7 @@ import { DataTable } from '@/components/dashboard/data-table';
 import { StatusBadge } from '@/components/dashboard/status-badge';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useGetLeaveApplicationsQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -59,6 +60,11 @@ function LeaveApplicationsBoardBody({ kicker, reviewBase }: { kicker: string; re
           { id: 'employee', header: 'Employee', cell: (row) => row.employeeName ?? '—' },
           { id: 'type', header: 'Type', cell: (row) => row.leaveTypeCode ?? '—' },
           { id: 'dates', header: 'Dates', cell: (row) => `${row.startDate} – ${row.endDate}` },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           { id: 'qty', header: 'Days', cell: (row) => row.quantity },
           {
             id: 'status',

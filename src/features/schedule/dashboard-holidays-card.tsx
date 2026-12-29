@@ -12,11 +12,12 @@ import {
   upcomingHolidays,
 } from '@/features/schedule/holiday-format';
 import { useGetHolidaysQuery } from '@/store/api/api';
+import { todayInIst } from '@/lib/ist-format';
 
 /** Dashboard card: next company holidays, separate from shift/week schedule. */
 export function DashboardHolidaysCard() {
   const { data: holidaysData, isLoading } = useGetHolidaysQuery();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIst();
 
   if (isLoading) {
     return <CardSkeleton />;

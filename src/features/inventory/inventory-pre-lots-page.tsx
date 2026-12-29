@@ -25,12 +25,8 @@ import {
   usePromoteInventoryPreLotMutation,
 } from '@/store/api/api';
 import type { InventoryPreLot } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
-}
 
 function formatComponents(row: InventoryPreLot): string {
   return row.components
@@ -201,7 +197,7 @@ export function InventoryPreLotsPage() {
           {
             id: 'when',
             header: 'When',
-            cell: (row) => formatWhen(row.createdAt),
+            cell: (row) => formatIstDateTime(row.createdAt),
           },
           {
             id: 'employee',
@@ -259,7 +255,7 @@ export function InventoryPreLotsPage() {
           <DialogTitle>Create lot from preparation</DialogTitle>
           <DialogDescription>
             {active
-              ? `${active.recipeName || 'Reagent'} · ${formatWhen(active.createdAt)}`
+              ? `${active.recipeName || 'Reagent'} · ${formatIstDateTime(active.createdAt)}`
               : 'Link this preparation to a new inventory lot.'}
           </DialogDescription>
 

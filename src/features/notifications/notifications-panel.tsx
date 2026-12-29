@@ -15,6 +15,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setNotificationsOpen } from '@/store/slices/ui-slice';
 import type { NotificationItem } from '@/types/api';
+import { formatIstDate } from '@/lib/ist-format';
 
 function formatRelativeTime(iso: string): string {
   const date = new Date(iso);
@@ -27,7 +28,7 @@ function formatRelativeTime(iso: string): string {
   if (diffHours < 24) return `${diffHours}h ago`;
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+  return formatIstDate(iso);
 }
 
 function notificationIcon(item: NotificationItem): IconName {

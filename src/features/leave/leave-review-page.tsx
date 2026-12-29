@@ -15,6 +15,7 @@ import { leaveJourneySteps } from '@/features/leave/leave-journey';
 import { ProjectLeadReviewCard } from '@/features/leave/project-lead-review-card';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
 import {
@@ -111,6 +112,7 @@ export function LeaveReviewPage({ listHref }: { listHref: string }) {
           <p className="text-sm text-muted">
             {row.quantity} day{row.quantity === 1 ? '' : 's'} · {row.duration === 'half' ? 'Half day' : 'Full day'}
           </p>
+          <p className="text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
           {row.reason ? <p className="text-sm">{row.reason}</p> : null}
           {row.reviewerComment ? (
             <p className="text-sm">

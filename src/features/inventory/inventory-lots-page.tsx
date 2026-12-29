@@ -11,6 +11,7 @@ import { SELECT_CLASS } from '@/features/inventory/inventory-constants';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
 import { useGetInventoryLotsQuery } from '@/store/api/api';
+import { todayInIst } from '@/lib/ist-format';
 import type { InventoryLot, InventoryLotStatus } from '@/types/api';
 
 type KitStatus = InventoryLotStatus | 'expired';
@@ -30,17 +31,6 @@ function kitStatus(row: InventoryLot, today: string): KitStatus {
   return row.status;
 }
 
-function todayInIndia(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((entry) => entry.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
 
 function matchesLotSearch(row: InventoryLot, query: string, status: string): boolean {
   const q = query.trim().toLowerCase();
@@ -80,7 +70,7 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
   const [statusFilter, setStatusFilter] = useState<KitStatus | 'all'>('all');
   const title = kitsOnly ? 'Kits' : 'Lots';
   const noun = kitsOnly ? 'kit' : 'lot';
-  const today = todayInIndia();
+  const today = todayInIst();
 
   useEffect(() => {
     if (!canManage) return;

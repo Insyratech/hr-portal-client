@@ -8,6 +8,7 @@ import { PageLoading } from '@/components/ui/page-loading';
 import { WorkDeskSection } from '@/features/work/work-desk-section';
 import { useGetLeadDailyWorkQuery } from '@/store/api/api';
 import type { LeadDailyWorkEntry } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 const CATEGORY_LABEL: Record<string, string> = {
   PLANNED: 'Planned',
@@ -15,9 +16,6 @@ const CATEGORY_LABEL: Record<string, string> = {
   SKILL: 'Skill',
 };
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function groupEntries(entries: LeadDailyWorkEntry[]) {
   const byDate = new Map<string, LeadDailyWorkEntry[]>();
@@ -109,7 +107,7 @@ export function LeadDailyWorkPanel({
               type="date"
               value={from}
               max={to || undefined}
-              onChange={(event) => setFrom(event.target.value || todayIso())}
+              onChange={(event) => setFrom(event.target.value || todayInIst())}
             />
           </div>
           <div>
@@ -119,7 +117,7 @@ export function LeadDailyWorkPanel({
               type="date"
               value={to}
               min={from || undefined}
-              onChange={(event) => setTo(event.target.value || todayIso())}
+              onChange={(event) => setTo(event.target.value || todayInIst())}
             />
           </div>
           <p className="text-sm text-muted">

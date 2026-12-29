@@ -11,20 +11,18 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useApplyCompOffAdjustmentMutation, useGetCompOffEligibleLeavesQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
+import { todayInIst } from '@/lib/ist-format';
 
 function monthOf(iso: string): string {
   return iso.slice(0, 7);
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function RequestCompOffAdjustForm({ onApplied }: { onApplied?: () => void }) {
   const canApply = useAppSelector((state) =>
     state.permissions.permissions.includes(PERMISSIONS.COMP_OFF_APPLY),
   );
-  const month = monthOf(todayIso());
+  const month = monthOf(todayInIst());
   const { data, isFetching } = useGetCompOffEligibleLeavesQuery({ month }, { skip: !canApply });
   const [apply, { isLoading }] = useApplyCompOffAdjustmentMutation();
   const [leaveApplicationId, setLeaveApplicationId] = useState('');

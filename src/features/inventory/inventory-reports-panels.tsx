@@ -5,6 +5,7 @@ import { DataTable } from '@/components/dashboard/data-table';
 import { Meta } from '@/components/layout/meta';
 import { formatInr } from '@/features/finance/finance-procurement-utils';
 import type { InventoryReportsBundle } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 type Props = {
   reports: InventoryReportsBundle;
@@ -157,7 +158,7 @@ export function InventoryReportsPanels({ reports, loading = false }: Props) {
               {
                 id: 'when',
                 header: 'When',
-                cell: (row) => row.createdAt.slice(0, 16).replace('T', ' '),
+                cell: (row) => formatIstDateTime(row.createdAt),
               },
               {
                 id: 'code',

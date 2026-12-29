@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { PageLoading } from '@/components/ui/page-loading';
 import { LeadTeamRequestsPanel } from '@/features/work/lead-team-requests-panel';
 import { useGetLeadPermissionsQuery } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function historyTone(status: string): 'approved' | 'pending' | 'rejected' {
   const value = status.toUpperCase();
@@ -129,7 +130,7 @@ export function TeamPermissionsPage() {
             {
               id: 'acted',
               header: 'You acted',
-              cell: (row) => row.actedAt.slice(0, 10),
+              cell: (row) => formatIstDateTime(row.actedAt),
             },
             {
               id: 'status',

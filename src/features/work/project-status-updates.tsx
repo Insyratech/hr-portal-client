@@ -12,6 +12,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { WorkDeskSection } from '@/features/work/work-desk-section';
 import type { ProjectStatusUpdate, ProjectUpdateTopic } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const textareaClass =
   'min-h-[96px] w-full rounded border border-border bg-background px-3 py-2 text-sm text-foreground shadow-card outline-none focus:border-foreground';
@@ -35,14 +36,6 @@ const TOPIC_LABEL: Record<ProjectUpdateTopic, string> = {
   OTHER: 'Other',
 };
 
-function formatPostedAt(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
 
 export function ProjectStatusUpdateList({
   updates,
@@ -71,7 +64,7 @@ export function ProjectStatusUpdateList({
               </span>
             ) : null}
             <p className="text-xs text-muted">
-              {item.authorName} · {formatPostedAt(item.createdAt)}
+              {item.authorName} · {formatIstDateTime(item.createdAt)}
             </p>
           </div>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{item.body}</p>

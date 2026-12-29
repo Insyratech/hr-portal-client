@@ -27,6 +27,7 @@ import {
   useLazyGetQmsVersionDownloadUrlQuery,
   useSubmitQmsSubmissionMutation,
 } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function QmsDocumentDetailBody({ id }: { id: string }) {
   const router = useRouter();
@@ -198,7 +199,7 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
         </div>
         <div>
           <dt className="text-muted">Updated</dt>
-          <dd className="mt-1 font-medium">{new Date(document.updatedAt).toLocaleString()}</dd>
+          <dd className="mt-1 font-medium">{formatIstDateTime(document.updatedAt)}</dd>
         </div>
       </dl>
 
@@ -220,7 +221,8 @@ function QmsDocumentDetailBody({ id }: { id: string }) {
                     {version.revisionLabel} · {version.versionStatus}
                   </p>
                   <p className="text-muted">
-                    {version.originalFileName} · approved by {version.approvedByName}
+                    {version.originalFileName} · approved by {version.approvedByName} ·{' '}
+                    {formatIstDateTime(version.approvedAt)}
                   </p>
                 </div>
                 <Button

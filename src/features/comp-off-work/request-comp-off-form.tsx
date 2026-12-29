@@ -10,16 +10,14 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { useApplyCompOffWorkMutation, useGetCompOffProjectsQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
+import { todayInIst } from '@/lib/ist-format';
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function RequestCompOffForm({ onApplied }: { onApplied?: () => void }) {
   const canApply = useAppSelector((state) =>
     state.permissions.permissions.includes(PERMISSIONS.COMP_OFF_APPLY),
   );
-  const [workDate, setWorkDate] = useState(todayIso);
+  const [workDate, setWorkDate] = useState(todayInIst);
   const { data: projectsData } = useGetCompOffProjectsQuery(undefined, { skip: !canApply });
   const [apply, { isLoading }] = useApplyCompOffWorkMutation();
   const toast = useToast();

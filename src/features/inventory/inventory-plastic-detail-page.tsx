@@ -27,6 +27,7 @@ import {
   useGetInventoryPlasticMovementsQuery,
   useGetInventoryPlasticStockItemQuery,
 } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 export function InventoryPlasticDetailPage() {
   const params = useParams<{ id: string }>();
@@ -180,7 +181,7 @@ export function InventoryPlasticDetailPage() {
             {
               id: 'when',
               header: 'When',
-              cell: (row) => new Date(row.createdAt).toLocaleString(),
+              cell: (row) => formatIstDateTime(row.createdAt),
             },
             { id: 'type', header: 'Type', cell: (row) => row.movementType },
             {

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { cn } from '@/lib/utils';
 import { useGetProjectMembersQuery } from '@/store/api/api';
 import type { WorkProjectMember, WorkProjectPastMember } from '@/types/api';
+import { formatIstDate } from '@/lib/ist-format';
 
 export type ProjectMembersCardProject = {
   id?: string;
@@ -30,9 +31,7 @@ function formatLeftReason(reason: string | null): string {
 }
 
 function formatShortDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatIstDate(value, value);
 }
 
 /** Sorted roster with the lead first, then everyone else alphabetically. */

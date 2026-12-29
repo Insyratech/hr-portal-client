@@ -10,6 +10,7 @@ import { formatAssignmentStatus } from '@/features/attendance/assignment-status'
 import { formatShiftSummary } from '@/features/attendance/shift-label';
 import { workWeekLabel } from '@/features/attendance/work-week-label';
 import { useGetHolidaysQuery, useGetMyScheduleQuery } from '@/store/api/api';
+import { todayInIst } from '@/lib/ist-format';
 
 function formatShiftHoursLabel(row: {
   flexible: boolean;
@@ -29,7 +30,7 @@ function formatShiftHoursLabel(row: {
 export function MySchedulePage() {
   const { data: scheduleData, isLoading: scheduleLoading, isError: scheduleError } = useGetMyScheduleQuery();
   const { data: holidaysData, isLoading: holidaysLoading, isError: holidaysError } = useGetHolidaysQuery();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIst();
 
   if (scheduleLoading || holidaysLoading) {
     return <PageLoading compact message="Loading your schedule…" />;

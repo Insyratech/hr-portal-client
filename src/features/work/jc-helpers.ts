@@ -1,5 +1,6 @@
 import { uploadToSignedSession } from '@/lib/signed-upload';
 import type { ApiSuccess, JcPptUploadSession } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 type CreateUpload = (arg: {
   fileName: string;
@@ -75,13 +76,5 @@ export function jcStatusLabel(status: string): string {
 }
 
 export function formatJcWhen(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Kolkata',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatIstDateTime(iso, iso);
 }

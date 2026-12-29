@@ -22,18 +22,8 @@ import {
   useGmEmailWeeklyPptMutation,
   useLazyGetWeeklyWorkUpdateDownloadQuery,
 } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
-function formatSharedAt(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Kolkata',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 function removedLabel(reason: string | null): string {
   if (reason === 'emailed') return 'Emailed';
@@ -212,7 +202,7 @@ function GmWeeklyUpdatesInner() {
                             {share.weekStart} → {share.weekEnd}
                           </p>
                           <p className="mt-1 text-xs text-muted">
-                            Shared via {share.sharedByName} · {formatSharedAt(share.sharedAt)} IST ·{' '}
+                            Shared via {share.sharedByName} · {formatIstDateTime(share.sharedAt)} ·{' '}
                             {share.fileCount} file{share.fileCount === 1 ? '' : 's'} · {share.availableCount} still in
                             storage
                           </p>
@@ -272,7 +262,7 @@ function GmWeeklyUpdatesInner() {
                                     {!file.fileAvailable ? (
                                       <p className="mt-1 text-xs text-muted">
                                         {removedLabel(file.fileRemovedReason)}
-                                        {file.fileRemovedAt ? ` · ${formatSharedAt(file.fileRemovedAt)}` : ''}
+                                        {file.fileRemovedAt ? ` · ${formatIstDateTime(file.fileRemovedAt)}` : ''}
                                         {file.emailRecipient ? ` · ${file.emailRecipient}` : ''}
                                       </p>
                                     ) : null}

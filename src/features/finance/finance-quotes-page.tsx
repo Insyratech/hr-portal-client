@@ -36,6 +36,7 @@ import {
 } from '@/store/api/api';
 import type { SalesQuote } from '@/types/api';
 import { PERMISSIONS } from '@/types/permissions';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function canEditQuote(status: SalesQuote['status']): boolean {
   return status === 'draft' || status === 'sent' || status === 'accepted';
@@ -350,7 +351,7 @@ export function FinanceQuotesPage() {
                             {version.changeNote ? ` — ${version.changeNote}` : ''}
                           </span>
                           <span className="text-xs text-muted">
-                            {new Date(version.createdAt).toLocaleString('en-IN')}
+                            {formatIstDateTime(version.createdAt)}
                           </span>
                         </button>
                         {expandedVersionId === version.id ? (

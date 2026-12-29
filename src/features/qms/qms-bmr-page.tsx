@@ -36,6 +36,7 @@ import {
 } from './qms-bmr-types';
 import { QmsPreviewTable } from './qms-preview-table';
 import { UploadCompletedAudit } from './qms-uploaded-documents';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const BASE_PATH = `/qms/forms/${BMR_CODE}`;
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
@@ -71,13 +72,6 @@ function displayTime(value: string) {
   return `${String(hour % 12 || 12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
 
-function displayTimestamp(value: string) {
-  return new Date(value).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
 
 function statusLabel(record: BmrRecord) {
   if (record.status === 'processing') return 'Processing';
@@ -993,7 +987,7 @@ function BmrDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
       ) : (
         <Section title="Preparation in progress">
           <p className="text-sm text-muted">
-            Started {displayTimestamp(record.startedAt)}. Your initial information is saved. After
+            Started {formatIstDateTime(record.startedAt)}. Your initial information is saved. After
             preparing the reagent, continue to enter the QC results.
           </p>
           {list.isError ? (
@@ -1026,7 +1020,7 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
     },
     { id: 'reagent', header: 'Reagent', cell: (row) => row.initial.reagentName },
     { id: 'batch', header: 'Batch ID', cell: (row) => row.initial.batchId },
-    { id: 'started', header: 'Started', cell: (row) => displayTimestamp(row.startedAt) },
+    { id: 'started', header: 'Started', cell: (row) => formatIstDateTime(row.startedAt) },
     { id: 'status', header: 'Status', cell: (row) => statusLabel(row) },
     {
       id: 'action',

@@ -30,6 +30,7 @@ import type {
   InventoryStorageMovementRow,
   InventoryStoragePlasticRow,
 } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const PREVIEW_LIMIT = 5;
 
@@ -143,7 +144,7 @@ function matchesHistorySearch(row: InventoryStorageMovementRow, query: string): 
   return matchesStorageSearch(
     [
       row.createdAt,
-      new Date(row.createdAt).toLocaleString(),
+      formatIstDateTime(row.createdAt),
       row.movementType,
       row.source,
       row.label,
@@ -353,7 +354,7 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
     {
       id: 'when',
       header: 'When',
-      cell: (row) => new Date(row.createdAt).toLocaleString(),
+      cell: (row) => formatIstDateTime(row.createdAt),
     },
     { id: 'type', header: 'Type', cell: (row) => row.movementType },
     { id: 'label', header: 'Ref', cell: (row) => row.label },

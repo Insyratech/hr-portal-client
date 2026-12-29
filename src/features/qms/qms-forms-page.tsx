@@ -22,6 +22,7 @@ import { QmsFileRegister } from '@/features/qms/qms-file-register';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
 import type { QmsFormIssue, QmsFormTemplate } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 type FormRow = QmsFormTemplate & { id: string };
 
@@ -218,7 +219,7 @@ function QmsFormsBody() {
                 {
                   id: 'at',
                   header: 'Downloaded at',
-                  cell: (row) => new Date(row.downloadedAt).toLocaleString(),
+                  cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.downloadedAt)}</span>,
                 },
               ]}
               rows={departmentIssues}

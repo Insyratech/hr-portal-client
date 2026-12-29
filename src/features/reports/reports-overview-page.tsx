@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useGetCompaniesQuery, useGetReportsOverviewQuery } from '@/store/api/api';
+import { monthInIst } from '@/lib/ist-format';
 
 type NamedCount = { id: string; name: string; count: number };
 
@@ -18,7 +19,7 @@ const NAME_COUNT_COLUMNS: DataTableColumn<NamedCount>[] = [
 ];
 
 export function ReportsOverviewPage({ kicker }: { kicker: string }) {
-  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => monthInIst());
   const [companyId, setCompanyId] = useState('');
   const { data: companiesData } = useGetCompaniesQuery();
   const { data, isLoading, isError } = useGetReportsOverviewQuery({

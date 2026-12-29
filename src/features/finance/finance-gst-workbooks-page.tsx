@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { downloadCsv } from '@/features/finance/finance-gst-utils';
+import { istCalendarParts } from '@/lib/ist-format';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -23,9 +24,9 @@ export function FinanceGstWorkbooksPage() {
     permissions.includes(PERMISSIONS.FINANCE_GST_MANAGE) ||
     permissions.includes(PERMISSIONS.FINANCE_TAX_MANAGE);
 
-  const now = new Date();
-  const [periodYear, setPeriodYear] = useState(String(now.getFullYear()));
-  const [periodMonth, setPeriodMonth] = useState(String(now.getMonth() + 1));
+  const now = istCalendarParts();
+  const [periodYear, setPeriodYear] = useState(String(now.year));
+  const [periodMonth, setPeriodMonth] = useState(String(now.month));
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 

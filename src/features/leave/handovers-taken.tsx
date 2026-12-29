@@ -1,5 +1,6 @@
 import { Meta } from '@/components/layout/meta';
 import { StatusBadge } from '@/components/dashboard/status-badge';
+import { formatIstDateTime } from '@/lib/ist-format';
 import type { LeaveApplication } from '@/types/api';
 
 export function HandoversTakenList({ items }: { items: LeaveApplication[] }) {
@@ -26,7 +27,8 @@ export function HandoversTakenList({ items }: { items: LeaveApplication[] }) {
             />
           </div>
           <p className="mt-2 text-sm text-muted">
-            {row.quantity} day{row.quantity === 1 ? '' : 's'} · you accepted handover
+            {row.quantity} day{row.quantity === 1 ? '' : 's'} · applied {formatIstDateTime(row.createdAt)} · you
+            accepted handover
           </p>
         </div>
       ))}

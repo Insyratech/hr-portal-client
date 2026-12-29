@@ -12,10 +12,8 @@ import { useApplyWorkPermissionMutation, useGetMyWorkPermissionsQuery } from '@/
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
 import type { WorkPermission } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function RequestPermissionForm({ onApplied }: { onApplied?: () => void }) {
   const canApply = useAppSelector((state) =>
@@ -23,7 +21,7 @@ export function RequestPermissionForm({ onApplied }: { onApplied?: () => void })
   );
   const { data } = useGetMyWorkPermissionsQuery(undefined, { skip: !canApply });
   const [apply, { isLoading }] = useApplyWorkPermissionMutation();
-  const [date, setDate] = useState(todayIso);
+  const [date, setDate] = useState(todayInIst);
   const [slot, setSlot] = useState<WorkPermission['slot']>('START');
   const toast = useToast();
   const items = data?.data.items ?? [];

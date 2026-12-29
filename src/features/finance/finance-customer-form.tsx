@@ -25,6 +25,7 @@ import {
   useUpdateFinanceCustomerMutation,
 } from '@/store/api/api';
 import type { FinanceCustomer, GstinLookupResult } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const STEPS: {
   id: string;
@@ -794,7 +795,7 @@ export function FinanceCustomerForm({ customer, onSaved, onCancel }: CustomerFor
                   <li key={entry.id}>
                     <span className="text-foreground">{entry.fieldName}</span>:{' '}
                     {entry.oldValue || '—'} → {entry.newValue || '—'}{' '}
-                    <span className="text-muted">({new Date(entry.changedAt).toLocaleString('en-IN')})</span>
+                    <span className="text-muted">({formatIstDateTime(entry.changedAt)})</span>
                   </li>
                 ))}
               </ul>

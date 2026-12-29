@@ -22,6 +22,7 @@ import {
   useGetQmsFormRegisterQuery,
 } from '@/store/api/api';
 import type { QmsUploadedDocument } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const FILE_TYPES: Record<string, string> = {
@@ -358,7 +359,7 @@ export function QmsUploadedDocuments({
         <div className="space-y-1">
           <p>{row.uploadedByName}</p>
           <p className="whitespace-nowrap text-xs text-muted">
-            {new Date(row.uploadedAt).toLocaleString()}
+            {formatIstDateTime(row.uploadedAt)}
           </p>
         </div>
       ),

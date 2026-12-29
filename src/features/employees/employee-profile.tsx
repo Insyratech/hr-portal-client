@@ -33,6 +33,7 @@ import {
 } from '@/features/auth/role-access';
 import { roleLabel } from '@/features/employees/onboarding-roles';
 import { PERMISSIONS } from '@/types/permissions';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -242,7 +243,7 @@ export function EmployeeProfile({ basePath = '/hr/employees' }: { basePath?: str
           items={(audit?.data ?? []).map((item) => ({
             id: item.id,
             title: item.action,
-            detail: item.createdAt,
+            detail: formatIstDateTime(item.createdAt),
           }))}
         />
       ) : null}

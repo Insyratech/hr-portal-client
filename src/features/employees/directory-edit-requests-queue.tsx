@@ -17,6 +17,7 @@ import {
   useRejectDirectoryEditRequestMutation,
 } from '@/store/api/api';
 import type { DirectoryEditRequest, DirectoryEditRequestStatus } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const STATUSES: DirectoryEditRequestStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'FULFILLED', 'CANCELLED'];
 
@@ -109,7 +110,7 @@ function EditRequestsBody() {
           {
             id: 'until',
             header: 'Unlocked until',
-            cell: (row) => (row.unlockedUntil ? new Date(row.unlockedUntil).toLocaleString() : '—'),
+            cell: (row) => (row.unlockedUntil ? formatIstDateTime(row.unlockedUntil) : '—'),
           },
           {
             id: 'actions',

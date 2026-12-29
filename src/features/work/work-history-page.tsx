@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { Button } from '@/components/ui/button';
 import { useGetWorkHistoryQuery } from '@/store/api/api';
+import { monthInIst } from '@/lib/ist-format';
 
 function shiftMonth(month: string, delta: number): string {
   const [year, m] = month.split('-').map(Number);
@@ -23,7 +24,7 @@ function weekdayIndex(isoDate: string): number {
 export function WorkHistoryPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const month = searchParams.get('month') || new Date().toISOString().slice(0, 7);
+  const month = searchParams.get('month') || monthInIst();
   const { data, isLoading } = useGetWorkHistoryQuery({ month });
   const history = data?.data;
   const leading = useMemo(() => (history?.days[0] ? weekdayIndex(history.days[0].isoDate) : 0), [history]);

@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAcceptCompOffProjectLeadMutation } from '@/store/api/api';
 import type { CompOffWork } from '@/types/api';
@@ -37,6 +38,7 @@ export function CompOffLeadReviewCard({
           Compensatory work to earn COMP leave
           {row.projectName ? ` · ${row.projectName}` : ''}
         </p>
+        <p className="mt-1 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
       </div>
       {row.reason ? <p className="text-sm text-muted">{row.reason}</p> : null}
       <Button type="button" disabled={isLoading} onClick={() => void onAccept()}>

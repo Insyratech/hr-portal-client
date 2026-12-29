@@ -22,6 +22,7 @@ import {
   useLazyGetHrInvoiceQuery,
 } from '@/store/api/api';
 import type { HrInvoiceCurrency, HrInvoiceSummary } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 type DraftLine = {
   key: string;
@@ -33,9 +34,6 @@ type DraftLine = {
 
 const CURRENCIES: HrInvoiceCurrency[] = ['INR', 'GBP', 'USD', 'EUR'];
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function emptyLine(): DraftLine {
   return { key: crypto.randomUUID(), description: '', detail: '', quantity: '1', unitPrice: '' };
@@ -59,8 +57,8 @@ export function HrInvoicesPage() {
   const [clientId, setClientId] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientAddress, setClientAddress] = useState('');
-  const [issueDate, setIssueDate] = useState(todayIso);
-  const [dueDate, setDueDate] = useState(todayIso);
+  const [issueDate, setIssueDate] = useState(todayInIst);
+  const [dueDate, setDueDate] = useState(todayInIst);
   const [reference, setReference] = useState('');
   const [currency, setCurrency] = useState<HrInvoiceCurrency>('INR');
   const [issuerEmail, setIssuerEmail] = useState('');

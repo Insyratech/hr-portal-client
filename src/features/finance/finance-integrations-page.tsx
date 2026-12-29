@@ -30,6 +30,7 @@ import {
   useUpdateFinanceIntegrationSettingsMutation,
 } from '@/store/api/api';
 import { PERMISSIONS } from '@/types/permissions';
+import { formatIstDateTime, istCalendarParts } from '@/lib/ist-format';
 
 export function FinanceIntegrationsPage() {
   const permissions = useAppSelector((state) => state.permissions.permissions);
@@ -75,9 +76,9 @@ export function FinanceIntegrationsPage() {
   const [ewaySourceType, setEwaySourceType] = useState<'invoice' | 'delivery_note'>('invoice');
   const [ewaySourceId, setEwaySourceId] = useState('');
   const [ewayVehicle, setEwayVehicle] = useState('');
-  const now = new Date();
-  const [periodYear, setPeriodYear] = useState(String(now.getFullYear()));
-  const [periodMonth, setPeriodMonth] = useState(String(now.getMonth() + 1));
+  const now = istCalendarParts();
+  const [periodYear, setPeriodYear] = useState(String(now.year));
+  const [periodMonth, setPeriodMonth] = useState(String(now.month));
   const [checkoutInvoiceId, setCheckoutInvoiceId] = useState('');
 
   const settings = settingsData?.data;
@@ -502,7 +503,7 @@ export function FinanceIntegrationsPage() {
             },
             { id: 'rows', header: 'Rows', cell: (row) => String(row.rowCount) },
             { id: 'ref', header: 'Reference', cell: (row) => row.referenceId || '—' },
-            { id: 'created', header: 'Created', cell: (row) => row.createdAt.slice(0, 19) },
+            { id: 'created', header: 'Created', cell: (row) => formatIstDateTime(row.createdAt) },
           ]}
           rows={jobsData?.data ?? []}
           loading={jobsLoading}

@@ -25,6 +25,7 @@ import {
   useGetWorkWeekQuery,
 } from '@/store/api/api';
 import type { WorkPrioritiesApprovedItem, WorkPrioritiesQueueItem } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 const selectClass =
   'h-10 w-full rounded border border-border bg-background px-3 text-sm text-foreground shadow-card outline-none focus:border-foreground';
@@ -32,9 +33,6 @@ const selectClass =
 type QueueRow = WorkPrioritiesQueueItem & { id: string };
 type ApprovedRow = WorkPrioritiesApprovedItem & { id: string };
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function addDaysIso(iso: string, days: number): string {
   const date = new Date(`${iso}T00:00:00.000Z`);
@@ -65,7 +63,7 @@ function PrioritiesDesk({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const selectedId = searchParams.get('employeeId') ?? '';
-  const [weekDate, setWeekDate] = useState(todayIso);
+  const [weekDate, setWeekDate] = useState(todayInIst);
   const [departmentId, setDepartmentId] = useState('');
   const [employeeId, setEmployeeId] = useState('');
 
@@ -198,7 +196,7 @@ function PrioritiesDesk({
               id="priorities-week-date"
               type="date"
               value={weekDate}
-              onChange={(event) => setWeekDate(event.target.value || todayIso())}
+              onChange={(event) => setWeekDate(event.target.value || todayInIst())}
             />
           </div>
           <Button type="button" variant="outline" size="sm" onClick={goPrevWeek}>
@@ -207,7 +205,7 @@ function PrioritiesDesk({
           <Button type="button" variant="outline" size="sm" onClick={goNextWeek}>
             Next week
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setWeekDate(todayIso())}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setWeekDate(todayInIst())}>
             This week
           </Button>
         </div>

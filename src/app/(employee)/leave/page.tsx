@@ -27,6 +27,7 @@ import {
 } from '@/store/api/api';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import type { LeaveApplication } from '@/types/api';
 
 function tone(status: string): 'pending' | 'approved' | 'rejected' {
@@ -166,6 +167,7 @@ function LeavePageBody() {
                   ) : null}
                 </div>
               </div>
+              <p className="mb-4 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
               <LeaveJourney steps={leaveJourneySteps(row)} />
               {row.reviewerComment ? (
                 <p className="mt-4 text-sm">
@@ -189,6 +191,11 @@ function LeavePageBody() {
         columns={[
           { id: 'type', header: 'Type', cell: (row) => row.leaveTypeCode ?? '—' },
           { id: 'dates', header: 'Dates', cell: (row) => `${row.startDate} – ${row.endDate}` },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           { id: 'qty', header: 'Days', cell: (row) => row.quantity },
           {
             id: 'status',

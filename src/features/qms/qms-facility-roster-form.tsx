@@ -14,6 +14,7 @@ import {
 } from '@/features/qms/qms-reference-document-select';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { istTodayUtcDate } from '@/lib/ist-format';
 import { useAppSelector } from '@/store/hooks';
 import type { QmsFormTemplate } from '@/types/api';
 
@@ -24,8 +25,7 @@ function iso(date: Date): string {
 }
 
 function today(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  return istTodayUtcDate();
 }
 
 function auditDates(period: string, daily: boolean): string[] {

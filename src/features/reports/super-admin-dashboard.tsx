@@ -39,6 +39,7 @@ import {
   useGetReportsOverviewQuery,
 } from '@/store/api/api';
 import { cn } from '@/lib/utils';
+import { formatIstDateTime, monthInIst } from '@/lib/ist-format';
 
 type Panel =
   | 'projects'
@@ -119,7 +120,7 @@ export function SuperAdminDashboard() {
   const axisStroke = isDark ? '#737373' : '#a3a3a3';
   const gridStroke = isDark ? '#262626' : '#e5e5e5';
 
-  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(() => monthInIst());
   const [companyId, setCompanyId] = useState('');
   const [panel, setPanel] = useState<Panel>(null);
   const [projectFilter, setProjectFilter] = useState<ProjectFilter>('all');
@@ -797,7 +798,7 @@ export function SuperAdminDashboard() {
             {
               id: 'created',
               header: 'Opened',
-              cell: (row) => row.createdAt.slice(0, 10),
+              cell: (row) => formatIstDateTime(row.createdAt),
             },
           ]}
           rows={queues.grievances ?? []}

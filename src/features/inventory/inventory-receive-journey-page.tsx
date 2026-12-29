@@ -45,14 +45,12 @@ import {
   useUpdateInventoryCatalogItemMutation,
 } from '@/store/api/api';
 import type { InventoryCategory, InventoryCatalogItem } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 function formatTotalAmount(amount: string, quantity: string): string {
   return String(Math.round(Number(amount) * Number(quantity) * 10000) / 10000);
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /** Reject non-numeric tokens; parseQtyChipsInput only filters them out. */
 function validateQtyChipsField(raw: string, opts: { integers: boolean }): string | null {
@@ -96,7 +94,7 @@ export function InventoryReceiveJourneyPage() {
   const [receivePlastic, { isLoading: receivingPlastic }] = useReceiveInventoryPlasticStockMutation();
   const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
 
-  const [draft, setDraft] = useState<ReceiveJourneyDraft>(() => emptyReceiveJourneyDraft(todayIso()));
+  const [draft, setDraft] = useState<ReceiveJourneyDraft>(() => emptyReceiveJourneyDraft(todayInIst()));
   const [hydrated, setHydrated] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -104,7 +102,7 @@ export function InventoryReceiveJourneyPage() {
   useEffect(() => {
     const saved = loadReceiveJourneyDraft();
     if (saved) setDraft(saved);
-    else setDraft(emptyReceiveJourneyDraft(todayIso()));
+    else setDraft(emptyReceiveJourneyDraft(todayInIst()));
     setHydrated(true);
   }, []);
 

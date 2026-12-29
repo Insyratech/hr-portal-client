@@ -1,18 +1,12 @@
+import { todayInIst } from '@/lib/ist-format';
 import type { LeaveApplication } from '@/types/api';
-
-const WORK_TIMEZONE = 'Asia/Kolkata';
 
 function dateKey(value: string): string {
   return value.slice(0, 10);
 }
 
 export function todayIso(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: WORK_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+  return todayInIst(now);
 }
 
 export type LeavePresencePerson = {

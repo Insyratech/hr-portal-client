@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { SELECT_CLASS } from '@/features/finance/finance-constants';
+import { istCalendarParts } from '@/lib/ist-format';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -55,9 +56,9 @@ export function FinancePeriodLocksPage() {
   const [error, setError] = useState<string | null>(null);
   const [unlockingKey, setUnlockingKey] = useState<string | null>(null);
 
-  const now = new Date();
-  const defaultYear = now.getFullYear();
-  const defaultMonth = now.getMonth() + 1;
+  const now = istCalendarParts();
+  const defaultYear = now.year;
+  const defaultMonth = now.month;
 
   async function onLock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -16,6 +16,7 @@ import {
   useGetWorkBoardQuery,
 } from '@/store/api/api';
 import type { WorkBoard } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 const selectClass =
   'h-10 w-full rounded border border-border bg-background px-3 text-sm text-foreground shadow-card outline-none focus:border-foreground';
@@ -32,7 +33,7 @@ function TeamWeekBoard({
   employeeHref?: (employeeId: string) => string;
 }) {
   const searchParams = useSearchParams();
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInIst());
   const [departmentId, setDepartmentId] = useState('');
   const [employeeId, setEmployeeId] = useState(() => searchParams.get('employeeId') ?? '');
   const [todayFilter, setTodayFilter] = useState<TodayFilter>(() => {

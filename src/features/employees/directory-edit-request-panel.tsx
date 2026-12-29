@@ -11,6 +11,7 @@ import {
   useGetDirectoryEditRequestForEmployeeQuery,
 } from '@/store/api/api';
 import type { DirectoryEditRequest } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function statusCopy(open: DirectoryEditRequest | null): string | null {
   if (!open) return null;
@@ -18,7 +19,7 @@ function statusCopy(open: DirectoryEditRequest | null): string | null {
     return `Edit request pending Super Admin review. Reason: ${open.reason}`;
   }
   if (open.status === 'APPROVED' && open.unlockedUntil) {
-    return `Unlocked for Super Admin until ${new Date(open.unlockedUntil).toLocaleString()}.`;
+    return `Unlocked for Super Admin until ${formatIstDateTime(open.unlockedUntil)}.`;
   }
   return null;
 }

@@ -17,6 +17,7 @@ import {
   useLazyGetWeeklyWorkUpdateDownloadQuery,
   useShareWeeklyPptToGmMutation,
 } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function shiftWeekStart(weekStart: string, deltaWeeks: number): string {
   const date = new Date(`${weekStart}T00:00:00.000Z`);
@@ -24,17 +25,6 @@ function shiftWeekStart(weekStart: string, deltaWeeks: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-function formatSharedAt(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Kolkata',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 function CsoWeeklyUpdatesInner() {
   const toast = useToast();
@@ -231,7 +221,7 @@ function CsoWeeklyUpdatesInner() {
                       <p className="text-sm font-medium">
                         {share.fileCount} file{share.fileCount === 1 ? '' : 's'} · {share.sharedByName}
                       </p>
-                      <p className="mt-1 text-xs text-muted">{formatSharedAt(share.sharedAt)} IST</p>
+                      <p className="mt-1 text-xs text-muted">{formatIstDateTime(share.sharedAt)}</p>
                     </div>
                   </li>
                 ))}

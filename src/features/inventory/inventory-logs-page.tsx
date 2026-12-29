@@ -35,17 +35,13 @@ import type {
   InventoryLogPlasticIssueRow,
   InventoryReportPeriod,
 } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 const PREVIEW_LIMIT = 5;
 
 type PeriodSelection = InventoryReportPeriod | 'last_month';
 type AreaTab = 'stock_room' | 'stationery' | 'inside_lab';
 
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
-}
 
 function formatComponents(row: InventoryLogLabSubmissionRow): string {
   return row.components
@@ -109,7 +105,7 @@ function PlasticIssueRows({ rows }: { rows: InventoryLogPlasticIssueRow[] }) {
     <>
       {rows.map((row) => (
         <tr key={row.id} className="border-b border-border/60 align-top">
-          <td className="whitespace-nowrap px-3 py-2">{formatWhen(row.createdAt)}</td>
+          <td className="whitespace-nowrap px-3 py-2">{formatIstDateTime(row.createdAt)}</td>
           <td className="px-3 py-2">
             {row.employeeName}
             {row.employeeCode ? (
@@ -132,7 +128,7 @@ function TransferRows({ rows }: { rows: InventoryLogLotTransferRow[] }) {
     <>
       {rows.map((row) => (
         <tr key={row.id} className="border-b border-border/60 align-top">
-          <td className="whitespace-nowrap px-3 py-2">{formatWhen(row.createdAt)}</td>
+          <td className="whitespace-nowrap px-3 py-2">{formatIstDateTime(row.createdAt)}</td>
           <td className="px-3 py-2">
             {row.employeeName}
             {row.employeeCode ? (
@@ -165,7 +161,7 @@ function LabSubmissionRows({
     <>
       {rows.map((row) => (
         <tr key={row.id} className="border-b border-border/60 align-top">
-          <td className="whitespace-nowrap px-3 py-2">{formatWhen(row.createdAt)}</td>
+          <td className="whitespace-nowrap px-3 py-2">{formatIstDateTime(row.createdAt)}</td>
           <td className="px-3 py-2">
             {row.employeeName}
             {row.employeeCode ? (

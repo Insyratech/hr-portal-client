@@ -21,6 +21,7 @@ import {
   useUploadAttendanceImportMutation,
 } from '@/store/api/api';
 import type { AttendanceImport } from '@/types/api';
+import { monthInIst } from '@/lib/ist-format';
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -53,7 +54,7 @@ export function AttendanceImportHub({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<AttendanceImport | null>(null);
   const toast = useToast();
-  const defaultPeriod = new Date().toISOString().slice(0, 7);
+  const defaultPeriod = monthInIst();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

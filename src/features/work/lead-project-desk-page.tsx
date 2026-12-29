@@ -25,6 +25,7 @@ import {
   useRequestWorkPriorityResubmitMutation,
 } from '@/store/api/api';
 import type { LeadDailyWorkEntry, ProjectUpdateTopic } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 const APPROVAL_LABEL: Record<string, string> = {
   DRAFT: 'Draft',
@@ -55,13 +56,10 @@ function statusTone(status: string): 'approved' | 'pending' | 'rejected' {
   return 'pending';
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export function LeadProjectDeskPage({ projectId }: { projectId: string }) {
   const toast = useToast();
-  const [weekDate, setWeekDate] = useState(todayIso);
+  const [weekDate, setWeekDate] = useState(todayInIst);
   const [draft, setDraft] = useState('');
   const [topic, setTopic] = useState<ProjectUpdateTopic | ''>('');
   const { data, isLoading, isError, error, refetch } = useGetLeadProjectDeskQuery({
@@ -195,7 +193,7 @@ export function LeadProjectDeskPage({ projectId }: { projectId: string }) {
                 id="lead-desk-week"
                 type="date"
                 value={weekDate}
-                onChange={(event) => setWeekDate(event.target.value || todayIso())}
+                onChange={(event) => setWeekDate(event.target.value || todayInIst())}
               />
             </div>
             <p className="text-sm text-muted">

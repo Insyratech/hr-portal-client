@@ -1,3 +1,4 @@
+import { istTodayUtcDate } from '@/lib/ist-format';
 import type { InventoryReportPeriod } from '@/types/api';
 
 export type InventoryReportQuery = {
@@ -10,13 +11,8 @@ function toIso(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-function utcToday(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
 export function inventoryMonthRange(offsetMonths = 0): { from: string; to: string } {
-  const today = utcToday();
+  const today = istTodayUtcDate();
   const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offsetMonths, 1));
   const to = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offsetMonths + 1, 0));
   return { from: toIso(from), to: toIso(to) };

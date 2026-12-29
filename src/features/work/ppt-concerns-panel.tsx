@@ -17,6 +17,7 @@ import {
   useGetPptConcernsDeskQuery,
   useReviewPptConcernMutation,
 } from '@/store/api/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function concernStatusTone(status: PptUploadConcern['status']): 'approved' | 'pending' | 'rejected' {
   if (status === 'approved') return 'approved';
@@ -34,17 +35,6 @@ function kindLabel(kind: PptUploadConcern['kind']): string {
   return kind === 'jc' ? 'JC PPT' : 'Weekly PPT';
 }
 
-function formatWhen(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-IN', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Kolkata',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
-}
 
 /** Employee: raise a late-upload concern after Sunday 11:59 pm IST. */
 export function PptRaiseConcernPanel({
@@ -145,7 +135,7 @@ export function PptRaiseConcernPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={concernStatusTone(row.status)} label={row.status} />
                   <span className="text-muted">
-                    {row.weekStart} → {row.weekEnd} · {formatWhen(row.createdAt)}
+                    {row.weekStart} → {row.weekEnd} · {formatIstDateTime(row.createdAt)}
                   </span>
                 </div>
               </li>
@@ -225,7 +215,7 @@ export function PptRaiseConcernPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={concernStatusTone(row.status)} label={row.status} />
                     <span className="text-muted">
-                      {row.weekStart} → {row.weekEnd} · {formatWhen(row.createdAt)}
+                      {row.weekStart} → {row.weekEnd} · {formatIstDateTime(row.createdAt)}
                     </span>
                   </div>
                 </li>
@@ -291,7 +281,7 @@ export function PptConcernsReviewDesk({ kindFilter }: { kindFilter?: 'weekly' | 
                     {row.employeeName ?? 'Employee'} · {kindLabel(row.kind)}
                   </p>
                   <p className="mt-1 text-xs text-muted">
-                    Week {row.weekStart} → {row.weekEnd} · {formatWhen(row.createdAt)}
+                    Week {row.weekStart} → {row.weekEnd} · {formatIstDateTime(row.createdAt)}
                   </p>
                   <p className="mt-2 text-sm text-foreground">{row.reason}</p>
                   {row.screenshotUrl ? (

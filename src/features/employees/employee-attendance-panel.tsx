@@ -27,6 +27,7 @@ import { formatShiftOption } from '@/features/attendance/shift-label';
 import { formatAssignmentStatus, sortAssignmentsCurrentFirst } from '@/features/attendance/assignment-status';
 import { WORK_WEEK_OPTIONS, workWeekLabel } from '@/features/attendance/work-week-label';
 import type { ShiftAssignment, WorkWeek } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 export function EmployeeAttendancePanel({
   employeeId,
@@ -58,7 +59,7 @@ export function EmployeeAttendancePanel({
   );
   const shifts = (shiftsData?.data ?? []).filter((item) => item.active);
   const weeks = sortAssignmentsCurrentFirst(weeksData?.data ?? []);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIst();
   const currentShift = assignments.find((row) => !row.effectiveTo) ?? assignments[0];
   const currentWeek = weeks.find((row) => !row.effectiveTo) ?? weeks[0];
   const shiftDraft = editingShift ?? currentShift;

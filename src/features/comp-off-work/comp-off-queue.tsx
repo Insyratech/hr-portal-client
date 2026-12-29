@@ -16,6 +16,7 @@ import {
   workKindLabel,
 } from '@/features/comp-off-work/format';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -117,6 +118,11 @@ function CompOffQueueBody() {
           { id: 'kind', header: 'Type', cell: (row) => workKindLabel(row) },
           { id: 'work', header: 'Work date', cell: (row) => row.workDate },
           {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
+          {
             id: 'leave',
             header: 'Linked leave',
             cell: (row) => row.leaveDate ?? '—',
@@ -196,6 +202,11 @@ function CompOffQueueBody() {
         columns={[
           { id: 'employee', header: 'Employee', cell: (row) => row.employeeName ?? '—' },
           { id: 'leave', header: 'Leave day', cell: (row) => row.leaveDate },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           {
             id: 'type',
             header: 'Original leave',

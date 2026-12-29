@@ -18,6 +18,7 @@ import {
   useRenameQmsFileMutation,
 } from '@/store/api/api';
 import type { QmsFile } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function FileDetails({
   file,
@@ -140,7 +141,7 @@ function FileDetails({
                 {
                   id: 'created',
                   header: 'Created at',
-                  cell: (row) => new Date(row.createdAt).toLocaleString(),
+                  cell: (row) => formatIstDateTime(row.createdAt),
                 },
               ]}
               rows={documents.currentData?.data ?? []}
@@ -247,7 +248,7 @@ export function QmsFileRegister({
               id: 'last',
               header: 'Last document added',
               cell: (row) =>
-                row.lastDocumentAt ? new Date(row.lastDocumentAt).toLocaleString() : '—',
+                row.lastDocumentAt ? formatIstDateTime(row.lastDocumentAt) : '—',
             },
           ]}
           rows={rows}

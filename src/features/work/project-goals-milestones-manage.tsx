@@ -37,6 +37,7 @@ import {
   useUpdateProjectMilestoneMutation,
 } from '@/store/api/api';
 import type { ProjectActiveMilestone, ProjectMilestone } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function MilestoneHistoryDialog({
   milestone,
@@ -75,7 +76,7 @@ function MilestoneHistoryDialog({
             <article key={version} className="rounded border border-border p-3 text-sm">
               <p className="text-xs uppercase tracking-[0.12em] text-muted">Version {version}</p>
               <p className="mt-1 text-xs text-muted">
-                {rows[0]?.changedByName} · {new Date(rows[0]?.changedAt ?? '').toLocaleString()}
+                {rows[0]?.changedByName} · {formatIstDateTime(rows[0]?.changedAt)}
               </p>
               <p className="mt-2 text-sm">
                 <span className="text-muted">Reason: </span>

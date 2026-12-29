@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useGetWorkDayQuery, useSubmitWorkDayMutation } from '@/store/api/api';
 import type { WorkDayBoard } from '@/types/api';
+import { todayInIst } from '@/lib/ist-format';
 
 const selectClass =
   'h-10 w-full rounded border border-border bg-background px-3 text-sm text-foreground shadow-card outline-none focus:border-foreground';
@@ -26,9 +27,6 @@ const BLOCKERS = [
   { value: 'OTHER', label: 'Other' },
 ];
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 function blockerLabel(category: string): string {
   return BLOCKERS.find((row) => row.value === category)?.label ?? category;
@@ -279,7 +277,7 @@ function SubmittedSummary({ board }: { board: NonNullable<WorkDayBoard['submitte
 }
 
 export function TodayUpdate() {
-  const date = useMemo(() => todayIso(), []);
+  const date = useMemo(() => todayInIst(), []);
   const toast = useToast();
   const { data, isLoading } = useGetWorkDayQuery(date);
   const [submitDay, { isLoading: saving }] = useSubmitWorkDayMutation();

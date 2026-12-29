@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/dashboard/status-badge';
 import { useAcceptLeaveHandoverMutation, useGetMeQuery } from '@/store/api/api';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import type { LeaveApplication } from '@/types/api';
 
 export function HandoverReviewCard({
@@ -52,6 +53,7 @@ export function HandoverReviewCard({
       <p className="mt-2 text-sm text-muted">
         {application.quantity} day{application.quantity === 1 ? '' : 's'} · {application.duration === 'half' ? 'Half day' : 'Full day'}
       </p>
+      <p className="mt-2 text-sm text-muted">Applied {formatIstDateTime(application.createdAt)}</p>
       {application.reason ? <p className="mt-3 text-sm">{application.reason}</p> : null}
       <p className="mt-3 text-sm text-muted">
         {application.status === 'CANCELLED'

@@ -22,6 +22,7 @@ import {
 } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
+import { todayInIst } from '@/lib/ist-format';
 
 export function PermissionStatusList({ focusId }: { focusId: string | null }) {
   const canApply = useAppSelector((state) =>
@@ -32,7 +33,7 @@ export function PermissionStatusList({ focusId }: { focusId: string | null }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const toast = useToast();
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIst();
   const items = data?.data.items ?? [];
   const remaining = remainingInMonth(items, today, data?.data.quotaMinutes);
   const usedHours = usedInMonth(items, today) / 60;

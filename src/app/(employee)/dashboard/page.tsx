@@ -31,6 +31,7 @@ import { DashboardScheduleCard } from '@/features/schedule/dashboard-schedule-ca
 import { useAppSelector } from '@/store/hooks';
 import { greetingForHour, greetingWithName } from '@/lib/greeting';
 import { PERMISSIONS } from '@/types/permissions';
+import { todayInIst } from '@/lib/ist-format';
 
 export default function EmployeeDashboardPage() {
   const name = useAppSelector((state) => state.auth.user?.name);
@@ -80,8 +81,8 @@ export default function EmployeeDashboardPage() {
   const attendance = attendanceData?.data;
 
   const permissionRemaining = remainingText(
-    remainingInMonth(permissionData?.data.items ?? [], new Date().toISOString().slice(0, 10), permissionData?.data.quotaMinutes),
-    new Date().toISOString().slice(0, 10),
+    remainingInMonth(permissionData?.data.items ?? [], todayInIst(), permissionData?.data.quotaMinutes),
+    todayInIst(),
   );
 
   return (

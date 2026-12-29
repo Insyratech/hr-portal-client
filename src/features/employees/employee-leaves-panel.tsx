@@ -20,6 +20,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { latestPolicyRules } from '@/features/leave/leave-rule-form';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import {
   useCreateLeaveAllocationMutation,
   useDeleteLeaveAllocationMutation,
@@ -189,6 +190,7 @@ export function EmployeeLeavesPanel({
             {applications.map((row) => (
               <li key={row.id} className="border border-border px-4 py-3">
                 {row.leaveTypeCode} · {row.startDate} – {row.endDate} · {row.status}
+                {` · Applied ${formatIstDateTime(row.createdAt)}`}
                 {row.handoverEmployeeName ? ` · Handover: ${row.handoverEmployeeName}` : ''}
               </li>
             ))}

@@ -17,6 +17,7 @@ import { openQmsDocumentView } from '@/features/qms/open-qms-document';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
 import { formatQmsSubmissionStatus } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
+import { formatIstDateTime } from '@/lib/ist-format';
 import {
   useApproveQmsSubmissionMutation,
   useCompleteQmsSubmissionUploadMutation,
@@ -180,6 +181,12 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
           <dt className="text-muted">Submitted by</dt>
           <dd className="mt-1 break-words font-medium">{submission.submittedByName}</dd>
         </div>
+        <div className="min-w-0">
+          <dt className="text-muted">Submitted at</dt>
+          <dd className="mt-1 break-words font-medium">
+            {formatIstDateTime(submission.submittedAt ?? submission.createdAt)}
+          </dd>
+        </div>
         {submission.changeReason ? (
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-muted">Change reason</dt>
@@ -293,7 +300,8 @@ function QmsSubmissionDetailBody({ id }: { id: string }) {
           <ul className="space-y-2 text-sm">
             {submission.approvals.map((approval) => (
               <li key={approval.id} className="rounded border border-border px-3 py-2">
-                <span className="font-medium">{approval.decision}</span> · {approval.actorEmployeeName}
+                <span className="font-medium">{approval.decision}</span> · {approval.actorEmployeeName} ·{' '}
+                {formatIstDateTime(approval.createdAt)}
                 {approval.comment ? (
                   <p className="mt-1 text-muted">{approval.comment}</p>
                 ) : null}

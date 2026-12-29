@@ -1,8 +1,7 @@
+import { formatIstClock } from '@/lib/ist-format';
+
 export function formatClock(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return formatIstClock(iso);
 }
 
 export function formatDuration(minutes: number | null | undefined, sinceIso?: string | null): string | null {

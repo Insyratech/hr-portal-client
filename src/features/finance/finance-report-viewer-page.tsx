@@ -32,6 +32,7 @@ import {
   useGetFinanceVendorBalancesQuery,
 } from '@/store/api/api';
 import { PERMISSIONS } from '@/types/permissions';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 type RangeMode = 'range' | 'asOf' | 'none';
 
@@ -561,7 +562,7 @@ export function FinanceReportViewerPage() {
       {reportId === 'activity' && activity.data?.data ? (
         <DataTable
           columns={[
-            { id: 'when', header: 'When', cell: (row) => new Date(row.createdAt).toLocaleString() },
+            { id: 'when', header: 'When', cell: (row) => formatIstDateTime(row.createdAt) },
             { id: 'action', header: 'Action', cell: (row) => row.action },
             { id: 'entity', header: 'Entity', cell: (row) => row.entityType },
             {

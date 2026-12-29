@@ -13,17 +13,14 @@ import {
   useGetEmployeesQuery,
   useGetWorkAnalyticsQuery,
 } from '@/store/api/api';
+import { monthInIst } from '@/lib/ist-format';
 import type { WorkAttentionLabel } from '@/types/api';
 
 const selectClass =
   'h-10 w-full rounded border border-border bg-background px-3 text-sm text-foreground shadow-card outline-none focus:border-foreground';
 
-function monthNow() {
-  return new Date().toISOString().slice(0, 7);
-}
-
 function monthsAgo(count: number) {
-  const [year, month] = monthNow().split('-').map(Number);
+  const [year, month] = monthInIst().split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1 - (count - 1), 1));
   return date.toISOString().slice(0, 7);
 }
@@ -40,7 +37,7 @@ export function WorkAnalyticsPanel({
 }) {
   const teamMode = !fixedEmployeeId;
   const [from, setFrom] = useState(() => monthsAgo(6));
-  const [to, setTo] = useState(() => monthNow());
+  const [to, setTo] = useState(() => monthInIst());
   const [departmentId, setDepartmentId] = useState('');
   const [employeeId, setEmployeeId] = useState('');
   const [showMonthTable, setShowMonthTable] = useState(teamMode);

@@ -22,6 +22,7 @@ import {
   QMS_SUBMISSION_STATUS_OPTIONS,
 } from '@/features/qms/qms-status';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useGetQmsSubmissionsQuery, useLazyGetQmsSubmissionDownloadUrlQuery } from '@/store/api/api';
 import type { QmsSubmission, QmsSubmissionStatus } from '@/types/api';
 
@@ -138,6 +139,15 @@ function QmsSubmissionsBody() {
               cell: (row) => formatQmsSubmissionStatus(row.status),
             },
             { id: 'by', header: 'Submitted by', cell: (row) => row.submittedByName },
+            {
+              id: 'submitted',
+              header: 'Submitted at',
+              cell: (row) => (
+                <span className="whitespace-nowrap">
+                  {formatIstDateTime(row.submittedAt ?? row.createdAt)}
+                </span>
+              ),
+            },
             {
               id: 'view',
               header: 'File',

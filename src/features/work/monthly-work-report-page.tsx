@@ -17,6 +17,7 @@ import {
 } from '@/store/api/api';
 import { jcStatusLabel } from '@/features/work/jc-helpers';
 import type { MonthlyWorkReportDetail } from '@/types/api';
+import { formatIstDateTime } from '@/lib/ist-format';
 
 function timingLabel(timing: 'on_time' | 'last_hour' | 'late' | null): string {
   if (timing === 'late') return 'late';
@@ -172,7 +173,7 @@ function EmployeeReport({ detail }: { detail: MonthlyWorkReportDetail }) {
             {detail.jc.uploads.map((upload) => (
               <li key={upload.id} className="text-foreground">
                 <span>
-                  {upload.uploadedAt.slice(0, 10)}
+                  {formatIstDateTime(upload.uploadedAt)}
                   <span className="text-muted"> · {jcStatusLabel(upload.status)}</span>
                   {upload.late || upload.timing === 'late' ? (
                     <span className="text-muted"> · late</span>
