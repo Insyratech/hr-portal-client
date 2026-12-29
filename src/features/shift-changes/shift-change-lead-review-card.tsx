@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { shiftChangeDateLabel } from '@/features/shift-changes/shift-change-journey';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAcceptShiftChangeProjectLeadMutation } from '@/store/api/api';
 import type { ShiftChangeRequest } from '@/types/api';
@@ -39,6 +40,7 @@ export function ShiftChangeLeadReviewCard({
           {row.currentShiftName ? ` (current: ${row.currentShiftName})` : ''}
           {row.projectName ? ` · ${row.projectName}` : ''}
         </p>
+        <p className="mt-1 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
       </div>
       {row.reason ? <p className="text-sm text-muted">{row.reason}</p> : null}
       <Button type="button" disabled={isLoading} onClick={() => void onAccept()}>

@@ -766,6 +766,11 @@ export function SuperAdminDashboard() {
               cell: (row) => `${row.startDate} → ${row.endDate}`,
             },
             {
+              id: 'applied',
+              header: 'Applied',
+              cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+            },
+            {
               id: 'shift',
               header: 'Shift',
               cell: (row) => `${row.currentShiftName ?? '—'} → ${row.requestedShiftName ?? '—'}`,

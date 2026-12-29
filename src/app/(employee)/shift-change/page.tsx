@@ -15,6 +15,7 @@ import {
   shiftChangeJourneySteps,
 } from '@/features/shift-changes/shift-change-journey';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -102,6 +103,7 @@ export default function ShiftChangePage() {
                   <p className="text-sm font-medium">
                     {shiftChangeDateLabel(row)} · {row.requestedShiftName ?? 'Shift'}
                   </p>
+                  <p className="mt-1 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
                   <p className="mt-1 text-sm text-muted">{row.reason}</p>
                 </div>
                 {row.status === 'PENDING' ? (
@@ -127,6 +129,11 @@ export default function ShiftChangePage() {
         <DataTable
           columns={[
             { id: 'dates', header: 'Dates', cell: (row) => shiftChangeDateLabel(row) },
+            {
+              id: 'applied',
+              header: 'Applied',
+              cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+            },
             { id: 'shift', header: 'Requested', cell: (row) => row.requestedShiftName ?? '—' },
             {
               id: 'status',

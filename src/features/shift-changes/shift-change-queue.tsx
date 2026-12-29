@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { shiftChangeDateLabel } from '@/features/shift-changes/shift-change-journey';
 import { useMyProjects } from '@/features/work/my-projects';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -26,6 +27,17 @@ function tone(status: ShiftChangeRequest['status']): 'approved' | 'pending' | 'r
   if (status === 'APPROVED') return 'approved';
   if (status === 'PENDING') return 'pending';
   return 'rejected';
+}
+
+/** Lets the IST timestamp wrap after the date so the Decide buttons stay in view. */
+function AppliedTimestamp({ value }: { value: string }) {
+  const [date, time] = formatIstDateTime(value).split(', ');
+  if (!time) return <>{date}</>;
+  return (
+    <>
+      <span className="whitespace-nowrap">{date},</span> <span className="whitespace-nowrap">{time}</span>
+    </>
+  );
 }
 
 function readyForHr(row: ShiftChangeRequest): boolean {
@@ -103,6 +115,11 @@ function ShiftChangeQueueBody({
         columns={[
           { id: 'employee', header: 'Employee', cell: (row) => row.employeeName ?? '—' },
           { id: 'dates', header: 'Dates', cell: (row) => shiftChangeDateLabel(row) },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <AppliedTimestamp value={row.createdAt} />,
+          },
           {
             id: 'shift',
             header: 'Requested',
