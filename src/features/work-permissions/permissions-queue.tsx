@@ -14,6 +14,7 @@ import {
   slotLabel,
 } from '@/features/work-permissions/format';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
@@ -80,6 +81,11 @@ function PermissionsQueueBody() {
         columns={[
           { id: 'employee', header: 'Employee', cell: (row) => row.employeeName ?? '—' },
           { id: 'date', header: 'Date', cell: (row) => row.permissionDate },
+          {
+            id: 'applied',
+            header: 'Applied',
+            cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+          },
           { id: 'when', header: 'When', cell: (row) => slotLabel(row.slot) },
           { id: 'time', header: 'Time', cell: (row) => hoursLabel(row.minutes) },
           { id: 'reason', header: 'Reason', cell: (row) => row.reason || '—' },

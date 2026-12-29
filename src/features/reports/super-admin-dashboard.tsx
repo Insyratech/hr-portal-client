@@ -698,6 +698,11 @@ export function SuperAdminDashboard() {
             { id: 'code', header: 'Code', cell: (row) => row.employeeCode },
             { id: 'name', header: 'Employee', cell: (row) => row.employeeName },
             { id: 'date', header: 'Date', cell: (row) => row.permissionDate },
+            {
+              id: 'applied',
+              header: 'Applied',
+              cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.createdAt)}</span>,
+            },
             { id: 'mins', header: 'Minutes', cell: (row) => String(row.minutes) },
             { id: 'slot', header: 'Slot', cell: (row) => row.slot },
             {

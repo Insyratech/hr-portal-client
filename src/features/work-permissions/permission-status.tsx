@@ -15,6 +15,7 @@ import {
   usedInMonth,
 } from '@/features/work-permissions/format';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime, todayInIst } from '@/lib/ist-format';
 import { useToast } from '@/hooks/use-toast';
 import {
   useCancelWorkPermissionMutation,
@@ -22,7 +23,6 @@ import {
 } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
-import { todayInIst } from '@/lib/ist-format';
 
 export function PermissionStatusList({ focusId }: { focusId: string | null }) {
   const canApply = useAppSelector((state) =>
@@ -99,6 +99,7 @@ export function PermissionStatusList({ focusId }: { focusId: string | null }) {
               label={permissionStatusLabel(row.status)}
             />
           </div>
+          <p className="mt-2 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
           {row.reason ? <p className="mt-2 text-sm text-muted">{row.reason}</p> : null}
           {monthKey(row.permissionDate) !== thisMonth ? (
             <p className="mt-2 text-sm text-muted">{row.monthLabel}</p>
