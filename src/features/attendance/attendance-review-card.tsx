@@ -46,14 +46,22 @@ export function AttendanceReviewCardPage({
   importId,
   employeeId,
   listHref,
-  canManage,
+  canManage: manageAllowed,
+  publishedOnly = false,
 }: {
   importId: string;
   employeeId: string;
   listHref: string;
   canManage: boolean;
+  /** Read-only view of an employee’s published attendance. */
+  publishedOnly?: boolean;
 }) {
-  const { data, isLoading, isError, error } = useGetAttendanceImportCardQuery({ id: importId, employeeId });
+  const canManage = manageAllowed && !publishedOnly;
+  const { data, isLoading, isError, error } = useGetAttendanceImportCardQuery({
+    id: importId,
+    employeeId,
+    publishedOnly,
+  });
   const [decide] = useDecideAttendanceReviewMutation();
   const [busyId, setBusyId] = useState<string | null>(null);
   const toast = useToast();
@@ -74,7 +82,10 @@ export function AttendanceReviewCardPage({
 
   return (
     <>
-      <PageHeader kicker="Attendance" title={card?.fullName ?? 'Review card'} />
+      <PageHeader
+        kicker={publishedOnly && data ? `Attendance · ${data.data.import.period}` : 'Attendance'}
+        title={card?.fullName ?? (publishedOnly ? 'Employee attendance' : 'Review card')}
+      />
       <p className="mb-8">
         <Link href={`${listHref}/${importId}`} className="text-sm text-muted hover:text-foreground">
           Back to month
@@ -162,7 +173,7 @@ export function AttendanceReviewCardPage({
                 >
                   {attendanceDayDetail(day, card.shiftName)}
                 </p>
-                {day.needsHrDecision ? (
+                {day.needsHrDecision && !publishedOnly ? (
                   <p className="mt-2 text-sm">Needs your LOP choice{day.hrAction ? ` · ${day.hrAction}` : ''}.</p>
                 ) : (
                   <p className={cn('mt-2 text-sm', attendanceLopClass(day))}>{attendanceDayLopLabel(day)}</p>

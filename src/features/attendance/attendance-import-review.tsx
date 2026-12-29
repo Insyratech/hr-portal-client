@@ -14,6 +14,7 @@ import { StatusMessage } from '@/components/ui/status-message';
 import { CheckboxIdPicker } from '@/features/work/checkbox-id-picker';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { formatIstDateTime } from '@/lib/ist-format';
 import {
   useConfirmAttendanceImportMutation,
   useDeleteAttendanceImportMutation,
@@ -24,16 +25,20 @@ import {
 export function AttendanceImportReview({
   importId,
   listHref,
-  canManage,
+  canManage: manageAllowed,
+  publishedOnly = false,
   workReportHref,
 }: {
   importId: string;
   listHref: string;
   canManage: boolean;
+  /** Read-only view of a published month. */
+  publishedOnly?: boolean;
   workReportHref?: string;
 }) {
   const router = useRouter();
-  const { data, isLoading, isError, error } = useGetAttendanceImportQuery(importId);
+  const canManage = manageAllowed && !publishedOnly;
+  const { data, isLoading, isError, error } = useGetAttendanceImportQuery({ id: importId, publishedOnly });
   const [confirm, { isLoading: confirming }] = useConfirmAttendanceImportMutation();
   const [reject, { isLoading: rejecting }] = useRejectAttendanceImportMutation();
   const [remove, { isLoading: deleting }] = useDeleteAttendanceImportMutation();
@@ -97,7 +102,7 @@ export function AttendanceImportReview({
     <>
       <PageHeader
         kicker="Attendance"
-        title={bundle ? bundle.import.period : 'Review'}
+        title={bundle ? bundle.import.period : publishedOnly ? 'Published attendance' : 'Review'}
         actions={
           workReportHref ? (
             <Button type="button" variant="outline" asChild>
@@ -108,7 +113,7 @@ export function AttendanceImportReview({
       />
       <p className="mb-8">
         <Link href={listHref} className="text-sm text-muted hover:text-foreground">
-          Back to imports
+          {publishedOnly ? 'Back to published attendance' : 'Back to imports'}
         </Link>
       </p>
       {isLoading ? <PageLoading compact message="Loading import…" /> : null}
@@ -119,11 +124,13 @@ export function AttendanceImportReview({
             <div>
               <Meta>{bundle.import.fileName}</Meta>
               <p className="mt-2 text-sm text-muted">
-                {bundle.import.status === 'REJECTED'
-                  ? 'This import was rejected. Delete it if you no longer need it.'
-                  : bundle.openFlags === 0
-                    ? 'Every flagged day has a LOP choice. You can confirm this month.'
-                    : `${bundle.openFlags} day${bundle.openFlags === 1 ? '' : 's'} still need a LOP choice. Confirm stays off until those are done.`}
+                {publishedOnly
+                  ? `Published ${formatIstDateTime(bundle.import.confirmedAt)}. Open an employee to see their daily attendance.`
+                  : bundle.import.status === 'REJECTED'
+                    ? 'This import was rejected. Delete it if you no longer need it.'
+                    : bundle.openFlags === 0
+                      ? 'Every flagged day has a LOP choice. You can confirm this month.'
+                      : `${bundle.openFlags} day${bundle.openFlags === 1 ? '' : 's'} still need a LOP choice. Confirm stays off until those are done.`}
               </p>
               {bundle.import.status !== 'REJECTED' && bundle.openFlags > 0 ? (
                 <ul className="mt-3 space-y-1 text-sm">
@@ -141,7 +148,7 @@ export function AttendanceImportReview({
             </div>
             <StatusBadge
               status={bundle.import.status === 'CONFIRMED' ? 'approved' : bundle.import.status === 'REJECTED' ? 'rejected' : 'pending'}
-              label={bundle.import.status}
+              label={publishedOnly ? 'PUBLISHED' : bundle.import.status}
             />
           </div>
           {bundle.exceptions.length > 0 ? (
@@ -172,7 +179,7 @@ export function AttendanceImportReview({
                 header: '',
                 cell: (row) => (
                   <Link href={`${listHref}/${importId}/${row.employeeId}`} className="text-sm text-muted hover:text-foreground">
-                    Review
+                    {publishedOnly ? 'View' : 'Review'}
                   </Link>
                 ),
               },

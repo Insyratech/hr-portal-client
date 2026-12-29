@@ -36,6 +36,7 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
   '/work/priorities/review': ['team priorities', 'priority review'],
   '/leave': ['leave', 'time off', 'vacation'],
   '/attendance': ['attendance', 'punch', 'check in'],
+  '/hr/attendance': ['attendance report', 'published attendance'],
   '/payslips': ['payslip', 'payslips', 'salary'],
   '/shift-change': ['shift change', 'shift'],
   '/grievance': ['grievance', 'complaint'],

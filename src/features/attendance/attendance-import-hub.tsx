@@ -21,7 +21,7 @@ import {
   useUploadAttendanceImportMutation,
 } from '@/store/api/api';
 import type { AttendanceImport } from '@/types/api';
-import { monthInIst } from '@/lib/ist-format';
+import { formatIstDateTime, monthInIst } from '@/lib/ist-format';
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -38,16 +38,20 @@ function fileToBase64(file: File): Promise<string> {
 
 export function AttendanceImportHub({
   listHref,
-  canManage,
+  canManage: manageAllowed,
+  publishedOnly = false,
   workReportHref,
 }: {
   listHref: string;
   canManage: boolean;
+  /** Read-only history of every month the General Manager has published. */
+  publishedOnly?: boolean;
   /** Optional link to monthly work report (GM / managers). */
   workReportHref?: string;
 }) {
   const router = useRouter();
-  const { data, isLoading } = useGetAttendanceImportsQuery();
+  const canManage = manageAllowed && !publishedOnly;
+  const { data, isLoading, isError, error: loadError } = useGetAttendanceImportsQuery({ publishedOnly });
   const [upload, { isLoading: uploading }] = useUploadAttendanceImportMutation();
   const [remove, { isLoading: deleting }] = useDeleteAttendanceImportMutation();
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +101,7 @@ export function AttendanceImportHub({
     <>
       <PageHeader
         kicker="Attendance"
-        title="Monthly import"
+        title={publishedOnly ? 'Published attendance' : 'Monthly import'}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             {workReportHref ? (
@@ -120,7 +124,11 @@ export function AttendanceImportHub({
         }
       />
       {!canManage ? (
-        <p className="mb-10 text-sm text-muted">View-only. General Manager uploads and confirms the month.</p>
+        <p className="mb-10 text-sm text-muted">
+          {publishedOnly
+            ? 'Every attendance month published so far. Open a month to see each employee’s attendance. View-only.'
+            : 'View-only. General Manager uploads and confirms the month.'}
+        </p>
       ) : null}
 
       <Dialog
@@ -166,18 +174,34 @@ export function AttendanceImportHub({
         </DialogContent>
       </Dialog>
 
-      <Meta className="mb-3">Recent imports</Meta>
+      <Meta className="mb-3">{publishedOnly ? 'Published months' : 'Recent imports'}</Meta>
+      {isError ? (
+        <div className="mb-4">
+          <StatusMessage tone="danger">{apiErrorMessage(loadError, 'Unable to load attendance months.')}</StatusMessage>
+        </div>
+      ) : null}
       <DataTable
         columns={[
           { id: 'period', header: 'Month', cell: (row) => row.period },
           { id: 'file', header: 'File', cell: (row) => row.fileName },
+          ...(publishedOnly
+            ? [
+                {
+                  id: 'published',
+                  header: 'Published',
+                  cell: (row: AttendanceImport) => (
+                    <span className="whitespace-nowrap">{formatIstDateTime(row.confirmedAt)}</span>
+                  ),
+                },
+              ]
+            : []),
           {
             id: 'status',
             header: 'Status',
             cell: (row) => (
               <StatusBadge
                 status={row.status === 'CONFIRMED' ? 'approved' : row.status === 'REJECTED' ? 'rejected' : 'pending'}
-                label={row.status}
+                label={publishedOnly ? 'PUBLISHED' : row.status}
               />
             ),
           },
@@ -204,8 +228,12 @@ export function AttendanceImportHub({
         ]}
         rows={data?.data ?? []}
         loading={isLoading}
-        emptyTitle="No imports"
-        emptyDescription="Upload a biometric Excel file to start a month. Rejected uploads can be deleted from the list."
+        emptyTitle={publishedOnly ? 'No published attendance' : 'No imports'}
+        emptyDescription={
+          publishedOnly
+            ? 'Months appear here after the General Manager confirms attendance.'
+            : 'Upload a biometric Excel file to start a month. Rejected uploads can be deleted from the list.'
+        }
       />
       <Dialog open={Boolean(pendingDelete)} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <DialogContent>

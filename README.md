@@ -164,6 +164,7 @@ HR, GM, CSO, Finance, and Inventory also see **My dashboard** and **My work**, e
 | `/hr/permissions` | 1-hour permission queue |
 | `/hr/shift-changes` | Shift-change queue |
 | `/hr/grievances` | Grievances |
+| `/hr/attendance` | All published attendance months (read) |
 | `/hr/salary-slips` | Published slips (read) |
 | `/hr/work` | Team week (read) |
 | `/hr/monthly-report` | Monthly report |
@@ -328,6 +329,7 @@ GM  /gm/attendance
    upload Excel  →  unmatched names and flags  →  confirm month
         │
         ├─ Employee /attendance?period=YYYY-MM   in, out, status
+        ├─ HR /hr/attendance                     every published month
         │
         ▼
 GM  /gm/payroll

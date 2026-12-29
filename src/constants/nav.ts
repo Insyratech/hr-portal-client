@@ -149,6 +149,7 @@ export const HR_OPS_NAV: readonly NavItem[] = [
   { href: '/hr/permissions', label: 'Permissions', icon: 'clock' },
   { href: '/hr/shift-changes', label: 'Shift change requests', icon: 'clock' },
   { href: '/hr/grievances', label: 'Grievances', icon: 'shield' },
+  { href: '/hr/attendance', label: 'Published attendance', icon: 'clock' },
   { href: '/hr/salary-slips', label: 'Published salary slips', icon: 'file' },
   { href: '/hr/invoices', label: 'Freelancer invoices', icon: 'file' },
 ];

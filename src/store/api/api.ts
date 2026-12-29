@@ -3422,19 +3422,28 @@ export const api = createApi({
       }),
       providesTags: ['Attendance'],
     }),
-    getAttendanceImports: builder.query<ApiSuccess<AttendanceImport[]>, void>({
-      query: () => '/api/v1/attendance/imports',
+    getAttendanceImports: builder.query<ApiSuccess<AttendanceImport[]>, { publishedOnly?: boolean } | void>({
+      query: (arg) => ({
+        url: '/api/v1/attendance/imports',
+        params: arg?.publishedOnly ? { published: 'true' } : undefined,
+      }),
       providesTags: ['AttendanceImports'],
     }),
-    getAttendanceImport: builder.query<ApiSuccess<AttendanceImportDetail>, string>({
-      query: (id) => `/api/v1/attendance/imports/${id}`,
-      providesTags: (_r, _e, id) => [{ type: 'AttendanceImports', id }],
+    getAttendanceImport: builder.query<ApiSuccess<AttendanceImportDetail>, { id: string; publishedOnly?: boolean }>({
+      query: ({ id, publishedOnly }) => ({
+        url: `/api/v1/attendance/imports/${id}`,
+        params: publishedOnly ? { published: 'true' } : undefined,
+      }),
+      providesTags: (_r, _e, { id }) => [{ type: 'AttendanceImports', id }],
     }),
     getAttendanceImportCard: builder.query<
       ApiSuccess<{ import: AttendanceImport; card: AttendanceReviewCard }>,
-      { id: string; employeeId: string }
+      { id: string; employeeId: string; publishedOnly?: boolean }
     >({
-      query: ({ id, employeeId }) => `/api/v1/attendance/imports/${id}/employees/${employeeId}`,
+      query: ({ id, employeeId, publishedOnly }) => ({
+        url: `/api/v1/attendance/imports/${id}/employees/${employeeId}`,
+        params: publishedOnly ? { published: 'true' } : undefined,
+      }),
       providesTags: (_r, _e, arg) => [{ type: 'AttendanceImports', id: arg.id }],
     }),
     uploadAttendanceImport: builder.mutation<
