@@ -36,6 +36,22 @@ function kitStatus(row: InventoryLot, today: string): KitStatus {
 }
 
 
+function uniqueFilterOptions(
+  rows: InventoryLot[],
+  idOf: (row: InventoryLot) => string,
+  nameOf: (row: InventoryLot) => string,
+): Array<{ id: string; name: string }> {
+  const options = new Map<string, string>();
+  for (const row of rows) {
+    const id = idOf(row);
+    const name = nameOf(row).trim();
+    if (id && name) options.set(id, name);
+  }
+  return [...options.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 function matchesLotSearch(row: InventoryLot, query: string, status: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -83,6 +99,7 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<KitStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [locationFilter, setLocationFilter] = useState('all');
   const title = kitsOnly ? 'Kits' : glasswareOnly ? 'Glassware' : 'Lots';
   const noun = kitsOnly ? 'kit' : glasswareOnly ? 'glassware item' : 'lot';
   const today = todayInIst();
@@ -103,17 +120,14 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
     return rows;
   }, [data, glasswareOnly, kitsOnly]);
 
-  const categoryOptions = useMemo(() => {
-    const categories = new Map<string, string>();
-    for (const row of allRows) {
-      if (row.categoryId && row.categoryName.trim()) {
-        categories.set(row.categoryId, row.categoryName.trim());
-      }
-    }
-    return [...categories.entries()]
-      .map(([id, name]) => ({ id, name }))
-      .sort((left, right) => left.name.localeCompare(right.name));
-  }, [allRows]);
+  const categoryOptions = useMemo(
+    () => uniqueFilterOptions(allRows, (row) => row.categoryId, (row) => row.categoryName),
+    [allRows],
+  );
+  const locationOptions = useMemo(
+    () => uniqueFilterOptions(allRows, (row) => row.locationId, (row) => row.locationName),
+    [allRows],
+  );
 
   const filteredRows = useMemo(
     () =>
@@ -123,9 +137,10 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
         if (!kitsOnly && !glasswareOnly && categoryFilter !== 'all' && row.categoryId !== categoryFilter) {
           return false;
         }
+        if (locationFilter !== 'all' && row.locationId !== locationFilter) return false;
         return matchesLotSearch(row, search, status);
       }),
-    [allRows, categoryFilter, glasswareOnly, kitsOnly, search, statusFilter, today],
+    [allRows, categoryFilter, glasswareOnly, kitsOnly, locationFilter, search, statusFilter, today],
   );
 
   if (!canManage) {
@@ -139,6 +154,7 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
 
   const hasFilters =
     Boolean(search.trim()) ||
+    locationFilter !== 'all' ||
     (kitsOnly && statusFilter !== 'all') ||
     (!kitsOnly && !glasswareOnly && categoryFilter !== 'all');
   const columns: DataTableColumn<InventoryLot>[] = [
@@ -304,6 +320,22 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
             </select>
           </div>
         ) : null}
+        <div className="w-full space-y-2 sm:w-64">
+          <Label htmlFor="lots-location">Location</Label>
+          <select
+            id="lots-location"
+            className={SELECT_CLASS}
+            value={locationFilter}
+            onChange={(event) => setLocationFilter(event.target.value)}
+          >
+            <option value="all">All locations</option>
+            {locationOptions.map((location) => (
+              <option key={location.id} value={location.id}>
+                {location.name}
+              </option>
+            ))}
+          </select>
+        </div>
         {kitsOnly ? (
           <div className="w-full space-y-2 sm:w-48">
             <Label htmlFor="kits-status">Status</Label>
@@ -332,10 +364,10 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
         emptyDescription={
           hasFilters
             ? kitsOnly
-              ? 'Try a different search term or status.'
+              ? 'Try a different search term, status, or location.'
               : glasswareOnly
-                ? 'Try a different search term.'
-                : 'Try a different search term or category.'
+                ? 'Try a different search term or location.'
+                : 'Try a different search term, category, or location.'
             : kitsOnly
               ? 'Receive an item from the Kits category to see it here.'
               : glasswareOnly
