@@ -61,8 +61,17 @@ export async function downloadQmsBmr(id: string, documentId: string): Promise<vo
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
 }
 
-export async function downloadQmsFormRegister(): Promise<void> {
-  const response = await authorizedFetch('/api/v1/qms/forms/register.xlsx');
+export async function downloadQmsFormRegister(scope?: {
+  parentCode?: string;
+  departmentId?: string;
+}): Promise<void> {
+  const params = new URLSearchParams();
+  if (scope?.parentCode) params.set('parent', scope.parentCode);
+  if (scope?.departmentId) params.set('departmentId', scope.departmentId);
+  const query = params.toString();
+  const response = await authorizedFetch(
+    `/api/v1/qms/forms/register.xlsx${query ? `?${query}` : ''}`,
+  );
   const blob = await response.blob();
   saveBlob(blob, 'qms-master-register.xlsx');
 }

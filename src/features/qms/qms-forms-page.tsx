@@ -74,7 +74,7 @@ function QmsFormsBody() {
     () =>
       (register.data?.data ?? [])
         .filter((issue) => issue.departmentId === departmentId)
-        .sort((a, b) => Date.parse(b.downloadedAt) - Date.parse(a.downloadedAt)),
+        .sort((left, right) => Date.parse(right.downloadedAt) - Date.parse(left.downloadedAt)),
     [register.data?.data, departmentId],
   );
 
@@ -88,7 +88,10 @@ function QmsFormsBody() {
   async function onExport() {
     setExporting(true);
     try {
-      await downloadQmsFormRegister();
+      await downloadQmsFormRegister({
+        parentCode: selection.parentCode || undefined,
+        departmentId: selection.departmentId || undefined,
+      });
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to export the master register.'));
     } finally {
