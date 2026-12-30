@@ -24,6 +24,10 @@ function isKit(row: Pick<InventoryLot, 'categoryCode' | 'categoryName'>): boolea
   return code === 'KITS' || code === 'KIT' || name === 'kits' || name === 'kit';
 }
 
+function isGlassware(row: Pick<InventoryLot, 'categoryCode' | 'categoryName'>): boolean {
+  return row.categoryCode.trim().toUpperCase() === 'GLASSWARE' || row.categoryName.trim().toLowerCase() === 'glassware';
+}
+
 function kitStatus(row: InventoryLot, today: string): KitStatus {
   if (row.status === 'active' && row.expiryDate && row.expiryDate.slice(0, 10) < today) {
     return 'expired';
@@ -37,6 +41,10 @@ function matchesLotSearch(row: InventoryLot, query: string, status: string): boo
   if (!q) return true;
   const haystack = [
     row.lotCode,
+    row.labId,
+    row.manufacturerLot,
+    row.lotSeq,
+    row.legacyLotCode,
     row.catalogItemName,
     row.brandName,
     row.catalogNumber,
@@ -56,10 +64,16 @@ function matchesLotSearch(row: InventoryLot, query: string, status: string): boo
 }
 
 export function InventoryKitsPage() {
-  return <InventoryLotsPage kitsOnly />;
+  return <InventoryLotsPage scope="kits" />;
 }
 
-export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } = {}) {
+export function InventoryGlasswarePage() {
+  return <InventoryLotsPage scope="glassware" />;
+}
+
+export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' | 'glassware' } = {}) {
+  const kitsOnly = scope === 'kits';
+  const glasswareOnly = scope === 'glassware';
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const { data, isLoading, isFetching, isError, refetch } = useGetInventoryLotsQuery(undefined, {
@@ -68,8 +82,8 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
   });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<KitStatus | 'all'>('all');
-  const title = kitsOnly ? 'Kits' : 'Lots';
-  const noun = kitsOnly ? 'kit' : 'lot';
+  const title = kitsOnly ? 'Kits' : glasswareOnly ? 'Glassware' : 'Lots';
+  const noun = kitsOnly ? 'kit' : glasswareOnly ? 'glassware item' : 'lot';
   const today = todayInIst();
 
   useEffect(() => {
@@ -83,8 +97,10 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
 
   const allRows = useMemo(() => {
     const rows = data?.data ?? [];
-    return kitsOnly ? rows.filter(isKit) : rows;
-  }, [data, kitsOnly]);
+    if (kitsOnly) return rows.filter(isKit);
+    if (glasswareOnly) return rows.filter(isGlassware);
+    return rows;
+  }, [data, glasswareOnly, kitsOnly]);
 
   const filteredRows = useMemo(
     () =>
@@ -109,14 +125,24 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
   const columns: DataTableColumn<InventoryLot>[] = [
     {
       id: 'lot',
-      header: 'Lot',
+      header: 'Lab ID',
       cell: (row) => (
         <Link href={`/inventory/lots/${row.id}`} className="underline-offset-2 hover:underline">
-          {row.lotCode}
+          {row.labId || row.lotCode}
         </Link>
       ),
     },
-    { id: 'item', header: kitsOnly ? 'Kit' : 'Item', cell: (row) => row.catalogItemName },
+    {
+      id: 'manufacturerLot',
+      header: 'Lot / batch',
+      cell: (row) => row.manufacturerLot?.trim() || '—',
+    },
+    {
+      id: 'lotSeq',
+      header: 'Vial',
+      cell: (row) => (row.lotSeq ? String(row.lotSeq) : '—'),
+    },
+    { id: 'item', header: kitsOnly ? 'Kit' : glasswareOnly ? 'Glassware' : 'Item', cell: (row) => row.catalogItemName },
     {
       id: 'catalogNumber',
       header: 'Catalogue no.',
@@ -212,8 +238,10 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {kitsOnly
-          ? 'Each row is one kit in the Kits category. Open a kit to review its ledger or edit item details.'
-          : 'Each row is one bottle. Catalogue number, brand, and CAS identify the product. Remaining is stock still on that bottle, in the lot unit from receive. Open a lot to review the ledger or edit item details.'}
+          ? 'Each row is one kit. New kits are tracked in reactions. Open a kit to record reactions, component IDs, or documents.'
+          : glasswareOnly
+            ? 'Each row is one glassware item. Stock stays piece-counted. Open an item to review its ledger or edit details.'
+            : 'Each row is one bottle. Catalogue number, brand, and CAS identify the product. Remaining is stock still on that bottle, in the lot unit from receive. Open a lot to review the ledger or edit item details.'}
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load {noun}s.</p> : null}
 
@@ -225,7 +253,11 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={
-              kitsOnly ? 'Kit, lot, brand, catalogue…' : 'Lot, item, brand, catalogue, CAS…'
+              kitsOnly
+                ? 'Kit, lot, brand, catalogue…'
+                : glasswareOnly
+                  ? 'Glassware, lot, brand, catalogue…'
+                  : 'Lot, item, brand, catalogue, CAS…'
             }
             autoComplete="off"
           />
@@ -267,7 +299,9 @@ export function InventoryLotsPage({ kitsOnly = false }: { kitsOnly?: boolean } =
               : 'Try a different search term.'
             : kitsOnly
               ? 'Receive an item from the Kits category to see it here.'
-              : 'Receive stock via Receive (attaches to a usage area), or create an output lot by scanning a usage area QR and choosing Reagent preparation.'
+              : glasswareOnly
+                ? 'Receive an item from the Glassware category to see it here.'
+                : 'Receive stock via Receive (attaches to a usage area), or create an output lot by scanning a usage area QR and choosing Reagent preparation.'
         }
       />
     </>

@@ -24,6 +24,7 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
   '/qms/forms': ['qms forms', 'audit report', 'download form', 'master register'],
   '/inventory/lots': ['lot', 'lots', 'qr lot', 'stock lot'],
   '/inventory/kits': ['kit', 'kits', 'kit status'],
+  '/inventory/glassware': ['glassware', 'flask', 'glass'],
   '/inventory/pre-lots': ['prelot', 'pre-lot', 'pre lots'],
   '/inventory/catalog': ['catalog', 'catalogue', 'materials'],
   '/inventory/plastic': ['plastic', 'consumables'],

@@ -27,10 +27,19 @@ import {
   useGetInventoryLotExpenseQuery,
   useGetInventoryLotMovementsQuery,
   useGetInventoryLotQuery,
+  useLazyGetInventoryLotDocumentPdfQuery,
+  useRecordInventoryKitReactionsMutation,
   useTransferInventoryLotInsideLabMutation,
   useUpdateInventoryCatalogItemMutation,
+  useUpdateInventoryLotIdentityMutation,
 } from '@/store/api/api';
 import { formatIstDateTime } from '@/lib/ist-format';
+import {
+  createPdfPreviewUrl,
+  reservePdfPreviewWindow,
+  revokePdfPreviewUrl,
+  showPdfPreview,
+} from '@/lib/open-pdf-preview';
 
 export function InventoryLotDetailPage() {
   const params = useParams<{ id: string }>();
@@ -48,8 +57,13 @@ export function InventoryLotDetailPage() {
   const [adjustLot, { isLoading: adjusting }] = useAdjustInventoryLotMutation();
   const [transferLot, { isLoading: transferring }] = useTransferInventoryLotInsideLabMutation();
   const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
+  const [updateIdentity, { isLoading: updatingIdentity }] = useUpdateInventoryLotIdentityMutation();
+  const [recordReactions, { isLoading: recordingReactions }] = useRecordInventoryKitReactionsMutation();
+  const [loadDocument] = useLazyGetInventoryLotDocumentPdfQuery();
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [identityOpen, setIdentityOpen] = useState(false);
   const lot = data?.data;
   const expense = expenseData?.data;
   const canTransfer =
@@ -100,6 +114,24 @@ export function InventoryLotDetailPage() {
       toast.success('Item details updated.');
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to update item details.'));
+    }
+  }
+
+  async function onIdentity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lot || updatingIdentity) return;
+    const form = new FormData(event.currentTarget);
+    const manufacturerLot = String(form.get('manufacturerLot') ?? '').trim();
+    if (!manufacturerLot) {
+      toast.error('Enter the lot or batch number printed on the manufacturer box.');
+      return;
+    }
+    try {
+      await updateIdentity({ id: lot.id, body: { manufacturerLot } }).unwrap();
+      setIdentityOpen(false);
+      toast.success('Manufacturer lot saved.');
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, 'Unable to save the manufacturer lot.'));
     }
   }
 
@@ -156,12 +188,26 @@ export function InventoryLotDetailPage() {
 
   return (
     <>
-      <DelayedLoadingOverlay active={adjusting || transferring || updatingCatalog} />
+      <DelayedLoadingOverlay
+        active={adjusting || transferring || updatingCatalog || updatingIdentity || recordingReactions}
+      />
       <PageHeader
         kicker="Inventory"
-        title={lot.lotCode}
+        title={lot.labId || lot.lotCode}
         actions={
           <div className="flex flex-wrap gap-2">
+            {canManage ? (
+              <Button type="button" variant="outline" onClick={() => setIdentityOpen(true)}>
+                Edit lot
+              </Button>
+            ) : null}
+            {canManage &&
+            (lot.categoryCode.trim().toUpperCase() === 'KITS' || lot.categoryName.trim().toLowerCase() === 'kits') &&
+            lot.unit.trim().toLowerCase() !== 'reactions' ? (
+              <Button type="button" variant="outline" onClick={() => setReactionsOpen(true)}>
+                Record reactions
+              </Button>
+            ) : null}
             {canEditCatalog ? (
               <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
                 Edit item
@@ -227,6 +273,22 @@ export function InventoryLotDetailPage() {
           <p className="mt-1 text-sm font-medium">{lot.catalogItemName}</p>
           <dl className="mt-2 space-y-1 text-xs text-muted">
             <div className="flex gap-2">
+              <dt className="shrink-0">Lab ID</dt>
+              <dd className="text-foreground">{lot.labId || lot.lotCode}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Lot number</dt>
+              <dd className="text-foreground">{lot.manufacturerLot?.trim() || 'Not recorded'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Batch number</dt>
+              <dd className="text-foreground">{lot.batchNumber?.trim() || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Vial</dt>
+              <dd className="text-foreground">{lot.lotSeq || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
               <dt className="shrink-0">Catalogue no.</dt>
               <dd className="text-foreground">{lot.catalogNumber?.trim() || '—'}</dd>
             </div>
@@ -287,6 +349,108 @@ export function InventoryLotDetailPage() {
           <p className="text-xs text-muted capitalize">Origin: {lot.origin}</p>
         </div>
         <div className="rounded border border-border px-4 py-3 sm:col-span-2">
+          <Meta>Receive details</Meta>
+          <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">Manufacturing date</dt>
+              <dd>{lot.manufacturedOn || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Packing date</dt>
+              <dd>{lot.packedOn || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Molecular formula</dt>
+              <dd>{lot.molecularFormula || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Molecular weight</dt>
+              <dd>{lot.molecularWeight || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Purity</dt>
+              <dd>{lot.purity || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Physical state</dt>
+              <dd>{lot.physicalState || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Packing box</dt>
+              <dd>{lot.packingBox || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Storage condition</dt>
+              <dd>{lot.storageCondition || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Storage location</dt>
+              <dd>{lot.storageLocation || '—'}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-muted">Storage guideline</dt>
+              <dd>{lot.storageGuideline || '—'}</dd>
+            </div>
+          </dl>
+          {(lot.documents ?? []).length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(lot.documents ?? []).map((document) => (
+                <Button
+                  key={document.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const previewWindow = reservePdfPreviewWindow();
+                    if (!previewWindow) {
+                      toast.error('Allow pop-ups to preview this PDF.');
+                      return;
+                    }
+                    void loadDocument({ id: lot.id, kind: document.kind })
+                      .unwrap()
+                      .then((result) => {
+                        const previewUrl = createPdfPreviewUrl(result.data.contentBase64);
+                        showPdfPreview(previewWindow, previewUrl);
+                        revokePdfPreviewUrl(previewUrl);
+                      })
+                      .catch((cause: unknown) => {
+                        previewWindow.close();
+                        toast.error(apiErrorMessage(cause, 'Unable to open the PDF.'));
+                      });
+                  }}
+                >
+                  {document.kind.toUpperCase()} · {document.fileName}
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 text-xs text-muted">No SDS, COA, or TDS uploaded.</p>
+          )}
+        </div>
+        {(lot.kitComponents ?? []).length ? (
+          <div className="rounded border border-border px-4 py-3 sm:col-span-2">
+            <Meta>Kit components</Meta>
+            <ul className="mt-2 space-y-2 text-sm">
+              {(lot.kitComponents ?? []).map((component) => (
+                <li key={component.id}>
+                  <p className="font-medium">{component.name}</p>
+                  <p className="text-xs text-muted">
+                    {[
+                      component.mkuId && `MKU ${component.mkuId}`,
+                      component.refId && `REF ${component.refId}`,
+                      component.catalogueId && `Catalogue ${component.catalogueId}`,
+                      component.lotNumber && `Lot ${component.lotNumber}`,
+                      component.batchNumber && `Batch ${component.batchNumber}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'No component IDs recorded'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div className="rounded border border-border px-4 py-3 sm:col-span-2">
           <Meta>Expense</Meta>
           <p className="mt-1 text-sm tabular-nums">
             Purchase {lot.totalCost.toFixed(2)} · Components {(lot.componentCostTotal ?? 0).toFixed(2)}
@@ -343,6 +507,74 @@ export function InventoryLotDetailPage() {
           emptyDescription="After receive, the first ledger row appears here. Issues from the scan card show next."
         />
       </section>
+
+      <Dialog open={reactionsOpen} onOpenChange={setReactionsOpen}>
+        <DialogContent>
+          <DialogTitle>Record kit reactions</DialogTitle>
+          <DialogDescription>
+            This kit is still counted as a whole kit. Enter the reactions it contains so Inside lab use can deduct reactions.
+          </DialogDescription>
+          <form
+            className="mt-4 space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const reactions = Number(form.get('reactions'));
+              void recordReactions({ id: lot.id, reactions })
+                .unwrap()
+                .then(() => {
+                  setReactionsOpen(false);
+                  toast.success('Kit reactions recorded.');
+                })
+                .catch((cause: unknown) => {
+                  toast.error(apiErrorMessage(cause, 'Unable to record kit reactions.'));
+                });
+            }}
+          >
+            <div>
+              <Label htmlFor="kit-reactions">Reactions in this kit</Label>
+              <Input id="kit-reactions" name="reactions" type="number" min={0.0001} step="any" required />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setReactionsOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={recordingReactions}>
+                {recordingReactions ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={identityOpen} onOpenChange={setIdentityOpen}>
+        <DialogContent>
+          <DialogTitle>Manufacturer lot</DialogTitle>
+          <DialogDescription>
+            Record the lot or batch number from the box. Lab ID stays the internal id for this vial.
+          </DialogDescription>
+          <form key={lot.id + lot.updatedAt} className="mt-4 space-y-4" onSubmit={onIdentity}>
+            <div>
+              <Label htmlFor="edit-manufacturer-lot">Lot / batch number</Label>
+              <Input
+                id="edit-manufacturer-lot"
+                name="manufacturerLot"
+                defaultValue={lot.manufacturerLot ?? ''}
+                maxLength={64}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIdentityOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updatingIdentity}>
+                {updatingIdentity ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>

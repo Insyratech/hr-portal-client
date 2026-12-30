@@ -101,6 +101,9 @@ function matchesLotSearch(row: InventoryStorageLotRow, query: string): boolean {
   return matchesStorageSearch(
     [
       row.lotCode,
+      row.labId,
+      row.manufacturerLot,
+      row.lotSeq,
       row.catalogItemName,
       row.categoryName,
       row.catalogNumber,
@@ -290,12 +293,22 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
   const lotColumns: DataTableColumn<InventoryStorageLotRow>[] = [
     {
       id: 'lot',
-      header: 'Lot',
+      header: 'Lab ID',
       cell: (row) => (
         <Link href={`/inventory/lots/${row.id}`} className="underline-offset-2 hover:underline">
-          {row.lotCode}
+          {row.labId || row.lotCode}
         </Link>
       ),
+    },
+    {
+      id: 'manufacturerLot',
+      header: 'Lot / batch',
+      cell: (row) => row.manufacturerLot?.trim() || '—',
+    },
+    {
+      id: 'vial',
+      header: 'Vial',
+      cell: (row) => (row.lotSeq ? String(row.lotSeq) : '—'),
     },
     { id: 'item', header: 'Item', cell: (row) => row.catalogItemName },
     { id: 'category', header: 'Category', cell: (row) => row.categoryName || '—' },

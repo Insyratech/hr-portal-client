@@ -88,7 +88,9 @@ async function lotDoc(payload: InventoryLotPrint): Promise<jsPDF> {
   return renderLabel(
     lot.catalogItemName,
     [
-      ['Lot', lot.lotCode],
+      ['Lab ID', lot.labId || lot.lotCode],
+      ['Lot', lot.manufacturerLot || '—'],
+      ['Vial', lot.lotSeq ? String(lot.lotSeq) : '—'],
       ['Cat. no.', lot.catalogNumber || '—'],
       ['Expiry', showDate(lot.expiryDate)],
       ['Opened', showDate(lot.openedOn)],

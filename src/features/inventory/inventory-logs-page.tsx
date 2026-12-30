@@ -54,7 +54,14 @@ function formatComponents(row: InventoryLogLabSubmissionRow): string {
         component.qtyDeducted === null || component.qtyDeducted === undefined
           ? ''
           : ` · deducted ${component.qtyDeducted}`;
-      return `${component.name}${qty ? ` ${qty}` : ''}${deducted}`.trim();
+      const vial = [
+        component.labId,
+        component.manufacturerLot ? `Lot ${component.manufacturerLot}` : '',
+        component.lotSeq ? `Vial ${component.lotSeq}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return `${component.name}${qty ? ` ${qty}` : ''}${vial ? ` · ${vial}` : ''}${deducted}`.trim();
     })
     .join(' · ');
 }

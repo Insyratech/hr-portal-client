@@ -2,9 +2,18 @@
 
 export const MAX_RECEIVE_QUANTITY = 100;
 
-export const RECEIVE_JOURNEY_DRAFT_KEY = 'inventory-receive-journey-draft-v2';
+export const RECEIVE_JOURNEY_DRAFT_KEY = 'inventory-receive-journey-draft-v3';
 
 export type ReceiveJourneyStep = 1 | 2 | 3;
+
+export type ReceiveKitComponentDraft = {
+  name: string;
+  mkuId: string;
+  refId: string;
+  catalogueId: string;
+  lotNumber: string;
+  batchNumber: string;
+};
 
 export type ReceiveJourneyDraft = {
   step: ReceiveJourneyStep;
@@ -21,6 +30,19 @@ export type ReceiveJourneyDraft = {
   supplierType: 'external' | 'internal';
   qty: string;
   quantity: string;
+  manufacturerLot: string;
+  batchNumber: string;
+  manufacturedOn: string;
+  packedOn: string;
+  molecularFormula: string;
+  molecularWeight: string;
+  purity: string;
+  physicalState: string;
+  packingBox: string;
+  storageCondition: string;
+  storageLocation: string;
+  storageGuideline: string;
+  kitComponents: ReceiveKitComponentDraft[];
   totalCost: string;
   expiryDate: string;
   openedOn: string;
@@ -30,6 +52,17 @@ export type ReceiveJourneyDraft = {
   sizeLabel: string;
   boxes: string;
 };
+
+export function emptyKitComponent(): ReceiveKitComponentDraft {
+  return {
+    name: '',
+    mkuId: '',
+    refId: '',
+    catalogueId: '',
+    lotNumber: '',
+    batchNumber: '',
+  };
+}
 
 export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft {
   return {
@@ -46,6 +79,19 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     supplierType: 'external',
     qty: '',
     quantity: '1',
+    manufacturerLot: '',
+    batchNumber: '',
+    manufacturedOn: '',
+    packedOn: '',
+    molecularFormula: '',
+    molecularWeight: '',
+    purity: '',
+    physicalState: '',
+    packingBox: '',
+    storageCondition: '',
+    storageLocation: '',
+    storageGuideline: '',
+    kitComponents: [emptyKitComponent()],
     totalCost: '0',
     expiryDate: '',
     openedOn: '',
@@ -55,6 +101,21 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     sizeLabel: '',
     boxes: '',
   };
+}
+
+function asKitComponents(value: unknown): ReceiveKitComponentDraft[] {
+  if (!Array.isArray(value) || value.length === 0) return [emptyKitComponent()];
+  return value.map((row) => {
+    const item = row && typeof row === 'object' ? (row as Partial<ReceiveKitComponentDraft>) : {};
+    return {
+      name: typeof item.name === 'string' ? item.name : '',
+      mkuId: typeof item.mkuId === 'string' ? item.mkuId : '',
+      refId: typeof item.refId === 'string' ? item.refId : '',
+      catalogueId: typeof item.catalogueId === 'string' ? item.catalogueId : '',
+      lotNumber: typeof item.lotNumber === 'string' ? item.lotNumber : '',
+      batchNumber: typeof item.batchNumber === 'string' ? item.batchNumber : '',
+    };
+  });
 }
 
 export function loadReceiveJourneyDraft(): ReceiveJourneyDraft | null {
@@ -71,6 +132,7 @@ export function loadReceiveJourneyDraft(): ReceiveJourneyDraft | null {
       quantity: typeof parsed.quantity === 'string' ? parsed.quantity : '1',
       step: parsed.step === 2 || parsed.step === 3 ? parsed.step : 1,
       supplierType: parsed.supplierType === 'internal' ? 'internal' : 'external',
+      kitComponents: asKitComponents(parsed.kitComponents),
     };
   } catch {
     return null;

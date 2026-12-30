@@ -115,6 +115,9 @@ import type {
   InventoryAuthorization,
   InventoryEmployeeOption,
   InventoryLot,
+  InventoryLotDocument,
+  InventoryLotDocumentPdf,
+  InventoryPublicKit,
   InventoryLotExpense,
   InventoryLotPrint,
   InventoryMovement,
@@ -138,6 +141,7 @@ import type {
   InventoryLabRecipe,
   InventoryLabUsageResult,
   InventoryPublicLabCatalogItem,
+  InventoryPublicPcrStock,
   InventoryPcrTestingType,
   InventoryStorageGuideLookup,
   InventoryLogsBundle,
@@ -3972,10 +3976,59 @@ export const api = createApi({
         openedOn?: string | null;
         qtyChips?: number[];
         notes?: string;
+        manufacturerLot: string;
+        batchNumber?: string;
+        manufacturedOn?: string | null;
+        packedOn?: string | null;
+        molecularFormula?: string;
+        molecularWeight?: string;
+        purity?: string;
+        physicalState?: string;
+        packingBox?: string;
+        storageCondition?: string;
+        storageLocation?: string;
+        storageGuideline?: string;
+        kitComponents?: Array<{
+          name: string;
+          mkuId?: string;
+          refId?: string;
+          catalogueId?: string;
+          lotNumber?: string;
+          batchNumber?: string;
+        }>;
       }
     >({
       query: (body) => ({ url: '/api/v1/inventory/lots', method: 'POST', body }),
       invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryCentralQrs', 'InventoryStorage'],
+    }),
+    recordInventoryKitReactions: builder.mutation<
+      ApiSuccess<InventoryLot>,
+      { id: string; reactions: number }
+    >({
+      query: ({ id, reactions }) => ({
+        url: `/api/v1/inventory/lots/${id}/kit-reactions`,
+        method: 'POST',
+        body: { reactions },
+      }),
+      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage'],
+    }),
+    uploadInventoryLotDocument: builder.mutation<
+      ApiSuccess<InventoryLotDocument[]>,
+      {
+        lotIds: string[];
+        kind: 'sds' | 'coa' | 'tds';
+        fileName: string;
+        contentBase64: string;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/inventory/lots/documents', method: 'POST', body }),
+      invalidatesTags: ['InventoryLots'],
+    }),
+    getInventoryLotDocumentPdf: builder.query<
+      ApiSuccess<InventoryLotDocumentPdf>,
+      { id: string; kind: 'sds' | 'coa' | 'tds' }
+    >({
+      query: ({ id, kind }) => `/api/v1/inventory/lots/${id}/documents/${kind}/pdf`,
     }),
     getInventoryLotPrint: builder.query<ApiSuccess<InventoryLotPrint>, string>({
       query: (id) => `/api/v1/inventory/lots/${id}/print`,
@@ -3983,6 +4036,17 @@ export const api = createApi({
     getInventoryLotMovements: builder.query<ApiSuccess<InventoryMovement[]>, string>({
       query: (id) => `/api/v1/inventory/lots/${id}/movements`,
       providesTags: (_r, _e, id) => [{ type: 'InventoryLots', id: `${id}-movements` }],
+    }),
+    updateInventoryLotIdentity: builder.mutation<
+      ApiSuccess<InventoryLot>,
+      { id: string; body: { manufacturerLot: string } }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/inventory/lots/${encodeURIComponent(id)}/identity`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['InventoryLots', 'InventoryStorage'],
     }),
     adjustInventoryLot: builder.mutation<
       ApiSuccess<InventoryLot>,
@@ -4276,6 +4340,27 @@ export const api = createApi({
           masterMixVolumePerReaction?: number | null;
           masterMixUnit?: string | null;
           pcrTestingTypeId?: string | null;
+          masterMixCatalogItemId?: string | null;
+          masterMixLotId?: string | null;
+          nfwUsed?: boolean | null;
+          nfwKind?: 'nfw' | 'depc' | null;
+          nfwLotId?: string | null;
+          nfwVolumePerReaction?: number | null;
+          nfwUnit?: string | null;
+          primerUsed?: boolean | null;
+          primers?: Array<{
+            lotId: string;
+            volumePerReaction: number;
+            unit?: string | null;
+          }> | null;
+          dnaSource?: 'inventory' | 'manual' | null;
+          dnaLotId?: string | null;
+          dnaSampleName?: string | null;
+          dnaVolumePerReaction?: number | null;
+          dnaUnit?: string | null;
+          usingKit?: boolean | null;
+          kitLotId?: string | null;
+          kitReactions?: number | null;
           mixtureComponents?: Array<{
             name: string;
             quantityValue?: number | null;
@@ -4297,6 +4382,13 @@ export const api = createApi({
         body,
       }),
       invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryLab'],
+    }),
+    getInventoryPublicKits: builder.query<ApiSuccess<InventoryPublicKit[]>, string>({
+      query: (token) => `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/kits`,
+    }),
+    getInventoryPublicPcrStock: builder.query<ApiSuccess<InventoryPublicPcrStock>, string>({
+      query: (token) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/pcr-stock`,
     }),
     getInventoryPublicLabCatalog: builder.query<
       ApiSuccess<InventoryPublicLabCatalogItem[]>,
@@ -5328,8 +5420,12 @@ export const {
   usePromoteInventoryPreLotMutation,
   useGetInventoryLotQuery,
   useReceiveInventoryLotMutation,
+  useRecordInventoryKitReactionsMutation,
+  useUploadInventoryLotDocumentMutation,
+  useLazyGetInventoryLotDocumentPdfQuery,
   useLazyGetInventoryLotPrintQuery,
   useGetInventoryLotMovementsQuery,
+  useUpdateInventoryLotIdentityMutation,
   useAdjustInventoryLotMutation,
   useTransferInventoryLotInsideLabMutation,
   useGetInventoryStorageAreaQuery,
@@ -5360,6 +5456,8 @@ export const {
   useGetInventoryPublicLabRecipesQuery,
   useGetInventoryPublicLabGelChartQuery,
   useGetInventoryPublicPcrTestingTypesQuery,
+  useGetInventoryPublicKitsQuery,
+  useGetInventoryPublicPcrStockQuery,
   useSubmitInventoryPublicLabUsageMutation,
   useGetInventoryPublicLabCatalogQuery,
   useGetInventoryStorageGuideCatalogQuery,

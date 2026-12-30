@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catalog-item-picker';
+import { formatInventoryVialLabel } from '@/features/inventory/inventory-lot-label';
 import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
 import type { InventorySearchOption } from '@/features/inventory/inventory-search';
 import {
@@ -29,6 +30,8 @@ import {
   useGetInventoryPublicLabCatalogQuery,
   useGetInventoryPublicLabGelChartQuery,
   useGetInventoryPublicLabRecipesQuery,
+  useGetInventoryPublicKitsQuery,
+  useGetInventoryPublicPcrStockQuery,
   useGetInventoryPublicPcrTestingTypesQuery,
   useGetInventoryPublicScanQuery,
   useGetInventoryStorageGuideCatalogQuery,
@@ -460,8 +463,12 @@ function LotScanCard({
       <h1 className="mt-2 text-xl font-medium">{card.itemName}</h1>
       <p className="mt-1 text-sm text-muted">{card.categoryName}</p>
       <dl className="mt-4 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className="text-muted">Lab ID</dt>
+        <dd>{card.labId || card.lotCode}</dd>
         <dt className="text-muted">Lot</dt>
-        <dd>{card.lotCode}</dd>
+        <dd>{card.manufacturerLot?.trim() || '—'}</dd>
+        <dt className="text-muted">Vial</dt>
+        <dd>{card.lotSeq ? String(card.lotSeq) : '—'}</dd>
         <dt className="text-muted">Cat. no.</dt>
         <dd>{card.catalogNumber?.trim() || '—'}</dd>
         <dt className="text-muted">Expiry</dt>
@@ -1116,18 +1123,31 @@ function emptyManualComponent(): {
   };
 }
 
-function emptyMixtureComponent(): {
+function emptyPrimerRow(): {
   key: string;
-  name: string;
+  lotId: string;
   quantityValue: string;
   quantityUnit: ManualProtocolUnit;
 } {
   return {
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: '',
+    lotId: '',
     quantityValue: '',
     quantityUnit: 'ul',
   };
+}
+
+function pcrVialOptions(
+  items: Array<{ vials: Array<{ lotId: string; labId: string; manufacturerLot: string; lotSeq: number; remainingQty: number; unit: string; catalogItemName: string }> }>,
+) {
+  return items.flatMap((item) =>
+    item.vials.map((vial) => ({
+      value: vial.lotId,
+      name: vial.catalogItemName,
+      label: `${vial.catalogItemName} · ${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
+      searchTerms: [vial.labId, vial.manufacturerLot, String(vial.lotSeq), vial.catalogItemName],
+    })),
+  );
 }
 
 function asManualUnit(value: string | null | undefined): ManualProtocolUnit {
@@ -1147,6 +1167,18 @@ function asManualUnit(value: string | null | undefined): ManualProtocolUnit {
 
 function isPcrMasterMixComponentName(name: string): boolean {
   return /master\s*mix/i.test(name.trim());
+}
+
+function isPcrWaterComponentName(name: string): boolean {
+  return /nfw|nuclease|water|depc/i.test(name);
+}
+
+function isPcrPrimerComponentName(name: string): boolean {
+  return /w\.?p\.?m|primer/i.test(name);
+}
+
+function isPcrTemplateComponentName(name: string): boolean {
+  return /template|dna/i.test(name) && !/master\s*mix/i.test(name);
 }
 
 function LabScanCard({
@@ -1176,9 +1208,23 @@ function LabScanCard({
   const [masterMixUnit, setMasterMixUnit] = useState<ManualProtocolUnit>('ul');
   const [pcrTestingEnabled, setPcrTestingEnabled] = useState(false);
   const [pcrTestingTypeId, setPcrTestingTypeId] = useState('');
-  const [mixtureComponents, setMixtureComponents] = useState<
-    Array<{ key: string; name: string; quantityValue: string; quantityUnit: ManualProtocolUnit }>
-  >([]);
+  const [masterMixCatalogItemId, setMasterMixCatalogItemId] = useState('');
+  const [masterMixLotId, setMasterMixLotId] = useState('');
+  const [nfwUsed, setNfwUsed] = useState<'yes' | 'no' | ''>('');
+  const [nfwKind, setNfwKind] = useState<'nfw' | 'depc'>('nfw');
+  const [nfwLotId, setNfwLotId] = useState('');
+  const [nfwVolume, setNfwVolume] = useState('');
+  const [nfwUnit, setNfwUnit] = useState<ManualProtocolUnit>('ul');
+  const [primerUsed, setPrimerUsed] = useState<'yes' | 'no' | ''>('');
+  const [primerRows, setPrimerRows] = useState([emptyPrimerRow()]);
+  const [dnaSource, setDnaSource] = useState<'inventory' | 'manual' | ''>('');
+  const [dnaLotId, setDnaLotId] = useState('');
+  const [dnaSampleName, setDnaSampleName] = useState('');
+  const [dnaVolume, setDnaVolume] = useState('');
+  const [dnaUnit, setDnaUnit] = useState<ManualProtocolUnit>('ul');
+  const [usingKit, setUsingKit] = useState<'yes' | 'no' | ''>('');
+  const [kitLotId, setKitLotId] = useState('');
+  const [kitReactions, setKitReactions] = useState('1');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -1217,6 +1263,26 @@ function LabScanCard({
     activityId,
     { skip: !activityId || !isPcr || !pcrTestingEnabled, refetchOnMountOrArgChange: true },
   );
+  const { data: pcrStockData, isFetching: loadingPcrStock } = useGetInventoryPublicPcrStockQuery(token, {
+    skip: !token || !isPcr || usingKit === 'yes',
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: kitsData, isFetching: loadingKits } = useGetInventoryPublicKitsQuery(token, {
+    skip: !token || !activityId || isManual || usingKit !== 'yes',
+    refetchOnMountOrArgChange: true,
+  });
+  const insideKits = kitsData?.data ?? [];
+  const selectedKit = insideKits.find((kit) => kit.lotId === kitLotId) ?? null;
+  const kitReactionsNumber = Number(kitReactions);
+  const pcrStock = pcrStockData?.data;
+  const selectedPcrRecipe = pcrStock?.recipes.find((row) => row.id === recipeId) ?? null;
+  const masterMixItems = (pcrStock?.masterMixItems ?? []).filter((item) =>
+    selectedPcrRecipe?.catalogItemId ? item.id === selectedPcrRecipe.catalogItemId : true,
+  );
+  const masterMixVials = masterMixItems
+    .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
+    .flatMap((item) => item.vials);
+  const waterItems = nfwKind === 'depc' ? (pcrStock?.depcItems ?? []) : (pcrStock?.nfwItems ?? []);
   const labCatalogItems = labCatalogData?.data ?? [];
   const pcrTestingTypes = pcrTestsData?.data ?? [];
   const selectedPcrTestingType = pcrTestingTypes.find((row) => row.id === pcrTestingTypeId) ?? null;
@@ -1245,7 +1311,23 @@ function LabScanCard({
     setMasterMixUnit('ul');
     setPcrTestingEnabled(false);
     setPcrTestingTypeId('');
-    setMixtureComponents([]);
+    setMasterMixCatalogItemId('');
+    setMasterMixLotId('');
+    setNfwUsed('');
+    setNfwKind('nfw');
+    setNfwLotId('');
+    setNfwVolume('');
+    setNfwUnit('ul');
+    setPrimerUsed('');
+    setPrimerRows([emptyPrimerRow()]);
+    setDnaSource('');
+    setDnaLotId('');
+    setDnaSampleName('');
+    setDnaVolume('');
+    setDnaUnit('ul');
+    setUsingKit('');
+    setKitLotId('');
+    setKitReactions('1');
   }, [activityId]);
 
   useEffect(() => {
@@ -1266,24 +1348,36 @@ function LabScanCard({
 
   useEffect(() => {
     if (!isPcr || !pcrTestingEnabled) return;
-    if (!pcrTestingTypeId) {
-      setMixtureComponents([]);
-      return;
-    }
+    if (!pcrTestingTypeId) return;
     const testingType = (pcrTestsData?.data ?? []).find((row) => row.id === pcrTestingTypeId);
     if (!testingType) return;
-    setMixtureComponents(
-      testingType.components.map((component, index) => ({
-        key: `${testingType.id}-${index}`,
-        name: component.name,
-        quantityValue: String(component.quantityValue),
-        quantityUnit: asManualUnit(component.quantityUnit),
-      })),
-    );
     const mmRow = testingType.components.find((row) => isPcrMasterMixComponentName(row.name));
     if (mmRow) {
       setMasterMixVolume(String(mmRow.quantityValue));
       setMasterMixUnit(asManualUnit(mmRow.quantityUnit));
+    }
+    const waterRow = testingType.components.find((row) => isPcrWaterComponentName(row.name));
+    if (waterRow) {
+      setNfwUsed('yes');
+      setNfwKind(/depc/i.test(waterRow.name) ? 'depc' : 'nfw');
+      setNfwVolume(String(waterRow.quantityValue));
+      setNfwUnit(asManualUnit(waterRow.quantityUnit));
+    }
+    const primerRow = testingType.components.find((row) => isPcrPrimerComponentName(row.name));
+    if (primerRow) {
+      setPrimerUsed('yes');
+      setPrimerRows([
+        {
+          ...emptyPrimerRow(),
+          quantityValue: String(primerRow.quantityValue),
+          quantityUnit: asManualUnit(primerRow.quantityUnit),
+        },
+      ]);
+    }
+    const templateRow = testingType.components.find((row) => isPcrTemplateComponentName(row.name));
+    if (templateRow) {
+      setDnaVolume(String(templateRow.quantityValue));
+      setDnaUnit(asManualUnit(templateRow.quantityUnit));
     }
   }, [isPcr, pcrTestingEnabled, pcrTestingTypeId, pcrTestsData?.data]);
 
@@ -1427,6 +1521,46 @@ function LabScanCard({
       await onSubmitManual();
       return;
     }
+    if (usingKit !== 'yes' && usingKit !== 'no') {
+      setError('Say whether you are using a kit.');
+      return;
+    }
+    if (usingKit === 'yes') {
+      if (!kitLotId) {
+        setError('Select the kit.');
+        return;
+      }
+      if (!Number.isFinite(kitReactionsNumber) || kitReactionsNumber <= 0) {
+        setError('Number of reactions must be a positive number.');
+        return;
+      }
+      try {
+        const result = await submitUsage({
+          token,
+          body: {
+            employeeId,
+            activityId,
+            usingKit: true,
+            kitLotId,
+            kitReactions: kitReactionsNumber,
+          },
+        }).unwrap();
+        setSuccess(
+          `Recorded ${result.data.activityName} · ${result.data.recipeName} · ${kitReactionsNumber} reactions for ${result.data.employeeName} (${result.data.employeeCode}).`,
+        );
+        setUsingKit('');
+        setKitLotId('');
+        setKitReactions('1');
+        onDone();
+      } catch (cause) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+          return;
+        }
+        setError(apiErrorMessage(cause, 'Unable to submit kit usage.'));
+      }
+      return;
+    }
     if (isPcr) {
       if (pcrTestingEnabled && !pcrTestingTypeId) {
         setError('Select a testing type.');
@@ -1436,12 +1570,12 @@ function LabScanCard({
         setError('Select a master mix.');
         return;
       }
-      const selectedRecipe = recipes.find((row) => row.id === recipeId);
-      if (
-        selectedRecipe &&
-        !selectedRecipe.components.some((row) => row.catalogItemId)
-      ) {
-        setError(`Stock is not available for ${selectedRecipe.name}.`);
+      if (!selectedPcrRecipe?.catalogItemId && !masterMixCatalogItemId) {
+        setError('Select the catalog item for this master mix.');
+        return;
+      }
+      if (!masterMixLotId) {
+        setError('Select the master mix vial.');
         return;
       }
       if (!multiplierOk) {
@@ -1453,27 +1587,55 @@ function LabScanCard({
         setError('Master mix volume must be a positive number.');
         return;
       }
-      const mixture: Array<{
-        name: string;
-        quantityValue: number;
-        quantityUnit: ManualProtocolUnit;
-      }> = [];
-      for (const row of mixtureComponents) {
-        const name = row.name.trim();
-        if (!name && !row.quantityValue.trim()) continue;
-        if (!name) {
-          setError('Enter a name for every mixture component.');
-          return;
-        }
-        const qty = Number(row.quantityValue);
-        if (!Number.isFinite(qty) || qty < 0) {
-          setError(`Volume for “${name}” must be a number.`);
-          return;
-        }
-        mixture.push({ name, quantityValue: qty, quantityUnit: row.quantityUnit });
+      if (nfwUsed !== 'yes' && nfwUsed !== 'no') {
+        setError('Say whether NFW or DEPC was used.');
+        return;
       }
-      if (pcrTestingEnabled && mixture.length === 0) {
-        setError('Add at least one mixture component for this testing type.');
+      if (nfwUsed === 'yes') {
+        if (!nfwLotId) {
+          setError(nfwKind === 'depc' ? 'Select the DEPC vial.' : 'Select the NFW vial.');
+          return;
+        }
+        const waterVol = Number(nfwVolume);
+        if (!Number.isFinite(waterVol) || waterVol <= 0) {
+          setError('Water volume must be a positive number.');
+          return;
+        }
+      }
+      if (primerUsed !== 'yes' && primerUsed !== 'no') {
+        setError('Say whether a primer was used.');
+        return;
+      }
+      const primers: Array<{ lotId: string; volumePerReaction: number; unit: ManualProtocolUnit }> = [];
+      if (primerUsed === 'yes') {
+        for (const [index, row] of primerRows.entries()) {
+          if (!row.lotId) {
+            setError(`Select primer ${index + 1}.`);
+            return;
+          }
+          const qty = Number(row.quantityValue);
+          if (!Number.isFinite(qty) || qty <= 0) {
+            setError(`Primer ${index + 1} volume must be a positive number.`);
+            return;
+          }
+          primers.push({ lotId: row.lotId, volumePerReaction: qty, unit: row.quantityUnit });
+        }
+      }
+      if (dnaSource !== 'inventory' && dnaSource !== 'manual') {
+        setError('Choose inventory DNA or manually extracted DNA.');
+        return;
+      }
+      if (dnaSource === 'inventory' && !dnaLotId) {
+        setError('Select the DNA template vial.');
+        return;
+      }
+      if (dnaSource === 'manual' && !dnaSampleName.trim()) {
+        setError('Enter the manually extracted DNA sample name.');
+        return;
+      }
+      const templateVol = Number(dnaVolume);
+      if (!Number.isFinite(templateVol) || templateVol <= 0) {
+        setError('DNA template volume must be a positive number.');
         return;
       }
       try {
@@ -1486,22 +1648,28 @@ function LabScanCard({
             quantityMultiplier: multiplier,
             masterMixVolumePerReaction: mmVol,
             masterMixUnit,
+            masterMixCatalogItemId: selectedPcrRecipe?.catalogItemId || masterMixCatalogItemId,
+            masterMixLotId,
             pcrTestingTypeId: pcrTestingEnabled ? pcrTestingTypeId : null,
-            mixtureComponents: mixture,
+            nfwUsed: nfwUsed === 'yes',
+            nfwKind: nfwUsed === 'yes' ? nfwKind : null,
+            nfwLotId: nfwUsed === 'yes' ? nfwLotId : null,
+            nfwVolumePerReaction: nfwUsed === 'yes' ? Number(nfwVolume) : null,
+            nfwUnit: nfwUsed === 'yes' ? nfwUnit : null,
+            primerUsed: primerUsed === 'yes',
+            primers: primerUsed === 'yes' ? primers : [],
+            dnaSource,
+            dnaLotId: dnaSource === 'inventory' ? dnaLotId : null,
+            dnaSampleName: dnaSource === 'manual' ? dnaSampleName.trim() : null,
+            dnaVolumePerReaction: templateVol,
+            dnaUnit,
           },
         }).unwrap();
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
         const testingLabel = selectedPcrTestingType ? ` · ${selectedPcrTestingType.name}` : '';
         const recorded = `Recorded ${result.data.activityName}${testingLabel} · ${result.data.recipeName} · ${multiplier}X for ${result.data.employeeName} (${result.data.employeeCode}).`;
-        if (!deducted) {
-          setWarning(
-            `${recorded} Master mix stock was not deducted — ask Inventory Manager to link the catalog item and receive a lot.`,
-          );
-          setSuccess(null);
-        } else {
-          setSuccess(`${recorded} Deducted master mix stock.`);
-          setWarning(null);
-        }
+        setSuccess(`${recorded} Deducted ${deducted} vial(s).`);
+        setWarning(null);
         setRecipeId('');
         setComponents([]);
         setHowMany('1');
@@ -1509,7 +1677,17 @@ function LabScanCard({
         setMasterMixUnit('ul');
         setPcrTestingEnabled(false);
         setPcrTestingTypeId('');
-        setMixtureComponents([]);
+        setMasterMixCatalogItemId('');
+        setMasterMixLotId('');
+        setNfwUsed('');
+        setNfwLotId('');
+        setNfwVolume('');
+        setPrimerUsed('');
+        setPrimerRows([emptyPrimerRow()]);
+        setDnaSource('');
+        setDnaLotId('');
+        setDnaSampleName('');
+        setDnaVolume('');
         onDone();
       } catch (cause) {
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -1636,6 +1814,90 @@ function LabScanCard({
             />
           </div>
 
+          {activityId && !isManual ? (
+            <div>
+              <Label htmlFor="lab-using-kit">Using a kit?</Label>
+              <select
+                id="lab-using-kit"
+                className={SELECT_CLASS}
+                value={usingKit}
+                onChange={(event) => {
+                  const next = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                  setUsingKit(next);
+                  setKitLotId('');
+                }}
+              >
+                <option value="">Select</option>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+          ) : null}
+
+          {activityId && !isManual && usingKit === 'yes' ? (
+            <div className="space-y-4 rounded border border-border p-3">
+              <p className="text-sm font-medium">Kit</p>
+              <p className="text-xs text-muted">
+                Choose the kit and the reactions used. Stock deducts those reactions from the selected kit.
+              </p>
+              <div>
+                <Label htmlFor="lab-kit">Kit</Label>
+                <InventorySearchSelect
+                  id="lab-kit"
+                  label="Kit"
+                  value={kitLotId}
+                  onChange={setKitLotId}
+                  disabled={loadingKits}
+                  emptyLabel={loadingKits ? 'Loading…' : 'Select kit'}
+                  searchPlaceholder="Search Lab ID, kit, lot…"
+                  options={insideKits.map((kit) => ({
+                    value: kit.lotId,
+                    label: `${kit.name} · ${kit.labId} · ${kit.reactionsRemaining} reactions left`,
+                    searchTerms: [kit.labId, kit.manufacturerLot, kit.batchNumber, kit.catalogNumber],
+                  }))}
+                />
+                {!loadingKits && insideKits.length === 0 ? (
+                  <p className="mt-1 text-xs text-muted">
+                    No Inside lab kit has reactions recorded yet. Transfer the kit Inside lab and record its reactions.
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <Label htmlFor="lab-kit-reactions">Number of reactions</Label>
+                <Input
+                  id="lab-kit-reactions"
+                  type="number"
+                  min={0.0001}
+                  step="any"
+                  value={kitReactions}
+                  onChange={(event) => setKitReactions(event.target.value)}
+                />
+              </div>
+              {selectedKit ? (
+                <div className="text-xs text-muted">
+                  <p>
+                    Lot {selectedKit.manufacturerLot || 'not recorded'}
+                    {selectedKit.batchNumber ? ` · Batch ${selectedKit.batchNumber}` : ''}
+                    {selectedKit.catalogNumber ? ` · Catalogue ${selectedKit.catalogNumber}` : ''}
+                  </p>
+                  {selectedKit.components.length ? (
+                    <ul className="mt-2 space-y-1">
+                      {selectedKit.components.map((component) => (
+                        <li key={`${component.name}-${component.mkuId}-${component.lotNumber}`}>
+                          {component.name}
+                          {component.mkuId ? ` · MKU ${component.mkuId}` : ''}
+                          {component.refId ? ` · REF ${component.refId}` : ''}
+                          {component.catalogueId ? ` · Cat ${component.catalogueId}` : ''}
+                          {component.lotNumber ? ` · Lot ${component.lotNumber}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {isManual ? (
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Work type : Manual</p>
@@ -1750,12 +2012,12 @@ function LabScanCard({
             </div>
           ) : null}
 
-          {isPcr ? (
+          {isPcr && usingKit === 'no' ? (
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Work type : PCR reaction</p>
               <p className="text-xs text-muted">
-                Only the selected master mix deducts from Inside lab lots (Nx × volume). Mixture
-                rows are logged only.
+                Choose the master mix vial, then NFW or DEPC, primers, and DNA. Enter the volume
+                used per reaction. Stock deducts from the selected vials (volume × Nx).
               </p>
 
               <label className="flex items-center gap-2 text-sm">
@@ -1767,7 +2029,6 @@ function LabScanCard({
                     setPcrTestingEnabled(enabled);
                     if (!enabled) {
                       setPcrTestingTypeId('');
-                      setMixtureComponents([]);
                     }
                   }}
                 />
@@ -1817,11 +2078,71 @@ function LabScanCard({
                   id="lab-pcr-master-mix"
                   label="Master mix"
                   value={recipeId}
-                  onChange={setRecipeId}
+                  onChange={(value) => {
+                    setRecipeId(value);
+                    const linked = pcrStock?.recipes.find((row) => row.id === value);
+                    setMasterMixCatalogItemId(linked?.catalogItemId ?? '');
+                    setMasterMixLotId('');
+                  }}
                   disabled={loadingRecipes}
                   emptyLabel={loadingRecipes ? 'Loading…' : 'Select master mix'}
                   searchPlaceholder="Search master mix, ingredient, or volume…"
                   options={recipes.map((recipe) => recipeSearchOption(recipe, true))}
+                />
+              </div>
+              {recipeId && !selectedPcrRecipe?.catalogItemId ? (
+                <div>
+                  <Label htmlFor="lab-pcr-master-item">Master mix stock item</Label>
+                  <InventorySearchSelect
+                    id="lab-pcr-master-item"
+                    label="Master mix stock item"
+                    value={masterMixCatalogItemId}
+                    onChange={(value) => {
+                      setMasterMixCatalogItemId(value);
+                      setMasterMixLotId('');
+                    }}
+                    disabled={loadingPcrStock}
+                    emptyLabel={loadingPcrStock ? 'Loading…' : 'Select stock item'}
+                    searchPlaceholder="Search master mix or polymerase…"
+                    options={masterMixItems.map((item) => ({
+                      value: item.id,
+                      name: item.name,
+                      label: `${item.name} · ${item.vials.length} vial(s)`,
+                      searchTerms: [item.name],
+                    }))}
+                  />
+                  <p className="mt-1 text-xs text-muted">
+                    This master mix is not linked to a catalog item yet. Choose the stock item that
+                    was used.
+                  </p>
+                </div>
+              ) : null}
+              <div>
+                <Label htmlFor="lab-pcr-master-vial">Master mix vial</Label>
+                <InventorySearchSelect
+                  id="lab-pcr-master-vial"
+                  label="Master mix vial"
+                  value={masterMixLotId}
+                  onChange={(value) => {
+                    setMasterMixLotId(value);
+                    const vial = masterMixVials.find((row) => row.lotId === value);
+                    if (vial) setMasterMixCatalogItemId(vial.catalogItemId);
+                  }}
+                  disabled={loadingPcrStock || !recipeId}
+                  emptyLabel={
+                    loadingPcrStock
+                      ? 'Loading…'
+                      : masterMixVials.length
+                        ? 'Select Lab ID, lot, and vial'
+                        : 'No Inside lab vial available'
+                  }
+                  searchPlaceholder="Search Lab ID, lot, or vial…"
+                  options={masterMixVials.map((vial) => ({
+                    value: vial.lotId,
+                    name: vial.catalogItemName,
+                    label: `${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
+                    searchTerms: [vial.labId, vial.manufacturerLot, String(vial.lotSeq)],
+                  }))}
                 />
               </div>
               <div className="grid grid-cols-[1fr_5.5rem] gap-2">
@@ -1855,79 +2176,72 @@ function LabScanCard({
                   </select>
                 </div>
               </div>
-              <div className="space-y-3">
-                <p className="text-xs text-muted">
-                  {pcrTestingEnabled
-                    ? selectedPcrTestingType
-                      ? `Standard reaction mixture for ${selectedPcrTestingType.name} (per tube). Edit, add, or remove rows. Logged only — no stock deduct.`
-                      : 'Select a testing type to load the standard mixture components.'
-                    : 'Optional mixture components (primer / NFW / template…). Logged only — no stock deduct.'}
-                </p>
-                {mixtureComponents.map((row, index) => (
-                  <div key={row.key} className="space-y-2 rounded border border-border p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-muted">Component {index + 1}</p>
-                      <button
-                        type="button"
-                        className="text-xs underline-offset-2 hover:underline"
-                        onClick={() =>
-                          setMixtureComponents((current) =>
-                            current.filter((item) => item.key !== row.key),
-                          )
-                        }
-                      >
-                        Remove
-                      </button>
-                    </div>
-                    <Input
-                      value={row.name}
+              <div>
+                <Label htmlFor="lab-pcr-nfw-used">NFW or DEPC used?</Label>
+                <select
+                  id="lab-pcr-nfw-used"
+                  className={SELECT_CLASS}
+                  value={nfwUsed}
+                  onChange={(event) => {
+                    const value = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                    setNfwUsed(value);
+                    if (value !== 'yes') setNfwLotId('');
+                  }}
+                >
+                  <option value="">Select</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
+              </div>
+              {nfwUsed === 'yes' ? (
+                <div className="space-y-3 rounded border border-border p-3">
+                  <div>
+                    <Label htmlFor="lab-pcr-nfw-kind">Water</Label>
+                    <select
+                      id="lab-pcr-nfw-kind"
+                      className={SELECT_CLASS}
+                      value={nfwKind}
                       onChange={(event) => {
-                        const nextName = event.target.value;
-                        setMixtureComponents((current) =>
-                          current.map((item) =>
-                            item.key === row.key ? { ...item, name: nextName } : item,
-                          ),
-                        );
+                        setNfwKind(event.target.value === 'depc' ? 'depc' : 'nfw');
+                        setNfwLotId('');
                       }}
-                      placeholder="Name (e.g. W.P.M / NFW / Template)"
+                    >
+                      <option value="nfw">NFW</option>
+                      <option value="depc">DEPC</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label htmlFor="lab-pcr-nfw-vial">{nfwKind === 'depc' ? 'DEPC vial' : 'NFW vial'}</Label>
+                    <InventorySearchSelect
+                      id="lab-pcr-nfw-vial"
+                      label={nfwKind === 'depc' ? 'DEPC vial' : 'NFW vial'}
+                      value={nfwLotId}
+                      onChange={setNfwLotId}
+                      disabled={loadingPcrStock}
+                      emptyLabel={loadingPcrStock ? 'Loading…' : 'Select vial'}
+                      searchPlaceholder="Search Lab ID, lot, or vial…"
+                      options={pcrVialOptions(waterItems)}
                     />
-                    <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+                  </div>
+                  <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+                    <div>
+                      <Label htmlFor="lab-pcr-nfw-vol">Volume / reaction</Label>
                       <Input
+                        id="lab-pcr-nfw-vol"
                         type="number"
-                        min={0}
+                        min={0.0001}
                         step="any"
-                        value={row.quantityValue}
-                        onChange={(event) => {
-                          const nextVol = event.target.value;
-                          setMixtureComponents((current) =>
-                            current.map((item) =>
-                              item.key === row.key
-                                ? { ...item, quantityValue: nextVol }
-                                : item,
-                            ),
-                          );
-                          if (isPcrMasterMixComponentName(row.name)) {
-                            setMasterMixVolume(nextVol);
-                          }
-                        }}
-                        placeholder="Vol / reaction"
+                        value={nfwVolume}
+                        onChange={(event) => setNfwVolume(event.target.value)}
                       />
+                    </div>
+                    <div>
+                      <Label htmlFor="lab-pcr-nfw-unit">Unit</Label>
                       <select
+                        id="lab-pcr-nfw-unit"
                         className={SELECT_CLASS}
-                        value={row.quantityUnit}
-                        onChange={(event) => {
-                          const nextUnit = event.target.value as ManualProtocolUnit;
-                          setMixtureComponents((current) =>
-                            current.map((item) =>
-                              item.key === row.key
-                                ? { ...item, quantityUnit: nextUnit }
-                                : item,
-                            ),
-                          );
-                          if (isPcrMasterMixComponentName(row.name)) {
-                            setMasterMixUnit(nextUnit);
-                          }
-                        }}
+                        value={nfwUnit}
+                        onChange={(event) => setNfwUnit(event.target.value as ManualProtocolUnit)}
                       >
                         {MANUAL_PROTOCOL_UNITS.map((unit) => (
                           <option key={unit} value={unit}>
@@ -1937,21 +2251,185 @@ function LabScanCard({
                       </select>
                     </div>
                   </div>
-                ))}
-                <button
-                  type="button"
-                  className="text-sm underline-offset-2 hover:underline"
-                  onClick={() =>
-                    setMixtureComponents((current) => [...current, emptyMixtureComponent()])
-                  }
+                </div>
+              ) : null}
+
+              <div>
+                <Label htmlFor="lab-pcr-primer-used">Primer used?</Label>
+                <select
+                  id="lab-pcr-primer-used"
+                  className={SELECT_CLASS}
+                  value={primerUsed}
+                  onChange={(event) => {
+                    const value = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                    setPrimerUsed(value);
+                    if (value === 'yes' && primerRows.length === 0) setPrimerRows([emptyPrimerRow()]);
+                  }}
                 >
-                  + Add component
-                </button>
+                  <option value="">Select</option>
+                  <option value="yes">Yes</option>
+                  <option value="no">No</option>
+                </select>
               </div>
+              {primerUsed === 'yes' ? (
+                <div className="space-y-3">
+                  {primerRows.map((row, index) => (
+                    <div key={row.key} className="space-y-2 rounded border border-border p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-muted">Primer {index + 1}</p>
+                        {primerRows.length > 1 ? (
+                          <button
+                            type="button"
+                            className="text-xs underline-offset-2 hover:underline"
+                            onClick={() =>
+                              setPrimerRows((current) => current.filter((item) => item.key !== row.key))
+                            }
+                          >
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
+                      <InventorySearchSelect
+                        id={`lab-pcr-primer-${row.key}`}
+                        label={`Primer ${index + 1}`}
+                        value={row.lotId}
+                        onChange={(value) =>
+                          setPrimerRows((current) =>
+                            current.map((item) => (item.key === row.key ? { ...item, lotId: value } : item)),
+                          )
+                        }
+                        disabled={loadingPcrStock}
+                        emptyLabel={loadingPcrStock ? 'Loading…' : 'Select primer vial'}
+                        searchPlaceholder="Search primer, Lab ID, lot, or vial…"
+                        options={pcrVialOptions(pcrStock?.primerItems ?? [])}
+                      />
+                      <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+                        <Input
+                          type="number"
+                          min={0.0001}
+                          step="any"
+                          value={row.quantityValue}
+                          onChange={(event) => {
+                            const nextVol = event.target.value;
+                            setPrimerRows((current) =>
+                              current.map((item) =>
+                                item.key === row.key ? { ...item, quantityValue: nextVol } : item,
+                              ),
+                            );
+                          }}
+                          placeholder="Vol / reaction"
+                        />
+                        <select
+                          className={SELECT_CLASS}
+                          value={row.quantityUnit}
+                          onChange={(event) => {
+                            const nextUnit = event.target.value as ManualProtocolUnit;
+                            setPrimerRows((current) =>
+                              current.map((item) =>
+                                item.key === row.key ? { ...item, quantityUnit: nextUnit } : item,
+                              ),
+                            );
+                          }}
+                        >
+                          {MANUAL_PROTOCOL_UNITS.map((unit) => (
+                            <option key={unit} value={unit}>
+                              {unit}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="text-sm underline-offset-2 hover:underline"
+                    onClick={() => setPrimerRows((current) => [...current, emptyPrimerRow()])}
+                  >
+                    + Add primer
+                  </button>
+                </div>
+              ) : null}
+
+              <div>
+                <Label htmlFor="lab-pcr-dna-source">DNA template</Label>
+                <select
+                  id="lab-pcr-dna-source"
+                  className={SELECT_CLASS}
+                  value={dnaSource}
+                  onChange={(event) => {
+                    const value =
+                      event.target.value === 'inventory' || event.target.value === 'manual'
+                        ? event.target.value
+                        : '';
+                    setDnaSource(value);
+                    setDnaLotId('');
+                  }}
+                >
+                  <option value="">Select</option>
+                  <option value="inventory">Inventory DNA</option>
+                  <option value="manual">Manually extracted DNA</option>
+                </select>
+              </div>
+              {dnaSource === 'inventory' ? (
+                <div>
+                  <Label htmlFor="lab-pcr-dna-vial">DNA vial</Label>
+                  <InventorySearchSelect
+                    id="lab-pcr-dna-vial"
+                    label="DNA vial"
+                    value={dnaLotId}
+                    onChange={setDnaLotId}
+                    disabled={loadingPcrStock}
+                    emptyLabel={loadingPcrStock ? 'Loading…' : 'Select DNA vial'}
+                    searchPlaceholder="Search DNA, Lab ID, lot, or vial…"
+                    options={pcrVialOptions(pcrStock?.dnaItems ?? [])}
+                  />
+                </div>
+              ) : null}
+              {dnaSource === 'manual' ? (
+                <div>
+                  <Label htmlFor="lab-pcr-dna-sample">Sample name</Label>
+                  <Input
+                    id="lab-pcr-dna-sample"
+                    value={dnaSampleName}
+                    onChange={(event) => setDnaSampleName(event.target.value)}
+                    placeholder="Manually extracted DNA"
+                  />
+                </div>
+              ) : null}
+              {dnaSource ? (
+                <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+                  <div>
+                    <Label htmlFor="lab-pcr-dna-vol">DNA volume / reaction</Label>
+                    <Input
+                      id="lab-pcr-dna-vol"
+                      type="number"
+                      min={0.0001}
+                      step="any"
+                      value={dnaVolume}
+                      onChange={(event) => setDnaVolume(event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="lab-pcr-dna-unit">Unit</Label>
+                    <select
+                      id="lab-pcr-dna-unit"
+                      className={SELECT_CLASS}
+                      value={dnaUnit}
+                      onChange={(event) => setDnaUnit(event.target.value as ManualProtocolUnit)}
+                    >
+                      {MANUAL_PROTOCOL_UNITS.map((unit) => (
+                        <option key={unit} value={unit}>
+                          {unit}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
-          {activityId && !isManual && !isPcr && isGel ? (
+          {activityId && !isManual && usingKit === 'no' && !isPcr && isGel ? (
             <>
               <div>
                 <Label htmlFor="lab-gel-percent">Agarose %</Label>
@@ -1988,7 +2466,7 @@ function LabScanCard({
             </>
           ) : null}
 
-          {activityId && !isManual && !isPcr && !isGel ? (
+          {activityId && !isManual && usingKit === 'no' && !isPcr && !isGel ? (
             <div>
               <Label htmlFor="lab-recipe">{isMethod ? 'Method' : 'Recipe / type'}</Label>
               <InventorySearchSelect
@@ -2187,11 +2665,15 @@ function LabScanCard({
               !online ||
               (isManual
                 ? !protocolName.trim() || !manualComponents.length
-                : isPcr
-                  ? !recipeId || !multiplierOk || (pcrTestingEnabled && !pcrTestingTypeId)
-                  : isGel
-                    ? !gelSelectionOk
-                    : !recipeId)
+                : usingKit !== 'yes' && usingKit !== 'no'
+                  ? true
+                  : usingKit === 'yes'
+                    ? !kitLotId || !Number.isFinite(kitReactionsNumber) || kitReactionsNumber <= 0
+                    : isPcr
+                      ? !recipeId || !multiplierOk || (pcrTestingEnabled && !pcrTestingTypeId)
+                      : isGel
+                        ? !gelSelectionOk
+                        : !recipeId)
             }
             onClick={() => void onSubmit()}
           >
@@ -2206,8 +2688,10 @@ function LabScanCard({
           <p className="text-xs text-muted">
             {isManual
               ? 'Saves this protocol as a new work type and records this run (1X). Linked catalog items deduct from Inside lab stock.'
-              : isPcr
-                ? 'Only the master mix deducts stock (Nx × volume). Testing-type mixture rows are logged for the run.'
+              : usingKit === 'yes'
+                ? 'Kit use deducts the reactions entered from the selected Inside lab kit. The usual recipe is skipped.'
+                : isPcr
+                ? 'Selected vials deduct stock (volume × Nx). Manually extracted DNA is logged without a stock deduction.'
                 : isGel
                   ? 'Agarose, TAE Buffer, and EtBr are calculated from % and volume. Linked components deduct stock from Inside lab.'
                   : isMethod

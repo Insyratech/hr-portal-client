@@ -24,6 +24,7 @@ import {
 } from '@/features/inventory/inventory-constants';
 import {
   clearReceiveJourneyDraft,
+  emptyKitComponent,
   emptyReceiveJourneyDraft,
   loadReceiveJourneyDraft,
   MAX_RECEIVE_QUANTITY,
@@ -43,6 +44,7 @@ import {
   useReceiveInventoryLotMutation,
   useReceiveInventoryPlasticStockMutation,
   useUpdateInventoryCatalogItemMutation,
+  useUploadInventoryLotDocumentMutation,
 } from '@/store/api/api';
 import type { InventoryCategory, InventoryCatalogItem } from '@/types/api';
 import { todayInIst } from '@/lib/ist-format';
@@ -50,6 +52,24 @@ import { todayInIst } from '@/lib/ist-format';
 function formatTotalAmount(amount: string, quantity: string): string {
   return String(Math.round(Number(amount) * Number(quantity) * 10000) / 10000);
 }
+
+function isKitCategory(category: InventoryCategory | null): boolean {
+  if (!category) return false;
+  const code = category.code.trim().toUpperCase();
+  const name = category.name.trim().toLowerCase();
+  return code === 'KITS' || code === 'KIT' || name === 'kits' || name === 'kit';
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Unable to read file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+const PHYSICAL_STATES = ['Solid', 'Liquid', 'Gas', 'Powder', 'Gel', 'Other'] as const;
 
 
 /** Reject non-numeric tokens; parseQtyChipsInput only filters them out. */
@@ -93,6 +113,10 @@ export function InventoryReceiveJourneyPage() {
   const [receiveLot, { isLoading: receivingLot }] = useReceiveInventoryLotMutation();
   const [receivePlastic, { isLoading: receivingPlastic }] = useReceiveInventoryPlasticStockMutation();
   const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
+  const [uploadDocument, { isLoading: uploadingDocument }] = useUploadInventoryLotDocumentMutation();
+  const [sdsFile, setSdsFile] = useState<File | null>(null);
+  const [coaFile, setCoaFile] = useState<File | null>(null);
+  const [tdsFile, setTdsFile] = useState<File | null>(null);
 
   const [draft, setDraft] = useState<ReceiveJourneyDraft>(() => emptyReceiveJourneyDraft(todayInIst()));
   const [hydrated, setHydrated] = useState(false);
@@ -138,6 +162,7 @@ export function InventoryReceiveJourneyPage() {
   const selectedCategory = categories.find((c) => c.id === draft.categoryId) ?? null;
   const isBox = selectedCategory?.deductionMode === 'box';
   const isMeasured = selectedCategory?.deductionMode === 'measured';
+  const isKit = isKitCategory(selectedCategory);
 
   const catalogItems = useMemo(() => {
     const items = (catalogData?.data ?? []).filter((item) => item.status === 'active');
@@ -149,7 +174,7 @@ export function InventoryReceiveJourneyPage() {
   const selectedRoom = centralQrs.find((room) => room.id === draft.centralQrId) ?? null;
   const selectedLocation = locations.find((loc) => loc.id === draft.locationId) ?? null;
 
-  const isLoading = receivingLot || receivingPlastic || updatingCatalog;
+  const isLoading = receivingLot || receivingPlastic || updatingCatalog || uploadingDocument;
 
   function patch(partial: Partial<ReceiveJourneyDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -171,10 +196,24 @@ export function InventoryReceiveJourneyPage() {
     if (!draft.purchaseDate) return 'Purchase date is required.';
     if (isMeasured) {
       const qty = Number(draft.qty);
-      if (!Number.isFinite(qty) || qty <= 0) return 'Amount received must be a positive number.';
+      if (!Number.isFinite(qty) || qty <= 0) {
+        return isKit ? 'Reactions in each kit must be a positive number.' : 'Amount received must be a positive number.';
+      }
+      if (!draft.manufacturerLot.trim()) return 'Enter the lot number printed on the manufacturer box.';
       const quantity = Number(draft.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_RECEIVE_QUANTITY) {
         return `Quantity must be a whole number between 1 and ${MAX_RECEIVE_QUANTITY}.`;
+      }
+      if (isKit) {
+        if (!draft.kitComponents.some((component) => component.name.trim())) {
+          return 'Add at least one kit component.';
+        }
+        if (draft.kitComponents.some((component) => !component.name.trim())) {
+          return 'Enter the name of every kit component.';
+        }
+      }
+      for (const file of [sdsFile, coaFile, tdsFile]) {
+        if (file && !file.name.toLowerCase().endsWith('.pdf')) return 'SDS, COA, and TDS must be PDF files.';
       }
       const chipsError = validateQtyChipsField(draft.qtyChips, { integers: false });
       if (chipsError) return chipsError;
@@ -277,14 +316,57 @@ export function InventoryReceiveJourneyPage() {
           purchaseDate: draft.purchaseDate,
           qty: Number(draft.qty),
           quantity: Number(draft.quantity),
-          unit: selectedItem.unit,
           totalCost: Number(draft.totalCost) || 0,
           expiryDate: draft.expiryDate.trim() || null,
           openedOn: draft.openedOn.trim() || null,
           qtyChips: chips,
           notes: draft.notes.trim(),
+          manufacturerLot: draft.manufacturerLot.trim(),
+          batchNumber: draft.batchNumber.trim(),
+          manufacturedOn: draft.manufacturedOn.trim() || null,
+          packedOn: draft.packedOn.trim() || null,
+          molecularFormula: draft.molecularFormula.trim(),
+          molecularWeight: draft.molecularWeight.trim(),
+          purity: draft.purity.trim(),
+          physicalState: draft.physicalState.trim(),
+          packingBox: draft.packingBox.trim(),
+          storageCondition: draft.storageCondition.trim(),
+          storageLocation: draft.storageLocation.trim(),
+          storageGuideline: draft.storageGuideline.trim(),
+          unit: isKit ? 'reactions' : selectedItem.unit,
+          kitComponents: isKit
+            ? draft.kitComponents.map((component) => ({
+                name: component.name.trim(),
+                mkuId: component.mkuId.trim(),
+                refId: component.refId.trim(),
+                catalogueId: component.catalogueId.trim(),
+                lotNumber: component.lotNumber.trim(),
+                batchNumber: component.batchNumber.trim(),
+              }))
+            : undefined,
         }).unwrap();
+        const lotIds = created.data.receivedLotIds?.length ? created.data.receivedLotIds : [created.data.id];
+        const uploads: Array<{ kind: 'sds' | 'coa' | 'tds'; file: File | null }> = [
+          { kind: 'sds', file: sdsFile },
+          { kind: 'coa', file: coaFile },
+          { kind: 'tds', file: tdsFile },
+        ];
+        let documentError: string | null = null;
+        try {
+          for (const upload of uploads) {
+            if (!upload.file) continue;
+            await uploadDocument({
+              lotIds,
+              kind: upload.kind,
+              fileName: upload.file.name,
+              contentBase64: await fileToBase64(upload.file),
+            }).unwrap();
+          }
+        } catch (cause) {
+          documentError = apiErrorMessage(cause, 'Stock was received, but a PDF could not be uploaded.');
+        }
         clearReceiveJourneyDraft();
+        if (documentError) toast.error(documentError);
         const quantity = Number(draft.quantity);
         if (quantity > 1) {
           toast.success(
@@ -416,6 +498,12 @@ export function InventoryReceiveJourneyPage() {
                       : '',
                 })
               }
+              sdsName={sdsFile?.name ?? ''}
+              coaName={coaFile?.name ?? ''}
+              tdsName={tdsFile?.name ?? ''}
+              onSdsFile={setSdsFile}
+              onCoaFile={setCoaFile}
+              onTdsFile={setTdsFile}
             />
           ) : null}
 
@@ -434,6 +522,9 @@ export function InventoryReceiveJourneyPage() {
               locationLabel={
                 selectedLocation ? `${selectedLocation.name} (${selectedLocation.code})` : '—'
               }
+              sdsName={sdsFile?.name ?? ''}
+              coaName={coaFile?.name ?? ''}
+              tdsName={tdsFile?.name ?? ''}
             />
           ) : null}
 
@@ -578,6 +669,12 @@ function StepDetails({
   selectedItem,
   onChange,
   onSelectCatalog,
+  sdsName,
+  coaName,
+  tdsName,
+  onSdsFile,
+  onCoaFile,
+  onTdsFile,
 }: {
   draft: ReceiveJourneyDraft;
   category: InventoryCategory;
@@ -585,8 +682,15 @@ function StepDetails({
   selectedItem: InventoryCatalogItem | null;
   onChange: (partial: Partial<ReceiveJourneyDraft>) => void;
   onSelectCatalog: (item: InventoryCatalogItem) => void;
+  sdsName: string;
+  coaName: string;
+  tdsName: string;
+  onSdsFile: (file: File | null) => void;
+  onCoaFile: (file: File | null) => void;
+  onTdsFile: (file: File | null) => void;
 }) {
   const isBox = category.deductionMode === 'box';
+  const isKit = isKitCategory(category);
 
   return (
     <div className="space-y-5">
@@ -595,7 +699,9 @@ function StepDetails({
         <p className="mt-1 text-sm text-muted">
           {isBox
             ? 'Pack stock — enter packs, size, and manufacturer (Case → Pack → Unit; we count packs only). Attaches to the usage area from step 1.'
-            : 'Measured stock — enter amount in the catalog unit. Attaches to the usage area from step 1.'}
+            : isKit
+              ? 'Kit stock — enter reactions in each kit, the kit lot and batch, and every component ID. Using the kit later deducts reactions.'
+              : 'Measured stock — enter amount in the catalog unit, plus lot, dates, and storage details. Attaches to the usage area from step 1.'}
         </p>
       </div>
 
@@ -760,7 +866,7 @@ function StepDetails({
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="qty">Amount received</Label>
+              <Label htmlFor="qty">{isKit ? 'Reactions in each kit' : 'Amount received'}</Label>
               <Input
                 id="qty"
                 type="number"
@@ -770,17 +876,42 @@ function StepDetails({
                 onChange={(event) => onChange({ qty: event.target.value })}
               />
               <p className="mt-1 text-xs text-muted">
-                Amount in each bottle or container, in {selectedItem?.unit || 'catalog unit'}.
+                {isKit
+                  ? 'Reactions contained in one kit. Stock stays open until those reactions are used.'
+                  : `Amount in each bottle or container, in ${selectedItem?.unit || 'catalog unit'}.`}
               </p>
             </div>
             <div>
-              <Label htmlFor="unit-display">Unit (from catalog)</Label>
+              <Label htmlFor="unit-display">Unit</Label>
               <Input
                 id="unit-display"
-                value={selectedItem?.unit ?? ''}
+                value={isKit ? 'reactions' : (selectedItem?.unit ?? '')}
                 readOnly
                 placeholder="Select an item first"
                 className="bg-surface text-muted"
+              />
+            </div>
+            <div>
+              <Label htmlFor="manufacturerLot">Lot number</Label>
+              <Input
+                id="manufacturerLot"
+                value={draft.manufacturerLot}
+                onChange={(event) => onChange({ manufacturerLot: event.target.value })}
+                maxLength={64}
+                placeholder="Printed on the manufacturer box"
+              />
+              <p className="mt-1 text-xs text-muted">
+                Same lot can cover many vials. Each vial gets its own Lab ID and a vial number.
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="batchNumber">Batch number</Label>
+              <Input
+                id="batchNumber"
+                value={draft.batchNumber}
+                onChange={(event) => onChange({ batchNumber: event.target.value })}
+                maxLength={64}
+                placeholder="Batch id, if printed separately"
               />
             </div>
             <div className="sm:col-span-2">
@@ -795,7 +926,9 @@ function StepDetails({
                 onChange={(event) => onChange({ quantity: event.target.value })}
               />
               <p className="mt-1 text-xs text-muted">
-                Number of identical bottles or containers. Each one is received as a separate lot.
+                {isKit
+                  ? 'Number of identical kits. Each kit is received as a separate lot with the next kit number.'
+                  : 'Number of identical bottles or containers. Each one is received as a separate vial with the next vial number under this lot.'}
                 {Number(draft.qty) > 0 && Number.isInteger(Number(draft.quantity)) && Number(draft.quantity) > 1
                   ? ` Total: ${formatTotalAmount(draft.qty, draft.quantity)} ${selectedItem?.unit ?? ''}.`
                   : ''}
@@ -803,6 +936,24 @@ function StepDetails({
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="manufacturedOn">Manufacturing date</Label>
+              <Input
+                id="manufacturedOn"
+                type="date"
+                value={draft.manufacturedOn}
+                onChange={(event) => onChange({ manufacturedOn: event.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="packedOn">Packing date</Label>
+              <Input
+                id="packedOn"
+                type="date"
+                value={draft.packedOn}
+                onChange={(event) => onChange({ packedOn: event.target.value })}
+              />
+            </div>
             <div>
               <Label htmlFor="expiryDate">Expiry date</Label>
               <Input
@@ -822,6 +973,203 @@ function StepDetails({
               />
             </div>
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="molecularFormula">Molecular formula</Label>
+              <Input
+                id="molecularFormula"
+                value={draft.molecularFormula}
+                onChange={(event) => onChange({ molecularFormula: event.target.value })}
+                maxLength={120}
+              />
+            </div>
+            <div>
+              <Label htmlFor="molecularWeight">Molecular weight</Label>
+              <Input
+                id="molecularWeight"
+                value={draft.molecularWeight}
+                onChange={(event) => onChange({ molecularWeight: event.target.value })}
+                maxLength={40}
+              />
+            </div>
+            <div>
+              <Label htmlFor="purity">Purity</Label>
+              <Input
+                id="purity"
+                value={draft.purity}
+                onChange={(event) => onChange({ purity: event.target.value })}
+                maxLength={40}
+              />
+            </div>
+            <div>
+              <Label htmlFor="physicalState">Physical state</Label>
+              <select
+                id="physicalState"
+                className={SELECT_CLASS}
+                value={draft.physicalState}
+                onChange={(event) => onChange({ physicalState: event.target.value })}
+              >
+                <option value="">Select</option>
+                {PHYSICAL_STATES.map((state) => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="packingBox">Packing box</Label>
+              <Input
+                id="packingBox"
+                value={draft.packingBox}
+                onChange={(event) => onChange({ packingBox: event.target.value })}
+                maxLength={80}
+              />
+            </div>
+            <div>
+              <Label htmlFor="storageCondition">Storage condition</Label>
+              <Input
+                id="storageCondition"
+                value={draft.storageCondition}
+                onChange={(event) => onChange({ storageCondition: event.target.value })}
+                maxLength={160}
+                placeholder="e.g. -20°C"
+              />
+            </div>
+            <div>
+              <Label htmlFor="storageLocation">Storage location</Label>
+              <Input
+                id="storageLocation"
+                value={draft.storageLocation}
+                onChange={(event) => onChange({ storageLocation: event.target.value })}
+                maxLength={160}
+                placeholder="Freezer, shelf, or box"
+              />
+            </div>
+            <div>
+              <Label htmlFor="storageGuideline">Storage guideline</Label>
+              <Input
+                id="storageGuideline"
+                value={draft.storageGuideline}
+                onChange={(event) => onChange({ storageGuideline: event.target.value })}
+                maxLength={500}
+              />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <PdfField id="sdsFile" label="SDS PDF" fileName={sdsName} onFile={onSdsFile} />
+            <PdfField id="coaFile" label="COA PDF" fileName={coaName} onFile={onCoaFile} />
+            <PdfField id="tdsFile" label="TDS PDF" fileName={tdsName} onFile={onTdsFile} />
+          </div>
+          {isKit ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">Kit components</p>
+                  <p className="text-xs text-muted">
+                    Each component keeps its own MKU ID, REF ID, catalogue ID, lot, and batch.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onChange({ kitComponents: [...draft.kitComponents, emptyKitComponent()] })}
+                >
+                  Add component
+                </Button>
+              </div>
+              {draft.kitComponents.map((component, index) => (
+                <div key={index} className="space-y-3 rounded border border-border p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium">Component {index + 1}</p>
+                    {draft.kitComponents.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          onChange({
+                            kitComponents: draft.kitComponents.filter((_, rowIndex) => rowIndex !== index),
+                          })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <ComponentField
+                      label="Name"
+                      value={component.name}
+                      onChange={(name) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, name } : row,
+                          ),
+                        })
+                      }
+                    />
+                    <ComponentField
+                      label="MKU ID"
+                      value={component.mkuId}
+                      onChange={(mkuId) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, mkuId } : row,
+                          ),
+                        })
+                      }
+                    />
+                    <ComponentField
+                      label="REF ID"
+                      value={component.refId}
+                      onChange={(refId) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, refId } : row,
+                          ),
+                        })
+                      }
+                    />
+                    <ComponentField
+                      label="Catalogue ID"
+                      value={component.catalogueId}
+                      onChange={(catalogueId) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, catalogueId } : row,
+                          ),
+                        })
+                      }
+                    />
+                    <ComponentField
+                      label="Lot number"
+                      value={component.lotNumber}
+                      onChange={(lotNumber) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, lotNumber } : row,
+                          ),
+                        })
+                      }
+                    />
+                    <ComponentField
+                      label="Batch number"
+                      value={component.batchNumber}
+                      onChange={(batchNumber) =>
+                        onChange({
+                          kitComponents: draft.kitComponents.map((row, rowIndex) =>
+                            rowIndex === index ? { ...row, batchNumber } : row,
+                          ),
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
           <div>
             <Label htmlFor="qtyChips">Kiosk qty chips (optional)</Label>
             <Input
@@ -850,20 +1198,69 @@ function StepDetails({
   );
 }
 
+function PdfField({
+  id,
+  label,
+  fileName,
+  onFile,
+}: {
+  id: string;
+  label: string;
+  fileName: string;
+  onFile: (file: File | null) => void;
+}) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={(event) => onFile(event.target.files?.[0] ?? null)}
+      />
+      <p className="mt-1 text-xs text-muted">{fileName || 'Optional PDF'}</p>
+    </div>
+  );
+}
+
+function ComponentField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      <Input value={value} onChange={(event) => onChange(event.target.value)} maxLength={160} />
+    </div>
+  );
+}
+
 function StepReview({
   draft,
   category,
   item,
   roomName,
   locationLabel,
+  sdsName,
+  coaName,
+  tdsName,
 }: {
   draft: ReceiveJourneyDraft;
   category: InventoryCategory | null;
   item: InventoryCatalogItem | null;
   roomName: string;
   locationLabel: string;
+  sdsName: string;
+  coaName: string;
+  tdsName: string;
 }) {
   const isBox = category?.deductionMode === 'box';
+  const isKit = isKitCategory(category);
   return (
     <div className="space-y-4">
       <div>
@@ -929,11 +1326,69 @@ function StepReview({
         ) : (
           <>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-muted">Amount per item</dt>
+              <dt className="text-xs uppercase tracking-wide text-muted">
+                {isKit ? 'Reactions per kit' : 'Amount per item'}
+              </dt>
               <dd>
-                {draft.qty || '—'} {item?.unit ?? ''}
+                {draft.qty || '—'} {isKit ? 'reactions' : (item?.unit ?? '')}
               </dd>
             </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Lot number</dt>
+              <dd>{draft.manufacturerLot.trim() || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Batch number</dt>
+              <dd>{draft.batchNumber.trim() || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Manufacturing date</dt>
+              <dd>{draft.manufacturedOn || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Packing date</dt>
+              <dd>{draft.packedOn || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Expiry date</dt>
+              <dd>{draft.expiryDate || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Physical state</dt>
+              <dd>{draft.physicalState || '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Storage</dt>
+              <dd>
+                {[draft.storageCondition, draft.storageLocation, draft.packingBox]
+                  .map((value) => value.trim())
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Documents</dt>
+              <dd>
+                {[sdsName && `SDS ${sdsName}`, coaName && `COA ${coaName}`, tdsName && `TDS ${tdsName}`]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </dd>
+            </div>
+            {isKit ? (
+              <div className="sm:col-span-2">
+                <dt className="text-xs uppercase tracking-wide text-muted">Components</dt>
+                <dd>
+                  {draft.kitComponents
+                    .map((component) =>
+                      [component.name, component.mkuId, component.refId, component.catalogueId, component.lotNumber]
+                        .map((value) => value.trim())
+                        .filter(Boolean)
+                        .join(' · '),
+                    )
+                    .join('; ') || '—'}
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Quantity</dt>
               <dd>{draft.quantity}</dd>
@@ -941,7 +1396,7 @@ function StepReview({
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Total amount</dt>
               <dd>
-                {formatTotalAmount(draft.qty, draft.quantity)} {item?.unit ?? ''}
+                {formatTotalAmount(draft.qty, draft.quantity)} {isKit ? 'reactions' : (item?.unit ?? '')}
               </dd>
             </div>
           </>
