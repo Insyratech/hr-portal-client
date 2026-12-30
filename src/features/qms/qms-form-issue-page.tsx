@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { QmsFacilityRosterForm } from '@/features/qms/qms-facility-roster-form';
 import { QmsBmrPage } from '@/features/qms/qms-bmr-page';
+import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
 import { BMR_CODE } from '@/features/qms/qms-bmr-types';
 import {
   QmsReferenceDocumentSelect,
@@ -48,7 +49,9 @@ function defaultWeekLabel(isoDate: string): string {
 function QmsFormIssueBody({ code }: { code: string }) {
   const toast = useToast();
   const userName = useAppSelector((state) => state.auth.user?.name ?? '');
-  const { data, isLoading, isError } = useGetQmsFormQuery(code, { refetchOnMountOrArgChange: true });
+  const { data, isLoading, isError } = useGetQmsFormQuery(code, {
+    refetchOnMountOrArgChange: true,
+  });
   const form = data?.data;
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<IssuedQmsForm | null>(null);
@@ -82,9 +85,9 @@ function QmsFormIssueBody({ code }: { code: string }) {
         status: String(fields.get(`checkpoint-${index}-status`) ?? ''),
         actionTaken: String(fields.get(`checkpoint-${index}-action`) ?? ''),
       }));
-      const missingAction = (body.checkpoints as Array<{ area: string; status: string; actionTaken: string }>).find(
-        (item) => item.status === 'NC' && !item.actionTaken.trim(),
-      );
+      const missingAction = (
+        body.checkpoints as Array<{ area: string; status: string; actionTaken: string }>
+      ).find((item) => item.status === 'NC' && !item.actionTaken.trim());
       if (missingAction) {
         toast.error(`Record the action taken for ${missingAction.area}.`);
         return;
@@ -107,6 +110,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (isError || !form) return <p className="text-sm">Unable to load this form.</p>;
 
   if (form.code === BMR_CODE) return <QmsBmrPage form={form} />;
+  if (isMemorandumForm(form.code)) return <QmsMemorandumForm form={form} />;
 
   if (
     form.code === 'FACILITY_DAILY_AUDIT_ROSTER' ||
@@ -125,8 +129,8 @@ function QmsFormIssueBody({ code }: { code: string }) {
       <DelayedLoadingOverlay active={busy} />
       <PageHeader kicker="QMS" title={form.name} />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        File ID {form.fileNumber}. The next document ID, {form.nextDocumentId}, is assigned when
-        you download. Sign the downloaded PDF, then submit the signed copy.
+        File ID {form.fileNumber}. The next document ID, {form.nextDocumentId}, is assigned when you
+        download. Sign the downloaded PDF, then submit the signed copy.
       </p>
 
       <form className="space-y-6" onSubmit={onSubmit}>
@@ -169,7 +173,11 @@ function QmsFormIssueBody({ code }: { code: string }) {
                       </td>
                       {(['supabaseLogs', 'renderLogs', 'vercelLogs'] as const).map((field) => (
                         <td key={field} className="px-3 py-2">
-                          <select name={`row-${index}-${field}`} className={SELECT_CLASS} defaultValue="">
+                          <select
+                            name={`row-${index}-${field}`}
+                            className={SELECT_CLASS}
+                            defaultValue=""
+                          >
                             <option value=""> </option>
                             {STATUS_OPTIONS.map((status) => (
                               <option key={status} value={status}>
@@ -210,16 +218,30 @@ function QmsFormIssueBody({ code }: { code: string }) {
               </div>
               <div>
                 <Label htmlFor="weekLabel">Week label</Label>
-                <Input id="weekLabel" name="weekLabel" required defaultValue={weekLabel} key={weekLabel} />
+                <Input
+                  id="weekLabel"
+                  name="weekLabel"
+                  required
+                  defaultValue={weekLabel}
+                  key={weekLabel}
+                />
               </div>
             </div>
             <div className="space-y-3">
               {WEEKLY_AREAS.map((area, index) => (
-                <div key={area} className="grid gap-3 rounded border border-border p-3 md:grid-cols-[1fr_120px_1fr]">
+                <div
+                  key={area}
+                  className="grid gap-3 rounded border border-border p-3 md:grid-cols-[1fr_120px_1fr]"
+                >
                   <p className="self-center text-sm">
                     {index + 1}. {area}
                   </p>
-                  <select name={`checkpoint-${index}-status`} className={SELECT_CLASS} required defaultValue="">
+                  <select
+                    name={`checkpoint-${index}-status`}
+                    className={SELECT_CLASS}
+                    required
+                    defaultValue=""
+                  >
                     <option value="" disabled>
                       Status
                     </option>
