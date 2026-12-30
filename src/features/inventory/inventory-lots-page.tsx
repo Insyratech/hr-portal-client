@@ -82,6 +82,7 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
   });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<KitStatus | 'all'>('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const title = kitsOnly ? 'Kits' : glasswareOnly ? 'Glassware' : 'Lots';
   const noun = kitsOnly ? 'kit' : glasswareOnly ? 'glassware item' : 'lot';
   const today = todayInIst();
@@ -102,14 +103,29 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
     return rows;
   }, [data, glasswareOnly, kitsOnly]);
 
+  const categoryOptions = useMemo(() => {
+    const categories = new Map<string, string>();
+    for (const row of allRows) {
+      if (row.categoryId && row.categoryName.trim()) {
+        categories.set(row.categoryId, row.categoryName.trim());
+      }
+    }
+    return [...categories.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }, [allRows]);
+
   const filteredRows = useMemo(
     () =>
       allRows.filter((row) => {
         const status = kitsOnly ? kitStatus(row, today) : row.status;
         if (kitsOnly && statusFilter !== 'all' && status !== statusFilter) return false;
+        if (!kitsOnly && !glasswareOnly && categoryFilter !== 'all' && row.categoryId !== categoryFilter) {
+          return false;
+        }
         return matchesLotSearch(row, search, status);
       }),
-    [allRows, kitsOnly, search, statusFilter, today],
+    [allRows, categoryFilter, glasswareOnly, kitsOnly, search, statusFilter, today],
   );
 
   if (!canManage) {
@@ -121,7 +137,10 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
     );
   }
 
-  const hasFilters = Boolean(search.trim()) || (kitsOnly && statusFilter !== 'all');
+  const hasFilters =
+    Boolean(search.trim()) ||
+    (kitsOnly && statusFilter !== 'all') ||
+    (!kitsOnly && !glasswareOnly && categoryFilter !== 'all');
   const columns: DataTableColumn<InventoryLot>[] = [
     {
       id: 'lot',
@@ -267,6 +286,24 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
             {allRows.length === 1 ? '' : 's'}.
           </p>
         </div>
+        {!kitsOnly && !glasswareOnly ? (
+          <div className="w-full space-y-2 sm:w-56">
+            <Label htmlFor="lots-category">Category</Label>
+            <select
+              id="lots-category"
+              className={SELECT_CLASS}
+              value={categoryFilter}
+              onChange={(event) => setCategoryFilter(event.target.value)}
+            >
+              <option value="all">All categories</option>
+              {categoryOptions.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         {kitsOnly ? (
           <div className="w-full space-y-2 sm:w-48">
             <Label htmlFor="kits-status">Status</Label>
@@ -296,7 +333,9 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
           hasFilters
             ? kitsOnly
               ? 'Try a different search term or status.'
-              : 'Try a different search term.'
+              : glasswareOnly
+                ? 'Try a different search term.'
+                : 'Try a different search term or category.'
             : kitsOnly
               ? 'Receive an item from the Kits category to see it here.'
               : glasswareOnly
