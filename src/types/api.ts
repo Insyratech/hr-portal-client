@@ -4838,6 +4838,13 @@ export type QmsEmployeeOption = {
   email: string;
 };
 
+export type QmsMemorandumEmployee = {
+  id: string;
+  employeeCode: string;
+  fullName: string;
+  designation: string;
+};
+
 export type QmsAssignment = {
   id: string;
   employeeId: string;

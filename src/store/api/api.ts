@@ -264,6 +264,7 @@ import type {
   QmsFileDocument,
   QmsFormTemplate,
   QmsEmployeeOption,
+  QmsMemorandumEmployee,
   QmsMyAccess,
   QmsDocumentVersion,
   QmsStorageDownloadSession,
@@ -4864,6 +4865,9 @@ export const api = createApi({
       query: (code) => `/api/v1/qms/forms/${code}`,
       providesTags: ['QmsForms', 'QmsDocuments', 'QmsVersions'],
     }),
+    getQmsMemorandumEmployees: builder.query<ApiSuccess<QmsMemorandumEmployee[]>, void>({
+      query: () => '/api/v1/qms/forms/memorandum-employees',
+    }),
     getQmsBmrList: builder.query<ApiSuccess<BmrList>, void>({
       query: () => ({ url: '/api/v1/qms/bmr', cache: 'no-store' }),
       providesTags: ['QmsForms'],
@@ -5516,6 +5520,7 @@ export const {
   useApproveQmsSubmissionMutation,
   useGetQmsFormsQuery,
   useGetQmsFormQuery,
+  useGetQmsMemorandumEmployeesQuery,
   useGetQmsFormRegisterQuery,
   useGetQmsBmrListQuery,
   useGetQmsBmrQuery,

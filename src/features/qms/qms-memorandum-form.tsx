@@ -11,6 +11,7 @@ import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import { todayInIst } from '@/lib/ist-format';
+import { useGetQmsMemorandumEmployeesQuery } from '@/store/api/api';
 import type { QmsFormTemplate } from '@/types/api';
 
 const TEXTAREA_CLASS =
@@ -28,19 +29,40 @@ export function QmsMemorandumForm({ form }: { form: QmsFormTemplate }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<IssuedQmsForm | null>(null);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+  const [employeeId, setEmployeeId] = useState('');
+  const [designation, setDesignation] = useState('');
+  const {
+    data: employeesData,
+    isLoading: employeesLoading,
+    isError: employeesError,
+  } = useGetQmsMemorandumEmployeesQuery();
+  const employees = employeesData?.data ?? [];
+  const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId);
   const companyName =
     form.code === MEMORANDUM_INSYRA_CODE
       ? 'INSYRA Private Limited'
       : '30M Genomics Private Limited';
 
+  function onEmployeeChange(employeeRecordId: string) {
+    const employee = employees.find((item) => item.id === employeeRecordId);
+    setSelectedEmployeeId(employeeRecordId);
+    setEmployeeId(employee?.employeeCode ?? '');
+    setDesignation(employee?.designation ?? '');
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!selectedEmployee) {
+      toast.error('Select an employee.');
+      return;
+    }
     const fields = new FormData(event.currentTarget);
     const body = {
       memoDate: String(fields.get('memoDate') ?? ''),
-      employeeName: String(fields.get('employeeName') ?? ''),
-      employeeId: String(fields.get('employeeId') ?? ''),
-      designation: String(fields.get('designation') ?? ''),
+      employeeName: selectedEmployee.fullName,
+      employeeId,
+      designation,
       department: String(fields.get('department') ?? ''),
       concernDate: String(fields.get('concernDate') ?? ''),
       subject: String(fields.get('subject') ?? ''),
@@ -68,13 +90,17 @@ export function QmsMemorandumForm({ form }: { form: QmsFormTemplate }) {
 
   return (
     <>
-      <DelayedLoadingOverlay active={busy} />
+      <DelayedLoadingOverlay active={busy || employeesLoading} />
       <PageHeader kicker="QMS" title={form.name} />
       <p className="mb-6 max-w-2xl text-sm text-muted">
         File ID {form.fileNumber}. The next memorandum number, {form.nextDocumentId}, is assigned
         when you download. The {companyName} logo and letterhead are filled in automatically. Sign
         the downloaded PDF, then submit the signed copy.
       </p>
+
+      {employeesError ? (
+        <p className="mb-4 text-sm text-danger">Unable to load employees.</p>
+      ) : null}
 
       <form className="max-w-3xl space-y-6" onSubmit={onSubmit}>
         <div className="grid gap-4 md:grid-cols-2">
@@ -88,15 +114,44 @@ export function QmsMemorandumForm({ form }: { form: QmsFormTemplate }) {
           </div>
           <div>
             <Label htmlFor="employeeName">Employee name</Label>
-            <Input id="employeeName" name="employeeName" required maxLength={120} />
+            <select
+              id="employeeName"
+              name="employeeName"
+              className={SELECT_CLASS}
+              required
+              value={selectedEmployeeId}
+              onChange={(event) => onEmployeeChange(event.target.value)}
+              disabled={employeesLoading || employeesError}
+            >
+              <option value="">Select employee</option>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.fullName} ({employee.employeeCode})
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <Label htmlFor="employeeId">Employee ID</Label>
-            <Input id="employeeId" name="employeeId" required maxLength={40} />
+            <Input
+              id="employeeId"
+              name="employeeId"
+              required
+              maxLength={40}
+              value={employeeId}
+              readOnly
+            />
           </div>
           <div>
             <Label htmlFor="designation">Designation</Label>
-            <Input id="designation" name="designation" required maxLength={120} />
+            <Input
+              id="designation"
+              name="designation"
+              required
+              maxLength={120}
+              value={designation}
+              onChange={(event) => setDesignation(event.target.value)}
+            />
           </div>
           <div>
             <Label htmlFor="department">Department</Label>
@@ -153,7 +208,10 @@ export function QmsMemorandumForm({ form }: { form: QmsFormTemplate }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy}>
+          <Button
+            type="submit"
+            disabled={busy || employeesLoading || employeesError || !selectedEmployee}
+          >
             {busy ? 'Downloading…' : 'Download document'}
           </Button>
           <Button asChild type="button" variant="outline">
