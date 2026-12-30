@@ -225,12 +225,12 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
                                 </option>
                               ))}
                             </select>
-                          ) : column.key === 'observations' ? (
+                          ) : column.key === 'observations' || column.key === 'remarks' ? (
                             <textarea
                               aria-label={label}
-                              className="min-h-10 w-full min-w-48 rounded border border-border bg-background px-3 py-2 text-sm"
+                              className="min-h-10 w-full min-w-36 rounded border border-border bg-background px-3 py-2 text-sm"
                               rows={2}
-                              maxLength={300}
+                              maxLength={column.key === 'remarks' ? 120 : 300}
                               value={value}
                               onChange={(event) =>
                                 updateValue(date, column.key, event.target.value)
