@@ -30,7 +30,7 @@ import {
 import {
   qmsDepartmentGroups,
   qmsDepartmentLabel,
-  qmsHasSubdepartments,
+  qmsHasUnits,
   type QmsDepartmentOption,
 } from '@/features/qms/qms-department-select';
 import type { QmsAssignment } from '@/types/api';
@@ -42,6 +42,30 @@ function accessLabel(row: QmsAssignment, departments: QmsDepartmentOption[]): st
   const department = departments.find((item) => item.id === row.departmentId);
   const name = department ? qmsDepartmentLabel(department) : row.departmentName;
   return name ? `Incharge · ${name}` : 'Department incharge';
+}
+
+type EmployeeAccessRow = {
+  id: string;
+  employeeName: string;
+  employeeCode: string;
+  assignments: QmsAssignment[];
+};
+
+function groupAssignments(rows: QmsAssignment[]): EmployeeAccessRow[] {
+  const groups = new Map<string, EmployeeAccessRow>();
+  for (const row of rows) {
+    const current = groups.get(row.employeeId);
+    if (current) current.assignments.push(row);
+    else {
+      groups.set(row.employeeId, {
+        id: row.employeeId,
+        employeeName: row.employeeName,
+        employeeCode: row.employeeCode,
+        assignments: [row],
+      });
+    }
+  }
+  return [...groups.values()].sort((left, right) => left.employeeName.localeCompare(right.employeeName));
 }
 
 export function QmsAccessPage() {
@@ -62,7 +86,7 @@ export function QmsAccessPage() {
   const [highAuthority, setHighAuthority] = useState(false);
 
   const departments = departmentsData?.data ?? [];
-  const rows = data?.data ?? [];
+  const rows = useMemo(() => groupAssignments(data?.data ?? []), [data?.data]);
 
   const availableEmployees = useMemo(() => employeesData?.data ?? [], [employeesData?.data]);
 
@@ -178,28 +202,35 @@ export function QmsAccessPage() {
               </span>
             ),
           },
-          { id: 'access', header: 'Access', cell: (row) => accessLabel(row, departments) },
           {
-            id: 'status',
-            header: 'Status',
-            cell: (row) => (row.isActive ? 'Active' : 'Inactive'),
-          },
-          { id: 'notes', header: 'Notes', cell: (row) => row.notes || '—' },
-          {
-            id: 'actions',
-            header: '',
+            id: 'access',
+            header: 'Access',
             cell: (row) => (
-              <div className="flex items-center gap-2">
-                <EditIconButton
-                  label={`Edit ${row.employeeName}`}
-                  onClick={() => {
-                    setEditing(row);
-                  }}
-                />
-                <Button type="button" variant="outline" size="sm" onClick={() => onDelete(row.id)}>
-                  Remove
-                </Button>
-              </div>
+              <ul className="list-disc space-y-2 pl-4">
+                {row.assignments.map((assignment) => (
+                  <li key={assignment.id}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{accessLabel(assignment, departments)}</span>
+                      <span className="text-xs text-muted">
+                        {assignment.isActive ? 'Active' : 'Inactive'}
+                        {assignment.notes ? ` · ${assignment.notes}` : ''}
+                      </span>
+                      <EditIconButton
+                        label={`Edit ${accessLabel(assignment, departments)}`}
+                        onClick={() => setEditing(assignment)}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onDelete(assignment.id)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             ),
           },
         ]}
@@ -250,10 +281,10 @@ export function QmsAccessPage() {
                 <div className="max-h-72 space-y-4 overflow-y-auto">
                   {qmsDepartmentGroups(departments).map((group) => (
                     <fieldset key={group.code} className="space-y-2">
-                      {qmsHasSubdepartments(group.code) ? (
+                      {qmsHasUnits(group.code) ? (
                         <legend className="mb-2 text-sm font-medium">{group.name}</legend>
                       ) : null}
-                      <div className={qmsHasSubdepartments(group.code) ? 'space-y-2 pl-3' : 'space-y-2'}>
+                      <div className={qmsHasUnits(group.code) ? 'space-y-2 pl-3' : 'space-y-2'}>
                         {group.departments.map((department) => (
                           <label key={department.id} className="flex items-start gap-2 text-sm">
                             <input

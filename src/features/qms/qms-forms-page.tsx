@@ -108,7 +108,7 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Choose a department and subdepartment, then open the form you need. The document ID and file number are
+        Choose a department and unit, then open the form you need. The document ID and file number are
         assigned on download, and the master register records who downloaded it.
       </p>
 

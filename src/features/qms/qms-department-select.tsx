@@ -37,7 +37,7 @@ export function qmsDepartmentGroups<T extends QmsDepartmentOption>(departments: 
   });
 }
 
-export function qmsHasSubdepartments(parentCode: string) {
+export function qmsHasUnits(parentCode: string) {
   return parentCode === 'M' || parentCode === 'QAQC' || parentCode === 'TEST';
 }
 
@@ -76,7 +76,7 @@ export function QmsDepartmentSelect({
 }) {
   const groups = qmsDepartmentGroups(departments);
   const group = groups.find((item) => item.code === value.parentCode);
-  const hasSubdepartments = Boolean(group && qmsHasSubdepartments(group.code));
+  const hasUnits = Boolean(group && qmsHasUnits(group.code));
 
   return (
     <>
@@ -92,7 +92,7 @@ export function QmsDepartmentSelect({
             const next = groups.find((item) => item.code === event.target.value);
             if (!next) {
               onChange({ parentCode: '', departmentId: '' });
-            } else if (qmsHasSubdepartments(next.code)) {
+            } else if (qmsHasUnits(next.code)) {
               onChange({ parentCode: next.code, departmentId: '' });
             } else {
               onChange({ parentCode: next.code, departmentId: next.departments[0]?.id ?? '' });
@@ -109,11 +109,11 @@ export function QmsDepartmentSelect({
           ))}
         </select>
       </div>
-      {hasSubdepartments && group ? (
+      {hasUnits && group ? (
         <div className="min-w-0">
-          <Label htmlFor={`${id}-subdepartment`}>Subdepartment</Label>
+          <Label htmlFor={`${id}-unit`}>Unit</Label>
           <select
-            id={`${id}-subdepartment`}
+            id={`${id}-unit`}
             className={SELECT_CLASS}
             value={value.departmentId}
             required={required}
@@ -123,7 +123,7 @@ export function QmsDepartmentSelect({
             }
           >
             <option value="" disabled={required}>
-              Select subdepartment
+              Select unit
             </option>
             {group.departments.map((department) => (
               <option key={department.id} value={department.id}>
@@ -156,15 +156,15 @@ export function qmsDepartmentColumns<T extends { departmentId: string }>(
       },
     },
   ];
-  if (!selected || qmsHasSubdepartments(selected.parentCode || selected.code)) {
+  if (!selected || qmsHasUnits(selected.parentCode || selected.code)) {
     columns.push({
-      id: 'subdepartment',
-      header: 'Subdepartment',
+      id: 'unit',
+      header: 'Unit',
       cell: (row) => {
         const department = departments.find((item) => item.id === row.departmentId);
         return (
           <span className="block min-w-24 max-w-48">
-            {department && qmsHasSubdepartments(department.parentCode || department.code)
+            {department && qmsHasUnits(department.parentCode || department.code)
               ? department.name
               : '—'}
           </span>
@@ -179,7 +179,7 @@ export function QmsDepartmentPrompt({ selection }: { selection: QmsDepartmentSel
   return (
     <p className="mb-8 text-sm text-muted">
       {selection.parentCode
-        ? 'Select a subdepartment to see its documents.'
+        ? 'Select a unit to see its documents.'
         : 'Select a department to see its documents.'}
     </p>
   );
@@ -203,9 +203,9 @@ export function QmsDepartmentDetails({
           {department ? department.parentName || department.name : departmentName}
         </dd>
       </div>
-      {department && qmsHasSubdepartments(department.parentCode || department.code) ? (
+      {department && qmsHasUnits(department.parentCode || department.code) ? (
         <div className="min-w-0">
-          <dt className="text-muted">Subdepartment</dt>
+          <dt className="text-muted">Unit</dt>
           <dd className="mt-1 break-words font-medium">{department.name}</dd>
         </div>
       ) : null}

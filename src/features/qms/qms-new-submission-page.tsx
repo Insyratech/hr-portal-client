@@ -95,7 +95,7 @@ function QmsNewSubmissionBody() {
     const proposedDocumentName = String(form.get('proposedDocumentName') ?? '').trim();
     const file = form.get('file');
     if (!departmentId) {
-      toast.error('Select a department and, where applicable, a subdepartment.');
+      toast.error('Select a department and, where applicable, a unit.');
       return;
     }
     if (!(file instanceof File) || file.size === 0) {
