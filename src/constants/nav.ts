@@ -356,6 +356,7 @@ export const INVENTORY_STOCK_NAV: readonly NavItem[] = [
   { href: '/inventory/glassware', label: 'Glassware', icon: 'grid' },
   { href: '/inventory/pre-lots', label: 'Pre-lot', icon: 'grid' },
   { href: '/inventory/plastic', label: 'Plastic', icon: 'grid' },
+  { href: '/inventory/instruments', label: 'Instruments', icon: 'grid' },
   { href: '/inventory/central-qrs', label: 'Usage areas', icon: 'building' },
   { href: '/inventory/lab-recipes', label: 'Lab recipes', icon: 'file' },
   { href: '/inventory/sops', label: 'SOPs', icon: 'file' },

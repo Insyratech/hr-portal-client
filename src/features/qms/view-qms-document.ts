@@ -90,6 +90,10 @@ export async function viewQmsBmrReport(id: string, preview: Window): Promise<voi
   await viewQmsGeneratedPdf(`/api/v1/qms/bmr/${encodeURIComponent(id)}/pdf`, preview);
 }
 
+export async function viewQmsAssayQcReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/qms/assay-qc/${encodeURIComponent(id)}/pdf`, preview);
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,

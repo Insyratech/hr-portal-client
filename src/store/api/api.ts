@@ -12,6 +12,7 @@ import type {
   BmrQcData,
   BmrRecord,
 } from '@/features/qms/qms-bmr-types';
+import type { AssayQcList, AssayQcLookups, AssayQcRecord } from '@/features/qms/qms-assay-qc-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -123,6 +124,7 @@ import type {
   InventoryMovement,
   InventoryPlasticMovement,
   InventoryPlasticStock,
+  InventoryInstrument,
   InventoryPublicScanPayload,
   InventoryPublicIssueResult,
   InventoryPublicPlasticIssueBatchResult,
@@ -422,6 +424,7 @@ export const api = createApi({
     'InventoryLots',
     'InventoryPreLots',
     'InventoryPlastic',
+    'InventoryInstruments',
     'InventoryCentralQrs',
     'InventoryStorage',
     'InventoryLab',
@@ -4452,6 +4455,42 @@ export const api = createApi({
       query: () => '/api/v1/inventory/plastic-stock',
       providesTags: ['InventoryPlastic'],
     }),
+    getInventoryInstruments: builder.query<ApiSuccess<InventoryInstrument[]>, void>({
+      query: () => '/api/v1/inventory/instruments',
+      providesTags: ['InventoryInstruments'],
+    }),
+    createInventoryInstrument: builder.mutation<
+      ApiSuccess<InventoryInstrument>,
+      {
+        description: string;
+        make?: string;
+        idNo: string;
+        calibrationDue?: string;
+        notes?: string;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/inventory/instruments', method: 'POST', body }),
+      invalidatesTags: ['InventoryInstruments'],
+    }),
+    updateInventoryInstrument: builder.mutation<
+      ApiSuccess<InventoryInstrument>,
+      {
+        id: string;
+        description?: string;
+        make?: string;
+        idNo?: string;
+        calibrationDue?: string;
+        notes?: string;
+        status?: 'active' | 'inactive';
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/inventory/instruments/${encodeURIComponent(id)}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['InventoryInstruments'],
+    }),
     getInventoryPlasticStockItem: builder.query<ApiSuccess<InventoryPlasticStock>, string>({
       query: (id) => `/api/v1/inventory/plastic-stock/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'InventoryPlastic', id }],
@@ -4907,6 +4946,71 @@ export const api = createApi({
         url: `/api/v1/qms/bmr/${encodeURIComponent(id)}/complete`,
         method: 'POST',
         body: qc,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    getQmsAssayQcList: builder.query<ApiSuccess<AssayQcList>, void>({
+      query: () => ({ url: '/api/v1/qms/assay-qc', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsAssayQcLookups: builder.query<ApiSuccess<AssayQcLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/assay-qc/lookups', cache: 'no-store' }),
+    }),
+    getQmsAssayQc: builder.query<ApiSuccess<AssayQcRecord>, string>({
+      query: (id) => ({ url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsAssayQc: builder.mutation<ApiSuccess<AssayQcRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/assay-qc', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsAssayQc: builder.mutation<
+      ApiSuccess<AssayQcRecord>,
+      { id: string; body: Record<string, unknown> }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    createQmsAssayQcImageUpload: builder.mutation<
+      ApiSuccess<{
+        objectId: string;
+        uploadUrl: string;
+        requiredHeaders: Record<string, string>;
+        expiresAt: string;
+      }>,
+      { id: string; fileName: string; contentType: string; sizeBytes: number }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}/images/upload-url`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    completeQmsAssayQcImage: builder.mutation<
+      ApiSuccess<AssayQcRecord>,
+      { id: string; objectId: string }
+    >({
+      query: ({ id, objectId }) => ({
+        url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}/images/${encodeURIComponent(objectId)}/complete`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    deleteQmsAssayQcImage: builder.mutation<ApiSuccess<AssayQcRecord>, { id: string; imageId: string }>({
+      query: ({ id, imageId }) => ({
+        url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsAssayQc: builder.mutation<ApiSuccess<AssayQcRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
       }),
       invalidatesTags: ['QmsForms'],
     }),
@@ -5493,6 +5597,9 @@ export const {
   useGetInventoryStorageGuideLocationsQuery,
   useSubmitInventoryPublicLabManualUsageMutation,
   useGetInventoryPlasticStockQuery,
+  useGetInventoryInstrumentsQuery,
+  useCreateInventoryInstrumentMutation,
+  useUpdateInventoryInstrumentMutation,
   useGetInventoryPlasticStockItemQuery,
   useReceiveInventoryPlasticStockMutation,
   useGetInventoryPlasticMovementsQuery,
@@ -5553,6 +5660,15 @@ export const {
   useGetQmsBmrQuery,
   useStartQmsBmrMutation,
   useCompleteQmsBmrMutation,
+  useGetQmsAssayQcListQuery,
+  useGetQmsAssayQcLookupsQuery,
+  useGetQmsAssayQcQuery,
+  useStartQmsAssayQcMutation,
+  useSaveQmsAssayQcMutation,
+  useCreateQmsAssayQcImageUploadMutation,
+  useCompleteQmsAssayQcImageMutation,
+  useDeleteQmsAssayQcImageMutation,
+  useCompleteQmsAssayQcMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,

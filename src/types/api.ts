@@ -4325,6 +4325,18 @@ export type InventoryPrepSession = {
   completedAt: string | null;
 };
 
+export type InventoryInstrument = {
+  id: string;
+  description: string;
+  make: string;
+  idNo: string;
+  calibrationDue: string | null;
+  status: 'active' | 'inactive';
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type InventoryPlasticStockStatus = 'active' | 'depleted' | 'void';
 export type InventoryStationStatus = 'active' | 'inactive';
 export type InventoryPlasticMovementType = 'receive' | 'issue' | 'adjust';

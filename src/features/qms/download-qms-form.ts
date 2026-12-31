@@ -74,6 +74,11 @@ export async function downloadQmsBmr(id: string, documentId: string): Promise<vo
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
 }
 
+export async function downloadQmsAssayQc(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(`/api/v1/qms/assay-qc/${encodeURIComponent(id)}/pdf`);
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
 export async function downloadQmsFormRegister(scope?: {
   parentCode?: string;
   departmentId?: string;
