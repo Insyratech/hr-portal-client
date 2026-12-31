@@ -1430,6 +1430,35 @@ function LabScanCard({
   }, [selectedRecipe, isNx, isGel, isManual, isPcr, howMany, multiplier, multiplierOk]);
 
   useEffect(() => {
+    if (isManual || isGel || isPcr || isNx || !selectedRecipe) return;
+    const recipeVolume = selectedRecipe.finalVolumeValue;
+    const prepared = Number(outputQty);
+    if (recipeVolume == null || !Number.isFinite(recipeVolume) || recipeVolume <= 0) return;
+    if (!Number.isFinite(prepared) || prepared <= 0) return;
+    const scale = prepared / recipeVolume;
+    setComponents(
+      selectedRecipe.components.map((component) => {
+        const base =
+          component.quantityValue === null || component.quantityValue === undefined
+            ? null
+            : Number(component.quantityValue);
+        const scaled =
+          base === null || !Number.isFinite(base)
+            ? ''
+            : String(Math.round(base * scale * 10000) / 10000);
+        return {
+          key: component.id,
+          name: component.name,
+          quantityValue: scaled,
+          quantityUnit: component.quantityUnit,
+          notes: component.notes,
+          catalogItemId: component.catalogItemId,
+        };
+      }),
+    );
+  }, [outputQty, selectedRecipe, isNx, isGel, isManual, isPcr]);
+
+  useEffect(() => {
     if (!isGel || !gelChart || !gelSelectionOk) {
       if (isGel) setComponents([]);
       return;
@@ -2558,10 +2587,11 @@ function LabScanCard({
               </div>
               ) : null}
 
-              {!isNx && selectedRecipe.createsOutputLot ? (
+              {!isNx && selectedRecipe.finalVolumeValue != null ? (
                 <div>
                   <Label htmlFor="lab-output-qty">
-                    Output qty ({selectedRecipe.finalVolumeUnit || selectedRecipe.outputCatalogItemName || 'units'})
+                    {selectedRecipe.createsOutputLot ? 'Output qty' : 'Prepared volume'} (
+                    {selectedRecipe.finalVolumeUnit || selectedRecipe.outputCatalogItemName || 'units'})
                   </Label>
                   <Input
                     id="lab-output-qty"
@@ -2571,6 +2601,9 @@ function LabScanCard({
                     value={outputQty}
                     onChange={(event) => setOutputQty(event.target.value)}
                   />
+                  <p className="mt-1 text-xs text-muted">
+                    Component amounts follow this volume. Edit a line when this prep differs.
+                  </p>
                 </div>
               ) : null}
             </>
@@ -2713,10 +2746,10 @@ function LabScanCard({
                 : isPcr
                 ? 'Selected vials deduct stock (volume × Nx). Manually extracted DNA is logged without a stock deduction.'
                 : isGel
-                  ? 'Agarose, TAE Buffer, and EtBr are calculated from % and volume. Linked components deduct stock from Inside lab.'
+                  ? 'Agarose, 1X TAE, and EtBr stock are calculated from % and volume. Linked components deduct stock from Inside lab.'
                   : isMethod
                     ? 'How many (Nx) and edited volumes are recorded with this method run. Linked components deduct stock from Inside lab.'
-                    : 'Linked components deduct stock from Inside lab. Reagent recipes can also create a new lot.'}
+                    : 'Prepared volume scales the recipe amounts. Linked components deduct stock from Inside lab.'}
           </p>
           <p className="text-xs text-muted">
             <Link href="/scan" className="underline-offset-2 hover:underline">

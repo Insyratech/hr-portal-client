@@ -150,16 +150,16 @@ export function InventoryLabRecipesPage() {
     Record<InventoryLabGelComponentKey, { name: string; catalogItemId: string }>
   >({
     agarose: { name: 'Agarose', catalogItemId: '' },
-    buffer: { name: '1X TAE Buffer', catalogItemId: '' },
-    stain: { name: 'EtBr', catalogItemId: '' },
+    buffer: { name: '1X TAE', catalogItemId: '' },
+    stain: { name: 'Ethidium Bromide (10 mg/mL)', catalogItemId: '' },
   });
 
   useEffect(() => {
     if (!gelChart) return;
     const next: Record<InventoryLabGelComponentKey, { name: string; catalogItemId: string }> = {
       agarose: { name: 'Agarose', catalogItemId: '' },
-      buffer: { name: '1X TAE Buffer', catalogItemId: '' },
-      stain: { name: 'EtBr', catalogItemId: '' },
+      buffer: { name: '1X TAE', catalogItemId: '' },
+      stain: { name: 'Ethidium Bromide (10 mg/mL)', catalogItemId: '' },
     };
     for (const row of gelChart.components) {
       next[row.componentKey] = {
@@ -543,12 +543,12 @@ export function InventoryLabRecipesPage() {
               <div className="space-y-4 rounded border border-border p-4">
                 <Meta>Stock deduct links</Meta>
                 <p className="text-sm text-muted">
-                  Link catalog items so Inside lab can deduct Agarose, TAE Buffer, and EtBr.
+                  Link catalog items so Inside lab can deduct agarose, 1X TAE, and EtBr stock.
                 </p>
                 {(Object.keys(gelLinks) as InventoryLabGelComponentKey[]).map((key) => (
                   <div key={key} className="space-y-2 rounded border border-border p-3">
                     <Label htmlFor={`gel-name-${key}`}>
-                      {key === 'agarose' ? 'Agarose' : key === 'buffer' ? 'TAE Buffer' : 'EtBr'}
+                      {gelLinks[key].name}
                     </Label>
                     <Input
                       id={`gel-name-${key}`}

@@ -34,14 +34,14 @@ export function computeGelComponents(
     },
     {
       key: 'buffer',
-      name: buffer?.name || '1X TAE Buffer',
+      name: buffer?.name || '1X TAE',
       quantityValue: String(volumeMl),
       quantityUnit: 'mL',
       catalogItemId: buffer?.catalogItemId ?? null,
     },
     {
       key: 'stain',
-      name: stain?.name || 'EtBr',
+      name: stain?.name || 'Ethidium Bromide (10 mg/mL)',
       quantityValue: etbr === undefined ? '' : String(etbr),
       quantityUnit: 'µL',
       catalogItemId: stain?.catalogItemId ?? null,
