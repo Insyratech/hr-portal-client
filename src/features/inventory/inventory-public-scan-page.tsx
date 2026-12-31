@@ -1590,7 +1590,7 @@ function LabScanCard({
           },
         }).unwrap();
         setSuccess(
-          `Recorded ${result.data.activityName} · ${result.data.recipeName} · ${kitReactionsNumber} reactions for ${result.data.employeeName} (${result.data.employeeCode}).`,
+          `Recorded ${result.data.activityName} · ${result.data.recipeName} · ${kitReactionsNumber} reactions for ${result.data.employeeName} (${result.data.employeeCode}) and deducted the kit reactions from Inside lab.`,
         );
         setUsingKit('');
         setKitLotId('');
@@ -1712,7 +1712,7 @@ function LabScanCard({
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
         const testingLabel = selectedPcrTestingType ? ` · ${selectedPcrTestingType.name}` : '';
         const recorded = `Recorded ${result.data.activityName}${testingLabel} · ${result.data.recipeName} · ${multiplier}X for ${result.data.employeeName} (${result.data.employeeCode}).`;
-        setSuccess(`${recorded} Deducted ${deducted} vial(s).`);
+        setSuccess(`${recorded} Deducted ${deducted} vial(s) from Inside lab.`);
         setWarning(null);
         setRecipeId('');
         setComponents([]);
@@ -1792,16 +1792,20 @@ function LabScanCard({
         },
       }).unwrap();
       const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
-      const notDeducted = result.data.components.filter(
+      const missed = result.data.components.filter(
         (line) => line.quantityValue != null && line.quantityValue > 0 && line.qtyDeducted == null,
-      ).length;
+      );
+      if (missed.length) {
+        setError(
+          `Stock was not deducted for ${missed.map((line) => line.name).join(', ')}. Tell Inventory Manager before submitting this run again.`,
+        );
+        return;
+      }
       setSuccess(
         `Recorded ${result.data.activityName} · ${result.data.recipeName}${
           isNx ? ` · ${multiplier}X` : ''
-        } for ${result.data.employeeName} (${result.data.employeeCode}).${
+        } for ${result.data.employeeName} (${result.data.employeeCode}) and deducted ${deducted} component(s) from Inside lab.${
           result.data.outputLotCode ? ` New lot ${result.data.outputLotCode}.` : ''
-        }${deducted ? ` Deducted ${deducted} component(s).` : ''}${
-          notDeducted ? ` ${notDeducted} component(s) were logged without a stock deduction.` : ''
         }`,
       );
       setRecipeId('');
@@ -2739,17 +2743,19 @@ function LabScanCard({
                 : 'Submit'}
           </Button>
           <p className="text-xs text-muted">
-            {isManual
-              ? 'Saves this protocol as a new work type and records this run (1X). Linked catalog items deduct from Inside lab stock.'
+            {!activityId
+              ? 'Submit records the run and deducts Inside lab stock. If stock cannot be deducted, the run is not recorded.'
+              : isManual
+              ? 'Save and submit records this run and deducts matched Inside lab stock. If a deduction fails, the run is not recorded.'
               : allowsKit && usingKit === 'yes'
-                ? 'Kit use deducts the reactions entered from the selected Inside lab kit. The usual recipe is skipped.'
+                ? 'Submit records this kit use and deducts the reactions from the selected Inside lab kit. If the kit cannot be deducted, the run is not recorded.'
                 : isPcr
-                ? 'Selected vials deduct stock (volume × Nx). Manually extracted DNA is logged without a stock deduction.'
+                ? 'Submit records this PCR run and deducts the selected vials. If a vial cannot be deducted, the run is not recorded. Manually extracted DNA is logged without a stock deduction.'
                 : isGel
-                  ? 'Agarose, 1X TAE, and EtBr stock are calculated from % and volume. Linked components deduct stock from Inside lab.'
+                  ? 'Submit records this gel and deducts agarose, 1X TAE, and EtBr stock. If any of those cannot be deducted, the run is not recorded.'
                   : isMethod
-                    ? 'How many (Nx) and edited volumes are recorded with this method run. Linked components deduct stock from Inside lab.'
-                    : 'Prepared volume scales the recipe amounts. Linked components deduct stock from Inside lab.'}
+                    ? 'Submit records this method run and deducts the component stock. If any component with a quantity cannot be deducted, the run is not recorded.'
+                    : 'Submit records this prep and deducts the component stock. Prepared volume scales the amounts. If any component with a quantity cannot be deducted, the run is not recorded.'}
           </p>
           <p className="text-xs text-muted">
             <Link href="/scan" className="underline-offset-2 hover:underline">
