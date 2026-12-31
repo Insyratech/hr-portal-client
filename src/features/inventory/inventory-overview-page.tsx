@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -15,6 +15,15 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { useTheme } from '@/components/theme-provider';
 import { formatInr } from '@/features/finance/finance-procurement-utils';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  INVENTORY_PERIOD_OPTIONS,
+  inventoryMonthRange,
+  queryFromPeriodSelection,
+  type InventoryReportQuery,
+} from '@/features/inventory/inventory-report-range';
 import { CHART, chartTooltipStyle } from '@/features/reports/chart-theme';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -23,7 +32,7 @@ import {
   useGetInventoryReportsQuery,
 } from '@/store/api/api';
 import { PERMISSIONS } from '@/types/permissions';
-import type { InventoryAlertKind } from '@/types/api';
+import type { InventoryAlertKind, InventoryReportPeriod } from '@/types/api';
 
 const QUICK_LINKS = [
   { href: '/inventory/receive', label: 'Receive stock' },
@@ -35,6 +44,8 @@ const QUICK_LINKS = [
   { href: '/inventory/lab-recipes', label: 'Lab recipes' },
   { href: '/inventory/log', label: 'Log' },
 ] as const;
+
+type PeriodSelection = InventoryReportPeriod | 'last_month';
 
 const ALERT_KIND_LABEL: Record<InventoryAlertKind, string> = {
   expiry: 'Expiry',
@@ -58,6 +69,11 @@ export function InventoryOverviewPage() {
   const tooltip = chartTooltipStyle(isDark);
   const axisStroke = isDark ? '#737373' : '#a3a3a3';
   const gridStroke = isDark ? '#262626' : '#e5e5e5';
+  const monthDefaults = useMemo(() => inventoryMonthRange(0), []);
+  const [selection, setSelection] = useState<PeriodSelection>('month');
+  const [customFrom, setCustomFrom] = useState(monthDefaults.from);
+  const [customTo, setCustomTo] = useState(monthDefaults.to);
+  const [applied, setApplied] = useState<InventoryReportQuery>({ period: 'month' });
 
   const { data, isLoading, isError } = useGetInventoryOverviewQuery(undefined, {
     skip: !canView,
@@ -66,7 +82,8 @@ export function InventoryOverviewPage() {
     data: reportsData,
     isLoading: reportsLoading,
     isError: reportsError,
-  } = useGetInventoryReportsQuery({ period: 'month' }, { skip: !canView });
+    isFetching: reportsFetching,
+  } = useGetInventoryReportsQuery(applied, { skip: !canView });
   const {
     data: alertsData,
     isLoading: alertsLoading,
@@ -94,6 +111,8 @@ export function InventoryOverviewPage() {
       })),
     [reports],
   );
+  const consumedRows = reports?.usage.byCatalogItem ?? [];
+  const periodLabel = reports?.range.label ?? 'this month';
   const employeeChart = useMemo(
     () =>
       topRows(reports?.usage.byEmployee ?? []).map((row) => ({
@@ -138,8 +157,61 @@ export function InventoryOverviewPage() {
           ? 'Loading inventory workspace…'
           : isError
             ? 'Unable to load inventory overview.'
-            : 'Stock, usage, spend, and alerts at a glance. This month’s charts update from live lots and issues.'}
+            : 'Stock, usage, spend, and alerts at a glance. Charts follow the selected period.'}
       </p>
+
+      <form
+        className="mb-8 flex max-w-3xl flex-wrap items-end gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setApplied(queryFromPeriodSelection(selection, customFrom, customTo));
+        }}
+      >
+        <div className="min-w-[10rem]">
+          <Label htmlFor="inv-overview-period">Period</Label>
+          <select
+            id="inv-overview-period"
+            className="mt-1 flex h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
+            value={selection}
+            onChange={(event) => setSelection(event.target.value as PeriodSelection)}
+          >
+            {INVENTORY_PERIOD_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {selection === 'custom' ? (
+          <>
+            <div>
+              <Label htmlFor="inv-overview-from">From</Label>
+              <Input
+                id="inv-overview-from"
+                type="date"
+                className="mt-1"
+                value={customFrom}
+                onChange={(event) => setCustomFrom(event.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="inv-overview-to">To</Label>
+              <Input
+                id="inv-overview-to"
+                type="date"
+                className="mt-1"
+                value={customTo}
+                onChange={(event) => setCustomTo(event.target.value)}
+                required
+              />
+            </div>
+          </>
+        ) : null}
+        <Button type="submit" disabled={reportsFetching}>
+          {reportsFetching ? 'Loading…' : 'Apply period'}
+        </Button>
+      </form>
 
       <div className="mb-8 grid max-w-5xl grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {(
@@ -149,12 +221,12 @@ export function InventoryOverviewPage() {
             ['Plastic', kpiValue(Boolean(counts), counts?.plasticStock ?? 0), '/inventory/plastic'],
             ['Open alerts', kpiValue(!alertsLoading && !alertsError, alerts.length), '/inventory/alerts'],
             [
-              'Spend this month',
+              'Spend in period',
               kpiValue(Boolean(reports), reports ? formatInr(reports.spend.total) : '—'),
               '/inventory/reports',
             ],
             [
-              'Issues this month',
+              'Issues in period',
               kpiValue(Boolean(reports), reports?.usage.issueCount ?? 0),
               '/inventory/log',
             ],
@@ -174,14 +246,14 @@ export function InventoryOverviewPage() {
       <div className="mb-10 grid gap-6 lg:grid-cols-2">
         <section className="rounded border border-border p-4">
           <h2 className="text-sm font-medium">Spend by category</h2>
-          <Meta>This month</Meta>
+          <Meta>{periodLabel}</Meta>
           <div className="mt-4 h-56">
             {reportsLoading ? (
               <p className="text-sm text-muted">Loading spend…</p>
             ) : reportsError ? (
               <p className="text-sm text-muted">Unable to load spend.</p>
             ) : spendChart.length === 0 ? (
-              <p className="text-sm text-muted">No purchase spend recorded this month.</p>
+              <p className="text-sm text-muted">No purchase spend recorded in this period.</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={spendChart} margin={{ top: 8, right: 8, left: 0, bottom: 28 }}>
@@ -204,14 +276,14 @@ export function InventoryOverviewPage() {
 
         <section className="rounded border border-border p-4">
           <h2 className="text-sm font-medium">Usage by item</h2>
-          <Meta>Issues this month</Meta>
+          <Meta>Issues in {periodLabel}</Meta>
           <div className="mt-4 h-56">
             {reportsLoading ? (
               <p className="text-sm text-muted">Loading usage…</p>
             ) : reportsError ? (
               <p className="text-sm text-muted">Unable to load usage.</p>
             ) : usageChart.length === 0 ? (
-              <p className="text-sm text-muted">No issue movements this month.</p>
+              <p className="text-sm text-muted">No issue movements in this period.</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={usageChart} margin={{ top: 8, right: 8, left: 0, bottom: 28 }}>
@@ -238,14 +310,14 @@ export function InventoryOverviewPage() {
 
         <section className="rounded border border-border p-4">
           <h2 className="text-sm font-medium">Usage by person</h2>
-          <Meta>Who issued stock this month</Meta>
+          <Meta>Who issued stock in {periodLabel}</Meta>
           <div className="mt-4 h-56">
             {reportsLoading ? (
               <p className="text-sm text-muted">Loading usage…</p>
             ) : reportsError ? (
               <p className="text-sm text-muted">Unable to load usage.</p>
             ) : employeeChart.length === 0 ? (
-              <p className="text-sm text-muted">No employee issues this month.</p>
+              <p className="text-sm text-muted">No employee issues in this period.</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={employeeChart} margin={{ top: 8, right: 8, left: 0, bottom: 28 }}>
@@ -302,6 +374,31 @@ export function InventoryOverviewPage() {
           </div>
         </section>
       </div>
+
+      <section className="mb-10 max-w-3xl">
+        <h2 className="text-sm font-medium">Most consumed items</h2>
+        <Meta>Ranked by issue count, with quantity consumed in {periodLabel}</Meta>
+        <div className="mt-3">
+          {reportsLoading ? (
+            <p className="text-sm text-muted">Loading consumption…</p>
+          ) : reportsError ? (
+            <p className="text-sm text-muted">Unable to load consumption.</p>
+          ) : consumedRows.length === 0 ? (
+            <p className="text-sm text-muted">No stock was issued in this period.</p>
+          ) : (
+            <ul className="divide-y divide-border rounded border border-border">
+              {consumedRows.slice(0, 10).map((row) => (
+                <li key={row.id} className="flex items-baseline justify-between gap-3 px-4 py-3 text-sm">
+                  <span className="font-medium">{row.name}</span>
+                  <span className="shrink-0 text-muted">
+                    {row.qty} {row.unit} · {row.issueCount} issue{row.issueCount === 1 ? '' : 's'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <section className="mb-10 max-w-3xl">
         <div className="mb-3 flex items-center justify-between gap-3">

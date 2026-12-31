@@ -4388,8 +4388,12 @@ export const api = createApi({
       }),
       invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryLab'],
     }),
-    getInventoryPublicKits: builder.query<ApiSuccess<InventoryPublicKit[]>, string>({
-      query: (token) => `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/kits`,
+    getInventoryPublicKits: builder.query<
+      ApiSuccess<InventoryPublicKit[]>,
+      { token: string; activityId: string }
+    >({
+      query: ({ token, activityId }) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/kits?activityId=${encodeURIComponent(activityId)}`,
     }),
     getInventoryPublicPcrStock: builder.query<ApiSuccess<InventoryPublicPcrStock>, string>({
       query: (token) =>

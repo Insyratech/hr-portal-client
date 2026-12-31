@@ -1248,6 +1248,10 @@ function LabScanCard({
   const isPcr = selectedActivity?.usageMode === 'pcr';
   const isGel = selectedActivity?.usageMode === 'gel';
   const isNx = isMethod;
+  const allowsKit =
+    selectedActivity?.usageMode === 'pcr' ||
+    selectedActivity?.name.trim().toLowerCase() === 'dna extraction';
+  const kitChoice = allowsKit ? usingKit : 'no';
 
   const { data: recipesData, isFetching: loadingRecipes } = useGetInventoryPublicLabRecipesQuery(
     activityId,
@@ -1270,17 +1274,22 @@ function LabScanCard({
     skip: !token || !isPcr || usingKit === 'yes',
     refetchOnMountOrArgChange: true,
   });
-  const { data: kitsData, isFetching: loadingKits } = useGetInventoryPublicKitsQuery(token, {
-    skip: !token || !activityId || isManual || usingKit !== 'yes',
-    refetchOnMountOrArgChange: true,
-  });
+  const { data: kitsData, isFetching: loadingKits } = useGetInventoryPublicKitsQuery(
+    { token, activityId },
+    {
+      skip: !token || !activityId || isManual || !allowsKit || usingKit !== 'yes',
+      refetchOnMountOrArgChange: true,
+    },
+  );
   const insideKits = kitsData?.data ?? [];
   const selectedKit = insideKits.find((kit) => kit.lotId === kitLotId) ?? null;
   const kitReactionsNumber = Number(kitReactions);
   const pcrStock = pcrStockData?.data;
   const selectedPcrRecipe = pcrStock?.recipes.find((row) => row.id === recipeId) ?? null;
-  const masterMixItems = (pcrStock?.masterMixItems ?? []).filter((item) =>
-    selectedPcrRecipe?.catalogItemId ? item.id === selectedPcrRecipe.catalogItemId : true,
+  const masterMixItems = (pcrStock?.masterMixItems ?? []).filter(
+    (item) =>
+      item.vials.length > 0 &&
+      (selectedPcrRecipe?.catalogItemId ? item.id === selectedPcrRecipe.catalogItemId : true),
   );
   const masterMixVials = masterMixItems
     .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
@@ -1331,6 +1340,9 @@ function LabScanCard({
     setUsingKit('');
     setKitLotId('');
     setKitReactions('1');
+    setError(null);
+    setSuccess(null);
+    setWarning(null);
   }, [activityId]);
 
   useEffect(() => {
@@ -1524,11 +1536,11 @@ function LabScanCard({
       await onSubmitManual();
       return;
     }
-    if (usingKit !== 'yes' && usingKit !== 'no') {
+    if (allowsKit && usingKit !== 'yes' && usingKit !== 'no') {
       setError('Say whether you are using a kit.');
       return;
     }
-    if (usingKit === 'yes') {
+    if (allowsKit && usingKit === 'yes') {
       if (!kitLotId) {
         setError('Select the kit.');
         return;
@@ -1751,12 +1763,17 @@ function LabScanCard({
         },
       }).unwrap();
       const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
+      const notDeducted = result.data.components.filter(
+        (line) => line.quantityValue != null && line.quantityValue > 0 && line.qtyDeducted == null,
+      ).length;
       setSuccess(
         `Recorded ${result.data.activityName} · ${result.data.recipeName}${
           isNx ? ` · ${multiplier}X` : ''
         } for ${result.data.employeeName} (${result.data.employeeCode}).${
           result.data.outputLotCode ? ` New lot ${result.data.outputLotCode}.` : ''
-        }${deducted ? ` Deducted ${deducted} linked component(s).` : ''}`,
+        }${deducted ? ` Deducted ${deducted} component(s).` : ''}${
+          notDeducted ? ` ${notDeducted} component(s) were logged without a stock deduction.` : ''
+        }`,
       );
       setRecipeId('');
       setComponents([]);
@@ -1817,7 +1834,7 @@ function LabScanCard({
             />
           </div>
 
-          {activityId && !isManual ? (
+          {activityId && !isManual && allowsKit ? (
             <div>
               <Label htmlFor="lab-using-kit">Using a kit?</Label>
               <select
@@ -1837,7 +1854,7 @@ function LabScanCard({
             </div>
           ) : null}
 
-          {activityId && !isManual && usingKit === 'yes' ? (
+          {activityId && !isManual && allowsKit && usingKit === 'yes' ? (
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Kit</p>
               <p className="text-xs text-muted">
@@ -2015,7 +2032,7 @@ function LabScanCard({
             </div>
           ) : null}
 
-          {isPcr && usingKit === 'no' ? (
+          {isPcr && kitChoice === 'no' ? (
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Work type : PCR reaction</p>
               <p className="text-xs text-muted">
@@ -2076,10 +2093,10 @@ function LabScanCard({
                 />
               </div>
               <div>
-                <Label htmlFor="lab-pcr-master-mix">Master mix</Label>
+                <Label htmlFor="lab-pcr-master-mix">Master mix recipe</Label>
                 <InventorySearchSelect
                   id="lab-pcr-master-mix"
-                  label="Master mix"
+                  label="Master mix recipe"
                   value={recipeId}
                   onChange={(value) => {
                     setRecipeId(value);
@@ -2143,8 +2160,8 @@ function LabScanCard({
                   options={masterMixVials.map((vial) => ({
                     value: vial.lotId,
                     name: vial.catalogItemName,
-                    label: `${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
-                    searchTerms: [vial.labId, vial.manufacturerLot, String(vial.lotSeq)],
+                    label: `${vial.catalogItemName} · ${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
+                    searchTerms: [vial.labId, vial.manufacturerLot, String(vial.lotSeq), vial.catalogItemName],
                   }))}
                 />
               </div>
@@ -2432,7 +2449,7 @@ function LabScanCard({
             </div>
           ) : null}
 
-          {activityId && !isManual && usingKit === 'no' && !isPcr && isGel ? (
+          {activityId && !isManual && kitChoice === 'no' && !isPcr && isGel ? (
             <>
               <div>
                 <Label htmlFor="lab-gel-percent">Agarose %</Label>
@@ -2469,7 +2486,7 @@ function LabScanCard({
             </>
           ) : null}
 
-          {activityId && !isManual && usingKit === 'no' && !isPcr && !isGel ? (
+          {activityId && !isManual && kitChoice === 'no' && !isPcr && !isGel ? (
             <div>
               <Label htmlFor="lab-recipe">{isMethod ? 'Method' : 'Recipe / type'}</Label>
               <InventorySearchSelect
@@ -2668,9 +2685,9 @@ function LabScanCard({
               !online ||
               (isManual
                 ? !protocolName.trim() || !manualComponents.length
-                : usingKit !== 'yes' && usingKit !== 'no'
+                : allowsKit && usingKit !== 'yes' && usingKit !== 'no'
                   ? true
-                  : usingKit === 'yes'
+                  : allowsKit && usingKit === 'yes'
                     ? !kitLotId || !Number.isFinite(kitReactionsNumber) || kitReactionsNumber <= 0
                     : isPcr
                       ? !recipeId || !multiplierOk || (pcrTestingEnabled && !pcrTestingTypeId)
@@ -2691,7 +2708,7 @@ function LabScanCard({
           <p className="text-xs text-muted">
             {isManual
               ? 'Saves this protocol as a new work type and records this run (1X). Linked catalog items deduct from Inside lab stock.'
-              : usingKit === 'yes'
+              : allowsKit && usingKit === 'yes'
                 ? 'Kit use deducts the reactions entered from the selected Inside lab kit. The usual recipe is skipped.'
                 : isPcr
                 ? 'Selected vials deduct stock (volume × Nx). Manually extracted DNA is logged without a stock deduction.'
