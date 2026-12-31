@@ -42,6 +42,9 @@ export type ReceiveJourneyDraft = {
   storageCondition: string;
   storageLocation: string;
   storageGuideline: string;
+  sdsUrl: string;
+  coaUrl: string;
+  tdsUrl: string;
   kitComponents: ReceiveKitComponentDraft[];
   totalCost: string;
   expiryDate: string;
@@ -91,6 +94,9 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     storageCondition: '',
     storageLocation: '',
     storageGuideline: '',
+    sdsUrl: '',
+    coaUrl: '',
+    tdsUrl: '',
     kitComponents: [emptyKitComponent()],
     totalCost: '0',
     expiryDate: '',
@@ -132,6 +138,9 @@ export function loadReceiveJourneyDraft(): ReceiveJourneyDraft | null {
       quantity: typeof parsed.quantity === 'string' ? parsed.quantity : '1',
       step: parsed.step === 2 || parsed.step === 3 ? parsed.step : 1,
       supplierType: parsed.supplierType === 'internal' ? 'internal' : 'external',
+      sdsUrl: typeof parsed.sdsUrl === 'string' ? parsed.sdsUrl : '',
+      coaUrl: typeof parsed.coaUrl === 'string' ? parsed.coaUrl : '',
+      tdsUrl: typeof parsed.tdsUrl === 'string' ? parsed.tdsUrl : '',
       kitComponents: asKitComponents(parsed.kitComponents),
     };
   } catch {

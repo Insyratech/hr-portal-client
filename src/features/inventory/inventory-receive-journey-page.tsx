@@ -333,6 +333,9 @@ export function InventoryReceiveJourneyPage() {
           storageCondition: draft.storageCondition.trim(),
           storageLocation: draft.storageLocation.trim(),
           storageGuideline: draft.storageGuideline.trim(),
+          sdsUrl: draft.sdsUrl.trim(),
+          coaUrl: draft.coaUrl.trim(),
+          tdsUrl: draft.tdsUrl.trim(),
           unit: isKit ? 'reactions' : selectedItem.unit,
           kitComponents: isKit
             ? draft.kitComponents.map((component) => ({
@@ -1055,6 +1058,38 @@ function StepDetails({
                 value={draft.storageGuideline}
                 onChange={(event) => onChange({ storageGuideline: event.target.value })}
                 maxLength={500}
+              />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <Label htmlFor="sdsUrl">SDS link</Label>
+              <Input
+                id="sdsUrl"
+                value={draft.sdsUrl}
+                onChange={(event) => onChange({ sdsUrl: event.target.value })}
+                maxLength={1000}
+                placeholder="https://"
+              />
+            </div>
+            <div>
+              <Label htmlFor="coaUrl">COA link</Label>
+              <Input
+                id="coaUrl"
+                value={draft.coaUrl}
+                onChange={(event) => onChange({ coaUrl: event.target.value })}
+                maxLength={1000}
+                placeholder="https://"
+              />
+            </div>
+            <div>
+              <Label htmlFor="tdsUrl">TDS link</Label>
+              <Input
+                id="tdsUrl"
+                value={draft.tdsUrl}
+                onChange={(event) => onChange({ tdsUrl: event.target.value })}
+                maxLength={1000}
+                placeholder="https://"
               />
             </div>
           </div>

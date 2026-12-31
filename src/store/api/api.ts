@@ -3989,6 +3989,9 @@ export const api = createApi({
         storageCondition?: string;
         storageLocation?: string;
         storageGuideline?: string;
+        sdsUrl?: string;
+        coaUrl?: string;
+        tdsUrl?: string;
         kitComponents?: Array<{
           name: string;
           mkuId?: string;

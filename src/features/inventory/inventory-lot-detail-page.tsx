@@ -392,6 +392,31 @@ export function InventoryLotDetailPage() {
               <dd>{lot.storageGuideline || '—'}</dd>
             </div>
           </dl>
+          {lot.sdsUrl || lot.coaUrl || lot.tdsUrl ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {lot.sdsUrl ? (
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <a href={lot.sdsUrl} target="_blank" rel="noreferrer">
+                    SDS link
+                  </a>
+                </Button>
+              ) : null}
+              {lot.coaUrl ? (
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <a href={lot.coaUrl} target="_blank" rel="noreferrer">
+                    COA link
+                  </a>
+                </Button>
+              ) : null}
+              {lot.tdsUrl ? (
+                <Button type="button" variant="outline" size="sm" asChild>
+                  <a href={lot.tdsUrl} target="_blank" rel="noreferrer">
+                    TDS link
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {(lot.documents ?? []).length ? (
             <div className="mt-3 flex flex-wrap gap-2">
               {(lot.documents ?? []).map((document) => (
@@ -423,8 +448,8 @@ export function InventoryLotDetailPage() {
                 </Button>
               ))}
             </div>
-          ) : (
-            <p className="mt-3 text-xs text-muted">No SDS, COA, or TDS uploaded.</p>
+          ) : lot.sdsUrl || lot.coaUrl || lot.tdsUrl ? null : (
+            <p className="mt-3 text-xs text-muted">No SDS, COA, or TDS link or PDF.</p>
           )}
         </div>
         {(lot.kitComponents ?? []).length ? (
