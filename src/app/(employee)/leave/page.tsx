@@ -102,6 +102,7 @@ function LeavePageBody() {
     available: item.available,
     allocated: item.allocated,
     earned: item.earned ?? 0,
+    period: item.period,
   }));
 
   return (
@@ -165,6 +166,13 @@ function LeavePageBody() {
                       Edit
                     </Button>
                   ) : null}
+                  {row.status === 'APPROVED' &&
+                  row.startDate >= '2027-01-01' &&
+                  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) <= row.endDate.slice(0, 10) ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>
+                      Extend
+                    </Button>
+                  ) : null}
                 </div>
               </div>
               <p className="mb-4 text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
@@ -216,9 +224,16 @@ function LeavePageBody() {
             id: 'edit',
             header: 'Edit',
             cell: (row) =>
-              row.status === 'PENDING' && row.employeeId === myId ? (
+              row.employeeId === myId && row.status === 'PENDING' ? (
                 <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>
                   Edit
+                </Button>
+              ) : row.employeeId === myId &&
+                row.status === 'APPROVED' &&
+                row.startDate >= '2027-01-01' &&
+                new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) <= row.endDate.slice(0, 10) ? (
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>
+                  Extend
                 </Button>
               ) : (
                 '—'
@@ -264,7 +279,7 @@ function LeavePageBody() {
       </Dialog>
       <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
         <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-          <DialogTitle>Edit leave</DialogTitle>
+          <DialogTitle>{editing?.status === 'APPROVED' ? 'Extend leave' : 'Edit leave'}</DialogTitle>
           <DialogDescription className="sr-only">Update this leave request.</DialogDescription>
           <div className="mt-4">
             {editing ? (

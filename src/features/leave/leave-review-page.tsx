@@ -110,7 +110,10 @@ export function LeaveReviewPage({ listHref }: { listHref: string }) {
             {row.employeeName ?? 'Employee'} · {row.leaveTypeName ?? row.leaveTypeCode} · {row.startDate} – {row.endDate}
           </p>
           <p className="text-sm text-muted">
-            {row.quantity} day{row.quantity === 1 ? '' : 's'} · {row.duration === 'half' ? 'Half day' : 'Full day'}
+            {row.quantity} day{row.quantity === 1 ? '' : 's'} ·{' '}
+            {row.duration === 'half'
+              ? `Half day${row.halfDaySlot === 'second' ? ' · second half' : row.halfDaySlot === 'first' ? ' · first half' : ''}`
+              : 'Full day'}
           </p>
           <p className="text-sm text-muted">Applied {formatIstDateTime(row.createdAt)}</p>
           {row.reason ? <p className="text-sm">{row.reason}</p> : null}

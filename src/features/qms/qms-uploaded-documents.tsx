@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import { viewQmsStoredFile } from '@/features/qms/view-qms-document';
 import { qmsDepartmentColumns } from '@/features/qms/qms-department-select';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { putToUploadUrl } from '@/features/qms/put-to-upload-url';
 import { apiErrorMessage } from '@/lib/api-error';
-import { reservePdfPreviewWindow, showPdfPreview } from '@/lib/open-pdf-preview';
 import {
   useCompleteQmsCompletedAuditMutation,
   useCreateQmsCompletedAuditUploadMutation,
@@ -21,7 +22,7 @@ import {
   useGetQmsUploadedDocumentsQuery,
   useGetQmsFormRegisterQuery,
 } from '@/store/api/api';
-import type { QmsUploadedDocument } from '@/types/api';
+import type { QmsFormIssue, QmsUploadedDocument } from '@/types/api';
 import { formatIstDateTime } from '@/lib/ist-format';
 
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -47,7 +48,9 @@ export function UploadCompletedAudit({
 }) {
   const toast = useToast();
   const register = useGetQmsFormRegisterQuery(undefined, { refetchOnMountOrArgChange: true });
-  const issues = (register.data?.data ?? []).filter((issue) => issue.departmentId === departmentId);
+  const issues = uniqueIssuesByDocumentId(
+    (register.data?.data ?? []).filter((issue) => issue.departmentId === departmentId),
+  );
   const [selection, setSelection] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -226,6 +229,19 @@ export function UploadCompletedAudit({
   );
 }
 
+function uniqueIssuesByDocumentId(issues: QmsFormIssue[]): QmsFormIssue[] {
+  const latest = new Map<string, QmsFormIssue>();
+  for (const issue of issues) {
+    const current = latest.get(issue.documentId);
+    if (!current || Date.parse(issue.downloadedAt) > Date.parse(current.downloadedAt)) {
+      latest.set(issue.documentId, issue);
+    }
+  }
+  return [...latest.values()].sort(
+    (left, right) => Date.parse(right.downloadedAt) - Date.parse(left.downloadedAt),
+  );
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -243,7 +259,6 @@ export function QmsUploadedDocuments({
   initialDocumentId?: string;
   onInitialUploadClose?: () => void;
 }) {
-  const toast = useToast();
   const { departments } = useQmsAccess();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -267,21 +282,6 @@ export function QmsUploadedDocuments({
     return terms.every((term) => text.includes(term));
   });
 
-  async function view(document: QmsUploadedDocument) {
-    const preview = reservePdfPreviewWindow();
-    try {
-      const result = await getDownload(document.id).unwrap();
-      if (preview) {
-        showPdfPreview(preview, result.data.downloadUrl);
-      } else {
-        window.location.assign(result.data.downloadUrl);
-      }
-    } catch (cause) {
-      preview?.close();
-      toast.error(apiErrorMessage(cause, 'Unable to open the uploaded document.'));
-    }
-  }
-
   function closeUpload() {
     setUploadOpen(false);
     if (initialDocumentId) onInitialUploadClose?.();
@@ -298,14 +298,6 @@ export function QmsUploadedDocuments({
           <p className="break-all text-xs text-muted">
             {row.originalFileName} · {formatSize(row.sizeBytes)}
           </p>
-          <button
-            type="button"
-            className="text-xs font-medium underline underline-offset-2"
-            aria-label={`View ${row.documentName}`}
-            onClick={() => void view(row)}
-          >
-            View
-          </button>
         </div>
       ),
     },
@@ -362,6 +354,26 @@ export function QmsUploadedDocuments({
             {formatIstDateTime(row.uploadedAt)}
           </p>
         </div>
+      ),
+    },
+    {
+      id: 'view',
+      header: 'View',
+      cell: (row) => (
+        <QmsViewButton
+          name={row.documentName}
+          onView={async (preview) => {
+            const result = await getDownload(row.id).unwrap();
+            await viewQmsStoredFile(
+              {
+                downloadUrl: result.data.downloadUrl,
+                fileName: row.originalFileName,
+                contentType: row.contentType,
+              },
+              preview,
+            );
+          }}
+        />
       ),
     },
   ];

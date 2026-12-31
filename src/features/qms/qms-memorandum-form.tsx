@@ -8,6 +8,8 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import { viewQmsFormTemplate } from '@/features/qms/view-qms-document';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
 import { todayInIst } from '@/lib/ist-format';
@@ -214,6 +216,10 @@ export function QmsMemorandumForm({ form }: { form: QmsFormTemplate }) {
           >
             {busy ? 'Downloading…' : 'Download document'}
           </Button>
+          <QmsViewButton
+            name={form.name}
+            onView={(preview) => viewQmsFormTemplate(form.code, preview)}
+          />
           <Button asChild type="button" variant="outline">
             <Link href={`/qms/forms?departmentId=${encodeURIComponent(form.departmentId)}`}>
               Back to forms

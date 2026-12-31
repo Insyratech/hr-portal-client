@@ -8,6 +8,8 @@ import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import { viewQmsFormTemplate } from '@/features/qms/view-qms-document';
 import {
   QmsReferenceDocumentSelect,
   referenceDocumentPayload,
@@ -283,6 +285,10 @@ export function QmsFacilityRosterForm({ form }: { form: QmsFormTemplate }) {
           >
             {busy ? 'Downloading…' : 'Download document'}
           </Button>
+          <QmsViewButton
+            name={form.name}
+            onView={(preview) => viewQmsFormTemplate(form.code, preview)}
+          />
           <Button asChild type="button" variant="outline">
             <Link href={backHref}>Back to forms</Link>
           </Button>

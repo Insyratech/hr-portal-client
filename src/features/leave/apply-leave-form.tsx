@@ -19,6 +19,7 @@ import {
   maxConsecutiveDaysExceededMessage,
   patternOnDate,
 } from '@/lib/leave-day-count';
+import { policyRulesForDate } from '@/features/leave/leave-rule-form';
 import {
   assignmentOnDate,
   leaveNoticeHint,
@@ -75,6 +76,7 @@ export function ApplyLeaveForm({
   const [updateLeave, { isLoading: saving }] = useUpdateLeaveMutation();
   const [leaveTypeId, setLeaveTypeId] = useState(editing?.leaveTypeId ?? '');
   const [duration, setDuration] = useState<'full' | 'half'>(editing?.duration ?? 'full');
+  const [halfDaySlot, setHalfDaySlot] = useState<'first' | 'second'>(editing?.halfDaySlot ?? 'first');
   const [startDate, setStartDate] = useState(editing ? dateValue(editing.startDate) : '');
   const [endDate, setEndDate] = useState(editing ? dateValue(editing.endDate) : '');
   const [handoverEmployeeId, setHandoverEmployeeId] = useState(editing?.handoverEmployeeId ?? '');
@@ -92,6 +94,7 @@ export function ApplyLeaveForm({
     if (!editing) return;
     setLeaveTypeId(editing.leaveTypeId);
     setDuration(editing.duration);
+    setHalfDaySlot(editing.halfDaySlot === 'second' ? 'second' : 'first');
     setStartDate(dateValue(editing.startDate));
     setEndDate(dateValue(editing.endDate));
     setHandoverEmployeeId(editing.handoverEmployeeId ?? '');
@@ -125,7 +128,8 @@ export function ApplyLeaveForm({
     () => (policies?.data ?? []).find((item) => item.leaveTypeId === selectedType?.id),
     [policies?.data, selectedType?.id],
   );
-  const rules = selectedPolicy?.activeVersion?.rules;
+  const rules = policyRulesForDate(selectedPolicy, startDate || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }));
+  const newPolicy = Boolean(startDate && startDate >= '2027-01-01');
   const noticeShift: LeaveNoticeShift | null = useMemo(() => {
     const history = scheduleData?.data.shift.history ?? [];
     const row = startDate
@@ -188,6 +192,7 @@ export function ApplyLeaveForm({
           workingDays,
           holidayDates,
           weekPatternForDate: (isoDate) => patternOnDate(workWeekHistory, isoDate),
+          sandwich: newPolicy && Boolean(rules?.sandwich),
         })
       : 0;
   const ruleLine = rules
@@ -211,7 +216,11 @@ export function ApplyLeaveForm({
         : null;
 
   const needsHandover = Boolean(selectedType?.requiresHandover || rules?.requiresHandover);
-  const needsAttachment = Boolean(selectedType?.requiresAttachment || rules?.requiresAttachment);
+  const needsAttachment = Boolean(
+    selectedType?.requiresAttachment ||
+      rules?.requiresAttachment ||
+      (rules?.attachmentAfterDays != null && estimatedQuantity >= rules.attachmentAfterDays),
+  );
   const needsPlApproval = Boolean(selectedType?.requiresPlApproval || rules?.requiresPlApproval);
   const needsHrApproval = Boolean(selectedType?.requiresHrApproval || rules?.requiresHrApproval);
   const projectOptions = leaveProjects?.data ?? [];
@@ -243,6 +252,7 @@ export function ApplyLeaveForm({
       startDate: start,
       endDate: end,
       duration,
+      halfDaySlot: duration === 'half' && (start >= '2027-01-01') ? halfDaySlot : undefined,
       reason: String(form.get('reason') ?? '') || undefined,
       handoverEmployeeId: needsHandover ? handoverEmployeeId || undefined : undefined,
       handover: needsHandover
@@ -294,6 +304,7 @@ export function ApplyLeaveForm({
         workingDays,
         holidayDates,
         weekPatternForDate: (isoDate) => patternOnDate(workWeekHistory, isoDate),
+        sandwich: newPolicy && Boolean(rules?.sandwich),
       });
       if (quantity > maxConsecutiveDays) {
         const text = maxConsecutiveDaysExceededMessage(maxConsecutiveDays, selectedType.code);
@@ -396,6 +407,7 @@ export function ApplyLeaveForm({
           required
           max={maxStartDate}
           value={startDate}
+          readOnly={editing?.status === 'APPROVED'}
           onChange={(event) => setStartDate(event.target.value)}
         />
       </div>
@@ -423,11 +435,31 @@ export function ApplyLeaveForm({
           onChange={(event) => setDuration(event.target.value as 'full' | 'half')}
         >
           <option value="full">Full day</option>
-          {(selectedType?.allowHalfDay && rules?.allowHalfDay !== false) || !selectedType ? (
+          {(newPolicy ? Boolean(rules?.allowHalfDay) : Boolean(selectedType?.allowHalfDay && rules?.allowHalfDay !== false) || !selectedType) ? (
             <option value="half">Half day</option>
           ) : null}
         </select>
       </div>
+      {duration === 'half' && newPolicy ? (
+        <div>
+          <Label htmlFor="halfDaySlot">Half of shift</Label>
+          <select
+            id="halfDaySlot"
+            name="halfDaySlot"
+            className="h-10 w-full rounded border border-border bg-background px-3 text-sm shadow-card outline-none"
+            value={halfDaySlot}
+            onChange={(event) => setHalfDaySlot(event.target.value as 'first' | 'second')}
+          >
+            <option value="first">First half</option>
+            <option value="second">Second half</option>
+          </select>
+        </div>
+      ) : null}
+      {newPolicy ? (
+        <p className="text-sm text-muted">
+          From 2027, a Sunday or holiday between leave days in this request counts as leave. Only 2 people can be on approved leave on the same day.
+        </p>
+      ) : null}
       <div>
         <Label htmlFor="reason">Reason</Label>
         <Input id="reason" name="reason" defaultValue={editing?.reason ?? ''} />

@@ -24,6 +24,8 @@ import {
 } from '@/store/api/api';
 import type { QmsFormTemplate } from '@/types/api';
 import { downloadQmsBmr } from './download-qms-form';
+import { QmsViewButton } from './qms-view-button';
+import { viewQmsBmrReport, viewQmsFormTemplate } from './view-qms-document';
 import {
   BMR_CODE,
   type BmrCalculation,
@@ -917,6 +919,10 @@ function CompletedBmr({ record, form }: { record: BmrRecord; form: QmsFormTempla
         </dl>
       ) : null}
       <div className="flex flex-wrap gap-3">
+        <QmsViewButton
+          name={record.documentId}
+          onView={(preview) => viewQmsBmrReport(record.id, preview)}
+        />
         <Button type="button" onClick={() => void download()} disabled={downloading}>
           {downloading ? 'Downloading…' : 'Download document'}
         </Button>
@@ -1025,13 +1031,17 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
     {
       id: 'action',
       header: 'Action',
-      cell: (row) => (
-        <Button asChild size="sm" variant={row.status === 'processing' ? 'primary' : 'outline'}>
-          <Link href={recordPath(row.id)}>
-            {row.status === 'processing' ? 'Continue' : 'View report'}
-          </Link>
-        </Button>
-      ),
+      cell: (row) =>
+        row.status === 'processing' ? (
+          <Button asChild size="sm">
+            <Link href={recordPath(row.id)}>Continue</Link>
+          </Button>
+        ) : (
+          <QmsViewButton
+            name={row.documentId}
+            onView={(preview) => viewQmsBmrReport(row.id, preview)}
+          />
+        ),
     },
   ];
 
@@ -1058,15 +1068,21 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
           Start with the initial information. After preparing the reagent, return here to complete
           the QC results, download the report, and upload the signed copy.
         </p>
-        {query.isError || query.isLoading ? (
-          <Button type="button" disabled>
-            Start new BMR
-          </Button>
-        ) : (
-          <Button asChild>
-            <Link href={`${BASE_PATH}?new=1`}>Start new BMR</Link>
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <QmsViewButton
+            name={form.name}
+            onView={(preview) => viewQmsFormTemplate(form.code, preview)}
+          />
+          {query.isError || query.isLoading ? (
+            <Button type="button" disabled>
+              Start new BMR
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link href={`${BASE_PATH}?new=1`}>Start new BMR</Link>
+            </Button>
+          )}
+        </div>
       </div>
       {query.isError ? (
         <ErrorMessage message={apiErrorMessage(query.error, 'Unable to load BMR records.')} />

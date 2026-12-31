@@ -25,6 +25,29 @@ export function latestPolicyRules(policy: { activeVersion?: { rules: PolicyRules
   return newest?.rules;
 }
 
+export function policyRulesForDate(
+  policy:
+    | {
+        activeVersion?: { rules: PolicyRules } | null;
+        versions: { versionNumber: number; status?: string; effectiveFrom?: string | null; rules: PolicyRules }[];
+      }
+    | null
+    | undefined,
+  isoDate: string,
+): PolicyRules | undefined {
+  if (!policy) return undefined;
+  const asOf = isoDate.slice(0, 10);
+  const match = [...policy.versions]
+    .filter((item) => (item.status ?? 'published') === 'published' && (item.effectiveFrom ?? '2026-01-01') <= asOf)
+    .sort((a, b) => {
+      const aFrom = a.effectiveFrom ?? '2026-01-01';
+      const bFrom = b.effectiveFrom ?? '2026-01-01';
+      if (aFrom !== bFrom) return aFrom < bFrom ? 1 : -1;
+      return b.versionNumber - a.versionNumber;
+    })[0];
+  return match?.rules ?? latestPolicyRules(policy);
+}
+
 function resolveApprovalDefaults(
   rules: PolicyRules | undefined,
   flags?: {
@@ -83,7 +106,7 @@ export function leaveRuleDefaults(
   };
 }
 
-export function rulesFromForm(form: FormData): Record<string, unknown> {
+export function rulesFromForm(form: FormData, previous?: PolicyRules): Record<string, unknown> {
   const requiresPlApproval = form.get('requiresPlApproval') === 'on';
   const requiresHrApproval = form.get('requiresHrApproval') === 'on';
   return {
@@ -102,5 +125,15 @@ export function rulesFromForm(form: FormData): Record<string, unknown> {
     maximum_consecutive_days: form.get('maximumConsecutiveDays') ? Number(form.get('maximumConsecutiveDays')) : null,
     annual_allocation: Number(form.get('annualAllocation') ?? 0),
     carry_forward: Number(form.get('carryForward') ?? 0),
+    sandwich: previous?.sandwich ?? false,
+    max_people_per_day: previous?.maxPeoplePerDay ?? null,
+    allocation_cadence: previous?.allocationCadence ?? 'annual',
+    quarterly_amounts: previous?.quarterlyAmounts ?? null,
+    monthly_allocation: previous?.monthlyAllocation ?? null,
+    max_days_per_month: previous?.maxDaysPerMonth ?? null,
+    attachment_after_days: previous?.attachmentAfterDays ?? null,
+    one_block_per_year: previous?.oneBlockPerYear ?? false,
+    lapse_unused: previous?.lapseUnused ?? false,
+    eligible_gender: previous?.eligibleGender ?? null,
   };
 }

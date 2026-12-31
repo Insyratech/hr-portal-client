@@ -20,6 +20,8 @@ import {
   referenceDocumentPayload,
 } from '@/features/qms/qms-reference-document-select';
 import { downloadQmsForm, type IssuedQmsForm } from '@/features/qms/download-qms-form';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import { viewQmsFormTemplate } from '@/features/qms/view-qms-document';
 import { useGetQmsFormQuery } from '@/store/api/api';
 import { useAppSelector } from '@/store/hooks';
 
@@ -259,6 +261,10 @@ function QmsFormIssueBody({ code }: { code: string }) {
         )}
 
         <div className="flex flex-wrap gap-2">
+          <QmsViewButton
+            name={form.name}
+            onView={(preview) => viewQmsFormTemplate(form.code, preview)}
+          />
           <Button type="submit" disabled={busy}>
             {busy ? 'Downloading…' : 'Download document'}
           </Button>

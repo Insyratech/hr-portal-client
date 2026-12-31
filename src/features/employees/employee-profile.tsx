@@ -196,6 +196,7 @@ export function EmployeeProfile({ basePath = '/hr/employees' }: { basePath?: str
               <Field label="Reporting manager" value={managerName ?? '—'} />
               <Field label="Joining date" value={dateValue(employee.joiningDate)} />
               <Field label="Employment type" value={employee.employmentType.replaceAll('_', ' ')} />
+              <Field label="Gender" value={employee.gender ?? '—'} />
               <Field
                 label="Status"
                 value={employee.status === 'inactive' ? 'Deactivated — cannot sign in' : 'Active'}

@@ -40,6 +40,7 @@ export type Employee = {
   companyId: string | null;
   joiningDate: string;
   employmentType: 'full_time' | 'part_time' | 'contract' | 'intern';
+  gender?: 'female' | 'male' | 'other' | null;
   managerId: string | null;
   status: 'active' | 'inactive';
   deletedAt?: string | null;
@@ -994,6 +995,16 @@ export type PolicyRules = {
   maximumConsecutiveDays: number | null;
   annualAllocation: number;
   carryForward: number;
+  sandwich?: boolean;
+  maxPeoplePerDay?: number | null;
+  allocationCadence?: 'annual' | 'quarterly' | 'monthly';
+  quarterlyAmounts?: number[] | null;
+  monthlyAllocation?: number | null;
+  maxDaysPerMonth?: number | null;
+  attachmentAfterDays?: number | null;
+  oneBlockPerYear?: boolean;
+  lapseUnused?: boolean;
+  eligibleGender?: string | null;
 };
 
 export type LeavePolicy = {
@@ -1007,6 +1018,7 @@ export type LeavePolicy = {
     versionNumber: number;
     status: string;
     publishedAt: string | null;
+    effectiveFrom?: string | null;
     rules: PolicyRules;
   }[];
   activeVersion: {
@@ -1058,6 +1070,7 @@ export type LeaveApplication = {
   startDate: string;
   endDate: string;
   duration: 'full' | 'half';
+  halfDaySlot?: 'first' | 'second' | null;
   quantity: number;
   reason: string | null;
   handover: string | null;
@@ -5030,6 +5043,22 @@ export type QmsFormField = {
   required: boolean;
 };
 
+export type QmsControlledDocument = {
+  id: string;
+  code: string | null;
+  name: string;
+  departmentId: string;
+  departmentCode: string;
+  departmentName: string;
+  documentType: string;
+  version: string | null;
+  fileNumber: string;
+  documentId: string | null;
+  downloadable: boolean;
+  registeredDocumentId: string | null;
+  registeredVersionId: string | null;
+};
+
 export type QmsFormTemplate = {
   code: string;
   name: string;
@@ -5107,6 +5136,7 @@ export type QmsFile = {
   documentCount: number;
   lastDocumentAt: string | null;
   createdAt: string;
+  fileKey: string | null;
 };
 
 export type QmsFileDocument = {
@@ -5117,7 +5147,17 @@ export type QmsFileDocument = {
   controlStatus: string;
   createdAt: string;
   registeredDocumentId: string | null;
+  registeredVersionId: string | null;
+  issueId: string | null;
 };
+
+export type QmsViewTarget =
+  | { kind: 'form-template'; code: string }
+  | { kind: 'policy-template'; code: string }
+  | { kind: 'issue'; issueId: string }
+  | { kind: 'version'; versionId: string }
+  | { kind: 'uploaded'; uploadedDocumentId: string }
+  | { kind: 'unavailable'; message: string };
 
 export type QmsFormIssue = {
   id: string;

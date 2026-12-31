@@ -56,18 +56,36 @@ export function EmployeeLeavesPanel({
   const [editing, setEditing] = useState<LeaveAllocation | null>(null);
   const [pendingDelete, setPendingDelete] = useState<LeaveAllocation | null>(null);
 
-  const period = String(new Date().getUTCFullYear());
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const periodForCode = (code: string | undefined) => {
+    if (today < '2027-01-01') return today.slice(0, 4);
+    const normalized = String(code ?? '').toUpperCase();
+    if (normalized === 'CL' || normalized === 'SL') {
+      const month = Number(today.slice(5, 7));
+      const quarter = month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4;
+      return `${today.slice(0, 4)}-Q${quarter}`;
+    }
+    if (normalized === 'ML') return today.slice(0, 7);
+    return today.slice(0, 4);
+  };
   const allocations = allocationsData?.data ?? [];
   const policies = policiesData?.data ?? [];
   const availableTypes = (typesData?.data ?? []).filter((item) => item.active);
   const applications = (applicationsData?.data ?? []).filter((item) => item.employeeId === employeeId);
   const assignedKeys = new Set(allocations.map((item) => `${item.leaveTypeId}:${item.period}`));
-  const addableTypes = availableTypes.filter((item) => !assignedKeys.has(`${item.id}:${period}`));
+  const addableTypes = availableTypes.filter((item) => !assignedKeys.has(`${item.id}:${periodForCode(item.code)}`));
   const selectedType = addableTypes.find((item) => item.id === leaveTypeId) ?? addableTypes[0];
+  const period = periodForCode(selectedType?.code);
   const selectedDays = useMemo(() => {
     const rules = latestPolicyRules(policies.find((item) => item.leaveTypeId === selectedType?.id) ?? null);
+    if (rules?.allocationCadence === 'quarterly' && rules.quarterlyAmounts?.length === 4) {
+      const month = Number(today.slice(5, 7));
+      const quarter = month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4;
+      return String(rules.quarterlyAmounts[quarter - 1] ?? 0);
+    }
+    if (rules?.allocationCadence === 'monthly') return String(rules.monthlyAllocation ?? 1);
     return String(rules?.annualAllocation ?? 0);
-  }, [policies, selectedType?.id]);
+  }, [policies, selectedType?.id, today]);
 
   const daysValue = allocated === '' ? selectedDays : allocated;
 
@@ -248,7 +266,7 @@ export function EmployeeLeavesPanel({
               />
             </div>
             <div>
-              <Label htmlFor="period">Period (year)</Label>
+              <Label htmlFor="period">Period</Label>
               <Input id="period" name="period" value={period} readOnly />
             </div>
             <div className="flex flex-wrap gap-2">

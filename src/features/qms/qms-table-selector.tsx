@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 
 export const QMS_TABLES = [
   { id: 'forms', label: 'Forms' },
+  { id: 'documents', label: 'Documents' },
   { id: 'files', label: 'File register' },
   { id: 'uploaded', label: 'Uploaded documents' },
   { id: 'master', label: 'Master register' },

@@ -85,7 +85,7 @@ export default function LeaveTypesPage() {
     if (!editing) return;
     setError(null);
     const form = new FormData(event.currentTarget);
-    const rules = rulesFromForm(form);
+    const rules = rulesFromForm(form, latestPolicyRules(editing.policy));
     const name = String(form.get('name') ?? '');
     try {
       await updateLeaveType({

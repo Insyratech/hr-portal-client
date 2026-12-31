@@ -15,8 +15,14 @@ import {
   type QmsDepartmentSelection,
 } from '@/features/qms/qms-department-select';
 import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
-import { useGetQmsDocumentsQuery, useGetQmsPortalDocumentTypesQuery } from '@/store/api/api';
+import { viewQmsStoredFile } from '@/features/qms/view-qms-document';
+import {
+  useGetQmsDocumentsQuery,
+  useGetQmsPortalDocumentTypesQuery,
+  useLazyGetQmsVersionDownloadUrlQuery,
+} from '@/store/api/api';
 import type { QmsDocumentLifecycleStatus, QmsDocumentListItem } from '@/types/api';
 
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
@@ -54,6 +60,7 @@ function QmsDocumentsBody() {
   const { currentData: data, isLoading, isError, isFetching } = useGetQmsDocumentsQuery(filters, {
     skip: !departmentId,
   });
+  const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
   const rows = data?.data ?? [];
   const types = typesData?.data ?? [];
 
@@ -166,6 +173,24 @@ function QmsDocumentsBody() {
             ...qmsDepartmentColumns<QmsDocumentListItem>(departments, (row) => row.departmentName, selectedDepartment),
             { id: 'type', header: 'Type', cell: (row) => row.documentTypeName },
             { id: 'status', header: 'Status', cell: (row) => row.lifecycleStatus },
+            {
+              id: 'view',
+              header: 'View',
+              cell: (row) => (
+                <QmsViewButton
+                  name={row.documentName}
+                  disabled={!row.currentVersionId}
+                  onView={async (preview) => {
+                    if (!row.currentVersionId) {
+                      preview.close();
+                      throw new Error('No uploaded document is available yet.');
+                    }
+                    const result = await fetchVersion(row.currentVersionId).unwrap();
+                    await viewQmsStoredFile(result.data, preview);
+                  }}
+                />
+              ),
+            },
           ]}
           rows={rows}
           loading={isLoading || isFetching}

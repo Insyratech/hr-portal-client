@@ -56,6 +56,19 @@ export async function downloadQmsForm(
   return { documentId, fileNumber, documentTitle };
 }
 
+export async function downloadQmsControlledDocument(code: string): Promise<IssuedQmsForm> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/controlled-documents/${encodeURIComponent(code)}/issue`,
+    { method: 'POST' },
+  );
+  const documentId = response.headers.get('X-Qms-Document-Id') ?? '';
+  const fileNumber = response.headers.get('X-Qms-File-Number') ?? '';
+  const documentTitle = decodeURIComponent(response.headers.get('X-Qms-Document-Title') ?? '');
+  const blob = await response.blob();
+  saveBlob(blob, `${documentId.replaceAll('/', '-') || code}.pdf`);
+  return { documentId, fileNumber, documentTitle };
+}
+
 export async function downloadQmsBmr(id: string, documentId: string): Promise<void> {
   const response = await authorizedFetch(`/api/v1/qms/bmr/${encodeURIComponent(id)}/pdf`);
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);

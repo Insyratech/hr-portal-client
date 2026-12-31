@@ -69,6 +69,7 @@ export function EmployeeOverviewEditor({ employee }: { employee: Employee }) {
         designationId,
         joiningDate: dateInputValue(String(form.get('joiningDate') ?? '')),
         employmentType: String(form.get('employmentType') ?? 'full_time'),
+        gender: String(form.get('gender') ?? '') || null,
       };
       if (emailChanged) {
         body.email = email.trim();
@@ -151,6 +152,20 @@ export function EmployeeOverviewEditor({ employee }: { employee: Employee }) {
             <option value="part_time">Part time</option>
             <option value="contract">Contract</option>
             <option value="intern">Intern</option>
+          </select>
+        </div>
+        <div>
+          <Label htmlFor="gender">Gender</Label>
+          <select
+            id="gender"
+            name="gender"
+            className="h-10 w-full border border-border bg-background px-3 text-sm"
+            defaultValue={employee.gender ?? ''}
+          >
+            <option value="">Not set</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="other">Other</option>
           </select>
         </div>
         <div>

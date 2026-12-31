@@ -13,6 +13,7 @@ export type LeaveBalanceItem = {
   allocated: number;
   /** Extra days earned (COMP). */
   earned?: number;
+  period?: string;
 };
 
 type LeaveBalanceCardProps = {
@@ -46,13 +47,14 @@ export function LeaveBalanceCard({
       ) : variant === 'rings' ? (
         <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
           {items.map((item) => (
-            <li key={item.code} className="flex justify-center">
+            <li key={item.code} className="flex flex-col items-center">
               <LeaveBalanceRing
                 code={item.code}
                 available={item.available}
                 allocated={item.allocated}
                 earned={item.earned}
               />
+              {item.period ? <p className="mt-2 text-center text-xs text-muted">{item.period}</p> : null}
             </li>
           ))}
         </ul>

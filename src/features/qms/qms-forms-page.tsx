@@ -19,9 +19,21 @@ import { QmsAccessGuard } from '@/features/qms/qms-access-guard';
 import { downloadQmsFormRegister } from '@/features/qms/download-qms-form';
 import { QmsUploadedDocuments } from '@/features/qms/qms-uploaded-documents';
 import { QmsFileRegister } from '@/features/qms/qms-file-register';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
-import { useGetQmsFormRegisterQuery, useGetQmsFormsQuery } from '@/store/api/api';
-import type { QmsFormIssue, QmsFormTemplate } from '@/types/api';
+import {
+  viewQmsFormTemplate,
+  viewQmsIssuedDocument,
+  viewQmsPolicyTemplate,
+  viewQmsStoredFile,
+} from '@/features/qms/view-qms-document';
+import {
+  useGetQmsControlledDocumentsQuery,
+  useGetQmsFormRegisterQuery,
+  useGetQmsFormsQuery,
+  useLazyGetQmsVersionDownloadUrlQuery,
+} from '@/store/api/api';
+import type { QmsControlledDocument, QmsFormIssue, QmsFormTemplate } from '@/types/api';
 import { formatIstDateTime } from '@/lib/ist-format';
 
 type FormRow = QmsFormTemplate & { id: string };
@@ -33,10 +45,16 @@ function QmsFormsBody() {
   const { departments, highAuthority, isLoading: accessLoading } = useQmsAccess();
   const forms = useGetQmsFormsQuery();
   const register = useGetQmsFormRegisterQuery();
+  const requestedDepartmentId = searchParams.get('departmentId') ?? '';
+  const departmentId = departments.some((department) => department.id === requestedDepartmentId)
+    ? requestedDepartmentId
+    : '';
+  const documents = useGetQmsControlledDocumentsQuery(departmentId, { skip: !departmentId });
+  const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
   const [exporting, setExporting] = useState(false);
   const uploadDocumentId = searchParams.get('uploadDocument') || undefined;
   const [selectedTables, setSelectedTables] = useState<QmsTableId[]>(() =>
-    uploadDocumentId ? ['forms', 'uploaded'] : ['forms'],
+    uploadDocumentId ? ['forms', 'documents', 'uploaded'] : ['forms', 'documents'],
   );
   const [previousUploadDocumentId, setPreviousUploadDocumentId] = useState(uploadDocumentId);
   if (uploadDocumentId !== previousUploadDocumentId) {
@@ -48,13 +66,9 @@ function QmsFormsBody() {
     }
   }
 
-  const requestedDepartmentId = searchParams.get('departmentId') ?? '';
   const firstVisibleTable = QMS_TABLES.find((table) => selectedTables.includes(table.id))?.id;
   const separatorClass = (table: QmsTableId) =>
     firstVisibleTable !== table ? 'border-t border-border pt-8' : undefined;
-  const departmentId = departments.some((department) => department.id === requestedDepartmentId)
-    ? requestedDepartmentId
-    : '';
   const selectedDepartment = departments.find((department) => department.id === departmentId) ?? null;
   const selection = qmsDepartmentSelection(
     departments,
@@ -111,8 +125,9 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Choose a department and unit, then open the form you need. The document ID and file number are
-        assigned on download, and the master register records who downloaded it.
+        Choose a department and unit, then open the form or document you need. Form document IDs are
+        assigned on download. Policy document IDs stay the same until the version changes. The master
+        register records who downloaded each copy.
       </p>
 
       <div className="mb-6 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -166,12 +181,97 @@ function QmsFormsBody() {
                   { id: 'version', header: 'Version', cell: (row) => row.version },
                   { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
                   { id: 'next', header: 'Next document ID', cell: (row) => row.nextDocumentId },
+                  {
+                    id: 'view',
+                    header: 'View',
+                    cell: (row) => (
+                      <QmsViewButton
+                        name={row.name}
+                        onView={(preview) => viewQmsFormTemplate(row.code, preview)}
+                      />
+                    ),
+                  },
                 ]}
                 rows={departmentForms}
                 loading={forms.isLoading || forms.isFetching}
                 emptyTitle="No forms for this department yet"
                 emptyDescription="Controlled form documents for this department will appear here."
                 onRowClick={(row) => router.push(`/qms/forms/${row.code}`)}
+              />
+            </div>
+          </div>
+
+          <div hidden={!selectedTables.includes('documents')} className={separatorClass('documents')}>
+            <h2 className="mb-3 text-sm font-medium">
+              {selectedDepartment?.name ?? 'Department'} documents
+            </h2>
+            {documents.isError ? <p className="mb-4 text-sm">Unable to load documents.</p> : null}
+            <div className="mb-8">
+              <QmsPreviewTable
+                key={`documents-${departmentId}`}
+                title={`${selectedDepartment?.name ?? 'Department'} documents`}
+                columns={[
+                  {
+                    id: 'name',
+                    header: 'Document',
+                    cell: (row: QmsControlledDocument) =>
+                      row.code ? (
+                        <Link
+                          href={`/qms/controlled/${row.code}`}
+                          className="font-medium hover:underline"
+                        >
+                          {row.name}
+                        </Link>
+                      ) : row.registeredDocumentId ? (
+                        <Link
+                          href={`/qms/${row.registeredDocumentId}`}
+                          className="font-medium hover:underline"
+                        >
+                          {row.name}
+                        </Link>
+                      ) : (
+                        row.name
+                      ),
+                  },
+                  { id: 'type', header: 'Type', cell: (row) => row.documentType },
+                  { id: 'version', header: 'Version', cell: (row) => row.version ?? '—' },
+                  { id: 'file', header: 'File ID', cell: (row) => row.fileNumber },
+                  {
+                    id: 'document',
+                    header: 'Document ID',
+                    cell: (row) => row.documentId ?? '—',
+                  },
+                  {
+                    id: 'view',
+                    header: 'View',
+                    cell: (row) => (
+                      <QmsViewButton
+                        name={row.name}
+                        disabled={!row.code && !row.registeredVersionId}
+                        onView={async (preview) => {
+                          if (row.code) {
+                            await viewQmsPolicyTemplate(row.code, preview);
+                            return;
+                          }
+                          if (!row.registeredVersionId) {
+                            preview.close();
+                            throw new Error('No template or uploaded document is available yet.');
+                          }
+                          const result = await fetchVersion(row.registeredVersionId).unwrap();
+                          await viewQmsStoredFile(result.data, preview);
+                        }}
+                      />
+                    ),
+                  },
+                ]}
+                rows={documents.data?.data ?? []}
+                loading={documents.isLoading || documents.isFetching}
+                emptyTitle="No documents for this department yet"
+                emptyDescription="Controlled documents other than forms will appear here."
+                onRowClick={(row) => {
+                  if (row.code) router.push(`/qms/controlled/${row.code}`);
+                  else if (row.registeredDocumentId) router.push(`/qms/${row.registeredDocumentId}`);
+                }}
               />
             </div>
           </div>
@@ -223,6 +323,16 @@ function QmsFormsBody() {
                   id: 'at',
                   header: 'Downloaded at',
                   cell: (row) => <span className="whitespace-nowrap">{formatIstDateTime(row.downloadedAt)}</span>,
+                },
+                {
+                  id: 'view',
+                  header: 'View',
+                  cell: (row) => (
+                    <QmsViewButton
+                      name={row.documentTitle}
+                      onView={(preview) => viewQmsIssuedDocument(row.id, preview)}
+                    />
+                  ),
                 },
               ]}
               rows={departmentIssues}

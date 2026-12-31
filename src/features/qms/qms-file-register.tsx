@@ -11,10 +11,19 @@ import { useToast } from '@/hooks/use-toast';
 import { qmsDepartmentColumns, qmsDepartmentLabel } from '@/features/qms/qms-department-select';
 import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { QmsPreviewTable } from '@/features/qms/qms-preview-table';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import {
+  viewQmsIssuedDocument,
+  viewQmsStoredFile,
+  viewQmsTarget,
+} from '@/features/qms/view-qms-document';
 import { apiErrorMessage } from '@/lib/api-error';
 import {
   useGetQmsFileDocumentsQuery,
   useGetQmsFilesQuery,
+  useGetQmsUploadedDocumentDownloadMutation,
+  useLazyGetQmsFileViewQuery,
+  useLazyGetQmsVersionDownloadUrlQuery,
   useRenameQmsFileMutation,
 } from '@/store/api/api';
 import type { QmsFile } from '@/types/api';
@@ -33,6 +42,7 @@ function FileDetails({
   const { departments } = useQmsAccess();
   const department = departments.find((item) => item.id === file.departmentId);
   const documents = useGetQmsFileDocumentsQuery(file.id, { refetchOnMountOrArgChange: true });
+  const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
   const [renameFile, { isLoading: saving }] = useRenameQmsFileMutation();
   const [editing, setEditing] = useState(false);
   const [fileName, setFileName] = useState(file.fileName);
@@ -143,6 +153,28 @@ function FileDetails({
                   header: 'Created at',
                   cell: (row) => formatIstDateTime(row.createdAt),
                 },
+                {
+                  id: 'view',
+                  header: 'View',
+                  cell: (row) => (
+                    <QmsViewButton
+                      name={row.documentTitle}
+                      disabled={!row.registeredVersionId && !row.issueId}
+                      onView={async (preview) => {
+                        if (row.registeredVersionId) {
+                          const result = await fetchVersion(row.registeredVersionId).unwrap();
+                          await viewQmsStoredFile(result.data, preview);
+                          return;
+                        }
+                        if (!row.issueId) {
+                          preview.close();
+                          throw new Error('No template or uploaded document is available yet.');
+                        }
+                        await viewQmsIssuedDocument(row.issueId, preview);
+                      }}
+                    />
+                  ),
+                },
               ]}
               rows={documents.currentData?.data ?? []}
               loading={documents.isLoading}
@@ -175,6 +207,9 @@ export function QmsFileRegister({
   const { departments } = useQmsAccess();
   const department = departments.find((item) => item.id === departmentId);
   const files = useGetQmsFilesQuery(departmentId, { refetchOnMountOrArgChange: true });
+  const [fetchFileView] = useLazyGetQmsFileViewQuery();
+  const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
+  const [getUploadedDownload] = useGetQmsUploadedDocumentDownloadMutation();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const allFiles = files.currentData?.data;
@@ -249,6 +284,23 @@ export function QmsFileRegister({
               header: 'Last document added',
               cell: (row) =>
                 row.lastDocumentAt ? formatIstDateTime(row.lastDocumentAt) : '—',
+            },
+            {
+              id: 'view',
+              header: 'View',
+              cell: (row) => (
+                <QmsViewButton
+                  name={row.fileName}
+                  onView={async (preview) => {
+                    const result = await fetchFileView(row.id).unwrap();
+                    await viewQmsTarget(result.data, preview, {
+                      version: async (versionId) => (await fetchVersion(versionId).unwrap()).data,
+                      uploaded: async (uploadedDocumentId) =>
+                        (await getUploadedDownload(uploadedDocumentId).unwrap()).data,
+                    });
+                  }}
+                />
+              ),
             },
           ]}
           rows={rows}

@@ -159,7 +159,7 @@ function QmsSubmissionsBody() {
                     disabled={busy}
                     onClick={() => void onViewFile(row)}
                   >
-                    View document
+                    View
                   </button>
                 ) : (
                   '—'

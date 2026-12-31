@@ -85,6 +85,7 @@ export function countLeaveQuantity(input: {
   workingDays: string[];
   holidayDates: string[];
   weekPatternForDate?: (isoDate: string) => WeekPattern | null;
+  sandwich?: boolean;
 }): number {
   const working = (isoDate: string) =>
     isWorkingDate(
@@ -96,9 +97,18 @@ export function countLeaveQuantity(input: {
   if (input.duration === 'half') {
     return working(input.startDate) ? 0.5 : 0;
   }
+  const dates = eachIsoDate(input.startDate, input.endDate);
+  const workingFlags = dates.map((isoDate) => working(isoDate));
   let quantity = 0;
-  for (const isoDate of eachIsoDate(input.startDate, input.endDate)) {
-    if (working(isoDate)) quantity += 1;
+  for (let index = 0; index < dates.length; index += 1) {
+    if (workingFlags[index]) {
+      quantity += 1;
+      continue;
+    }
+    if (!input.sandwich) continue;
+    const hasWorkingBefore = workingFlags.slice(0, index).some(Boolean);
+    const hasWorkingAfter = workingFlags.slice(index + 1).some(Boolean);
+    if (hasWorkingBefore && hasWorkingAfter) quantity += 1;
   }
   return quantity;
 }

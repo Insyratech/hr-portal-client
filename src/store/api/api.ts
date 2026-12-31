@@ -262,6 +262,8 @@ import type {
   QmsUploadedDocument,
   QmsCompletedAuditList,
   QmsFileDocument,
+  QmsViewTarget,
+  QmsControlledDocument,
   QmsFormTemplate,
   QmsEmployeeOption,
   QmsMemorandumEmployee,
@@ -479,6 +481,7 @@ export const api = createApi({
         designationId?: string;
         joiningDate: string;
         employmentType: Employee['employmentType'];
+        gender?: Employee['gender'];
         password: string;
         emailVerificationToken: string;
       }
@@ -2459,6 +2462,7 @@ export const api = createApi({
         startDate: string;
         endDate: string;
         duration: 'full' | 'half';
+        halfDaySlot?: 'first' | 'second';
         reason?: string;
         handover?: string;
         handoverEmployeeId?: string;
@@ -2478,6 +2482,7 @@ export const api = createApi({
           startDate: string;
           endDate: string;
           duration: 'full' | 'half';
+          halfDaySlot?: 'first' | 'second';
           reason?: string;
           handover?: string;
           handoverEmployeeId?: string;
@@ -4869,6 +4874,15 @@ export const api = createApi({
       query: () => '/api/v1/qms/forms',
       providesTags: ['QmsForms'],
     }),
+    getQmsControlledDocuments: builder.query<ApiSuccess<QmsControlledDocument[]>, string>({
+      query: (departmentId) =>
+        `/api/v1/qms/controlled-documents?departmentId=${encodeURIComponent(departmentId)}`,
+      providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
+    getQmsControlledDocument: builder.query<ApiSuccess<QmsControlledDocument>, string>({
+      query: (code) => `/api/v1/qms/controlled-documents/${encodeURIComponent(code)}`,
+      providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
     getQmsForm: builder.query<ApiSuccess<QmsFormTemplate>, string>({
       query: (code) => `/api/v1/qms/forms/${code}`,
       providesTags: ['QmsForms', 'QmsDocuments', 'QmsVersions'],
@@ -4917,6 +4931,9 @@ export const api = createApi({
     getQmsFileDocuments: builder.query<ApiSuccess<QmsFileDocument[]>, string>({
       query: (id) => `/api/v1/qms/files/${encodeURIComponent(id)}/documents`,
       providesTags: ['QmsForms', 'QmsDocuments'],
+    }),
+    getQmsFileView: builder.query<ApiSuccess<QmsViewTarget>, string>({
+      query: (id) => `/api/v1/qms/files/${encodeURIComponent(id)}/view`,
     }),
     getQmsCompletedAudits: builder.query<
       ApiSuccess<QmsCompletedAuditList>,
@@ -5528,6 +5545,8 @@ export const {
   useApproveQmsSubmissionMutation,
   useGetQmsFormsQuery,
   useGetQmsFormQuery,
+  useGetQmsControlledDocumentsQuery,
+  useGetQmsControlledDocumentQuery,
   useGetQmsMemorandumEmployeesQuery,
   useGetQmsFormRegisterQuery,
   useGetQmsBmrListQuery,
@@ -5537,6 +5556,7 @@ export const {
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
+  useLazyGetQmsFileViewQuery,
   useRenameQmsFileMutation,
   useGetQmsCompletedAuditsQuery,
   useGetQmsUploadedDocumentsQuery,

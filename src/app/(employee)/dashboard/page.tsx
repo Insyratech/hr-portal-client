@@ -65,6 +65,7 @@ export default function EmployeeDashboardPage() {
     available: item.available,
     allocated: item.allocated,
     earned: item.earned ?? 0,
+    period: item.period,
   }));
 
   const myLeaves = (applicationsData?.data ?? []).filter(
