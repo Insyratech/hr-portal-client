@@ -1527,10 +1527,17 @@ function LabScanCard({
         },
       }).unwrap();
       const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
+      const missed = result.data.components.filter(
+        (line) => line.quantityValue != null && line.quantityValue > 0 && line.qtyDeducted == null,
+      );
+      if (missed.length) {
+        setError(
+          `Stock was not deducted for ${missed.map((line) => line.name).join(', ')}. The work type was saved. Tell Inventory Manager before running it again.`,
+        );
+        return;
+      }
       setSuccess(
-        `Saved work type “${result.data.activityName}” and recorded 1X for ${result.data.employeeName} (${result.data.employeeCode}).${
-          deducted ? ` Deducted ${deducted} linked component(s).` : ''
-        } It will appear in Select work type next time.`,
+        `Saved work type “${result.data.activityName}” and recorded 1X for ${result.data.employeeName} (${result.data.employeeCode}). Deducted ${deducted} component(s) from Inside lab. It will appear in Select work type next time.`,
       );
       setActivityId('');
       setProtocolName('');
@@ -1589,6 +1596,11 @@ function LabScanCard({
             kitReactions: kitReactionsNumber,
           },
         }).unwrap();
+        const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
+        if (!deducted) {
+          setError('The run was saved, but kit reactions were not deducted. Tell Inventory Manager before submitting this run again.');
+          return;
+        }
         setSuccess(
           `Recorded ${result.data.activityName} · ${result.data.recipeName} · ${kitReactionsNumber} reactions for ${result.data.employeeName} (${result.data.employeeCode}) and deducted the kit reactions from Inside lab.`,
         );
@@ -1710,6 +1722,15 @@ function LabScanCard({
           },
         }).unwrap();
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
+        const missed = result.data.components.filter(
+          (line) => line.lotId && line.quantityValue != null && line.quantityValue > 0 && line.qtyDeducted == null,
+        );
+        if (missed.length) {
+          setError(
+            `The run was saved, but stock was not deducted for ${missed.map((line) => line.name).join(', ')}. Tell Inventory Manager before submitting this run again.`,
+          );
+          return;
+        }
         const testingLabel = selectedPcrTestingType ? ` · ${selectedPcrTestingType.name}` : '';
         const recorded = `Recorded ${result.data.activityName}${testingLabel} · ${result.data.recipeName} · ${multiplier}X for ${result.data.employeeName} (${result.data.employeeCode}).`;
         setSuccess(`${recorded} Deducted ${deducted} vial(s) from Inside lab.`);
@@ -1777,6 +1798,11 @@ function LabScanCard({
       setError('Component volumes must be numbers (or blank).');
       return;
     }
+    const zeroQty = lines.find((row) => row.quantityValue !== null && row.quantityValue <= 0);
+    if (zeroQty) {
+      setError(`Cannot deduct ${zeroQty.name}. Enter a quantity greater than 0. Usage was not recorded.`);
+      return;
+    }
     try {
       const result = await submitUsage({
         token,
@@ -1797,7 +1823,7 @@ function LabScanCard({
       );
       if (missed.length) {
         setError(
-          `Stock was not deducted for ${missed.map((line) => line.name).join(', ')}. Tell Inventory Manager before submitting this run again.`,
+          `The run was saved, but stock was not deducted for ${missed.map((line) => line.name).join(', ')}. Tell Inventory Manager before submitting this run again.`,
         );
         return;
       }
