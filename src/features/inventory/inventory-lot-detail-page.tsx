@@ -50,7 +50,7 @@ export function InventoryLotDetailPage() {
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const canAdjust = permissions.includes(PERMISSIONS.INVENTORY_LOTS_ADJUST);
   const canEditCatalog = permissions.includes(PERMISSIONS.INVENTORY_CATALOG_MANAGE);
-  const { data, isLoading, isError } = useGetInventoryLotQuery(id, { skip: !canManage || !id });
+  const { data, isLoading, isError, error } = useGetInventoryLotQuery(id, { skip: !canManage || !id });
   const { data: movementsData, isLoading: movementsLoading } = useGetInventoryLotMovementsQuery(id, {
     skip: !canManage || !id,
   });
@@ -174,7 +174,7 @@ export function InventoryLotDetailPage() {
     return (
       <>
         <PageHeader kicker="Inventory" title="Lot" />
-        <p className="text-sm">Lot not found.</p>
+        <p className="text-sm">{isError ? apiErrorMessage(error, 'Lot not found.') : 'Lot not found.'}</p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/inventory/lots">Back to lots</Link>
         </Button>
