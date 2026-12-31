@@ -6,10 +6,18 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ThreeDotsSpinner } from '@/components/ui/three-dots-spinner';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
 import { formatIstDateTime } from '@/lib/ist-format';
 import {
   useCompleteQmsAssayQcMutation,
@@ -108,6 +116,14 @@ function plasticLabel(item: AssayQcPlasticSelection) {
     .join(' · ');
 }
 
+function savedPhase2(record: AssayQcRecord): AssayQcPhase2 {
+  return record.phase2.rows.length ? record.phase2 : emptyPhase2(record.phase1.targetCount || 0);
+}
+
+function sameValue(left: unknown, right: unknown) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 function LotSelect({
   id,
   label,
@@ -126,19 +142,20 @@ function LotSelect({
       <Label htmlFor={id} className="normal-case tracking-normal text-sm">
         {label}
       </Label>
-      <select
+      <InventorySearchSelect
         id={id}
-        className={SELECT_CLASS}
+        label={label}
         value={value?.lotId ?? ''}
-        onChange={(event) => onChange(lots.find((lot) => lot.lotId === event.target.value) ?? null)}
-      >
-        <option value="">Select lot</option>
-        {lots.map((lot) => (
-          <option key={lot.lotId} value={lot.lotId}>
-            {lotLabel(lot)}
-          </option>
-        ))}
-      </select>
+        emptyLabel="Select lot"
+        searchPlaceholder="Search material, Lab ID, batch, or catalogue…"
+        options={lots.map((lot) => ({
+          value: lot.lotId,
+          name: lot.name,
+          label: lotLabel(lot),
+          searchTerms: [lot.labId, lot.batchNo, lot.manufacturerLot, lot.catalogNumber, lot.brandName, lot.expiryDate],
+        }))}
+        onChange={(lotId) => onChange(lots.find((lot) => lot.lotId === lotId) ?? null)}
+      />
       {value ? (
         <p className="mt-1 text-xs text-muted">
           {value.name} · Lab ID {value.labId} · Batch {value.batchNo || value.manufacturerLot || '—'} · Expiry{' '}
@@ -167,21 +184,22 @@ function InstrumentSelect({
       <Label htmlFor={id} className="normal-case tracking-normal text-sm">
         {label}
       </Label>
-      <select
+      <InventorySearchSelect
         id={id}
-        className={SELECT_CLASS}
+        label={label}
         value={value?.instrumentId ?? ''}
-        onChange={(event) =>
-          onChange(instruments.find((item) => item.instrumentId === event.target.value) ?? null)
+        emptyLabel="Select instrument"
+        searchPlaceholder="Search description, make, or ID No.…"
+        options={instruments.map((item) => ({
+          value: item.instrumentId,
+          name: item.description,
+          label: instrumentLabel(item),
+          searchTerms: [item.make, item.idNo, item.calibrationDue],
+        }))}
+        onChange={(instrumentId) =>
+          onChange(instruments.find((item) => item.instrumentId === instrumentId) ?? null)
         }
-      >
-        <option value="">Select instrument</option>
-        {instruments.map((item) => (
-          <option key={item.instrumentId} value={item.instrumentId}>
-            {instrumentLabel(item)}
-          </option>
-        ))}
-      </select>
+      />
       {value ? (
         <p className="mt-1 text-xs text-muted">
           Description {value.description} · Make {value.make || '—'} · ID No. {value.idNo}
@@ -812,25 +830,27 @@ function Phase3Form({
               <Label htmlFor={`plastic-${index}`} className="normal-case tracking-normal text-sm">
                 Plasticware {index + 1}
               </Label>
-              <select
+              <InventorySearchSelect
                 id={`plastic-${index}`}
-                className={SELECT_CLASS}
+                label={`Plasticware ${index + 1}`}
                 value={item.stockId}
-                onChange={(event) => {
+                emptyLabel="Select plasticware"
+                searchPlaceholder="Search plasticware, stock code, size, or manufacturer…"
+                options={lookups.plastics.map((stock) => ({
+                  value: stock.stockId,
+                  name: stock.name,
+                  size: stock.sizeLabel,
+                  label: plasticLabel(stock),
+                  searchTerms: [stock.stockCode, stock.manufacturer, stock.brandName, stock.catalogNumber],
+                }))}
+                onChange={(stockId) => {
                   const plastics = [...phase.plastics];
-                  const next = lookups.plastics.find((stock) => stock.stockId === event.target.value);
+                  const next = lookups.plastics.find((stock) => stock.stockId === stockId);
                   if (next) plastics[index] = next;
                   else plastics.splice(index, 1);
                   onChange({ ...phase, plastics });
                 }}
-              >
-                <option value="">Select plasticware</option>
-                {lookups.plastics.map((stock) => (
-                  <option key={stock.stockId} value={stock.stockId}>
-                    {plasticLabel(stock)}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ))}
           <Button
@@ -914,11 +934,14 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
   const [phase3, setPhase3] = useState<AssayQcPhase3 | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadLabel, setUploadLabel] = useState('');
+  const [closeOpen, setCloseOpen] = useState(false);
 
   useEffect(() => {
     if (!record) return;
     setPhase1(record.phase1);
-    setPhase2(record.phase2.rows.length ? record.phase2 : emptyPhase2(record.phase1.targetCount || 0));
+    setPhase2(savedPhase2(record));
     setPhase3(record.phase3);
     setPhase(record.status === 'completed' ? 4 : Math.min(record.completedPhase + 1, 4));
   }, [record]);
@@ -939,6 +962,11 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
     return <p className="text-sm text-muted">Loading worksheet…</p>;
   }
   const currentRecord = record;
+  const busy = saveState.isLoading || completeState.isLoading || uploading;
+  const hasUnsavedChanges =
+    !sameValue(phase1, record.phase1) ||
+    !sameValue(currentPhase2, savedPhase2(record)) ||
+    !sameValue(phase3, record.phase3);
 
   async function persist(completePhase?: 1 | 2 | 3) {
     const body: Record<string, unknown> = { phase1 };
@@ -959,15 +987,6 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
     return result.data;
   }
 
-  async function saveDraft() {
-    try {
-      await persist();
-      toast.success('Draft saved.');
-    } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Unable to save the draft.'));
-    }
-  }
-
   async function completeCurrentPhase() {
     try {
       const saved = await persist(phase as 1 | 2 | 3);
@@ -978,19 +997,30 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
     }
   }
 
-  async function closeDraft() {
-    try {
-      if (currentRecord.status === 'draft') await persist();
-      router.push(BASE_PATH);
-    } catch (cause) {
-      toast.error(apiErrorMessage(cause, 'Unable to save the draft before closing.'));
+  function closeDraft() {
+    if (hasUnsavedChanges) {
+      setCloseOpen(true);
+      return;
     }
+    router.push(BASE_PATH);
   }
 
-  async function uploadImages(files: FileList | null) {
-    if (!files?.length) return;
+  function eraseUnsavedAndClose() {
+    setCloseOpen(false);
+    router.push(BASE_PATH);
+  }
+
+  async function uploadImages(files: FileList | null, input: HTMLInputElement) {
+    if (!files?.length || uploading) return;
+    const selected = Array.from(files);
+    setUploading(true);
     try {
-      for (const file of Array.from(files)) {
+      for (const [index, file] of selected.entries()) {
+        setUploadLabel(
+          selected.length > 1
+            ? `Uploading image ${index + 1} of ${selected.length}…`
+            : 'Uploading image…',
+        );
         const session = await createUpload({
           id: currentRecord.id,
           fileName: file.name,
@@ -1004,9 +1034,13 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
         });
         await completeUpload({ id: currentRecord.id, objectId: session.data.objectId }).unwrap();
       }
-      toast.success('Image uploaded.');
+      toast.success(selected.length > 1 ? 'Images uploaded.' : 'Image uploaded.');
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to upload the image.'));
+    } finally {
+      setUploading(false);
+      setUploadLabel('');
+      input.value = '';
     }
   }
 
@@ -1099,8 +1133,15 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
             type="file"
             accept="image/png,image/jpeg"
             multiple
-            onChange={(event) => void uploadImages(event.target.files)}
+            disabled={uploading}
+            onChange={(event) => void uploadImages(event.target.files, event.currentTarget)}
           />
+          {uploading ? (
+            <p className="flex items-center gap-2 text-sm text-muted">
+              <ThreeDotsSpinner size="sm" label="Uploading image" />
+              {uploadLabel}
+            </p>
+          ) : null}
           <ul className="space-y-2 text-sm">
             {record.images.map((image) => (
               <li key={image.id} className="flex items-center justify-between gap-3">
@@ -1111,6 +1152,7 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={uploading}
                   onClick={() => void deleteImage({ id: record.id, imageId: image.id })}
                 >
                   Remove
@@ -1124,19 +1166,26 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
       <div className="flex flex-wrap gap-2">
         {record.status === 'draft' ? (
           <>
-            <Button type="button" variant="outline" onClick={() => void saveDraft()} disabled={saveState.isLoading}>
-              Save draft
-            </Button>
             {phase < 4 ? (
-              <Button type="button" onClick={() => void completeCurrentPhase()} disabled={saveState.isLoading}>
-                Complete phase {phase}
+              <Button
+                type="button"
+                loading={saveState.isLoading}
+                disabled={busy}
+                onClick={() => void completeCurrentPhase()}
+              >
+                {saveState.isLoading ? 'Saving…' : `Complete phase ${phase}`}
               </Button>
             ) : (
-              <Button type="button" onClick={() => void finishForm()} disabled={completeState.isLoading}>
-                Complete worksheet
+              <Button
+                type="button"
+                loading={saveState.isLoading || completeState.isLoading}
+                disabled={busy}
+                onClick={() => void finishForm()}
+              >
+                {saveState.isLoading || completeState.isLoading ? 'Completing…' : 'Complete worksheet'}
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={() => void closeDraft()}>
+            <Button type="button" variant="outline" disabled={busy} onClick={closeDraft}>
               Close
             </Button>
           </>
@@ -1146,6 +1195,29 @@ function AssayQcDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
           </Button>
         )}
       </div>
+
+      <Dialog
+        open={closeOpen}
+        onOpenChange={(open) => {
+          if (!open) setCloseOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>Close this worksheet?</DialogTitle>
+          <DialogDescription>
+            Continue keeps working on this form. Erase discards the unsaved changes on this screen,
+            keeps the last saved draft, and closes.
+          </DialogDescription>
+          <div className="mt-6 flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setCloseOpen(false)}>
+              Continue
+            </Button>
+            <Button type="button" onClick={eraseUnsavedAndClose}>
+              Erase
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {uploadOpen ? (
         <UploadCompletedAudit
