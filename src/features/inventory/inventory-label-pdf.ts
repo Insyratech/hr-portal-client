@@ -1,6 +1,7 @@
 import { toDataURL } from 'qrcode';
 import { jsPDF } from 'jspdf';
 import type { InventoryCentralQrPrint, InventoryLotPrint } from '@/types/api';
+import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 
 function showDate(value: string | null | undefined): string {
   if (!value) return '—';
@@ -89,7 +90,8 @@ async function lotDoc(payload: InventoryLotPrint): Promise<jsPDF> {
     lot.catalogItemName,
     [
       ['Lab ID', lot.labId || lot.lotCode],
-      ['Lot', lot.manufacturerLot || '—'],
+      ['Lot', displayManufacturerLot(lot.manufacturerLot)],
+      ['Internal code', lot.internalCode?.trim() || '—'],
       ['Vial', lot.lotSeq ? String(lot.lotSeq) : '—'],
       ['Cat. no.', lot.catalogNumber || '—'],
       ['Expiry', showDate(lot.expiryDate)],

@@ -199,7 +199,6 @@ export function InventoryReceiveJourneyPage() {
       if (!Number.isFinite(qty) || qty <= 0) {
         return isKit ? 'Reactions in each kit must be a positive number.' : 'Amount received must be a positive number.';
       }
-      if (!draft.manufacturerLot.trim()) return 'Enter the lot number printed on the manufacturer box.';
       const quantity = Number(draft.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_RECEIVE_QUANTITY) {
         return `Quantity must be a whole number between 1 and ${MAX_RECEIVE_QUANTITY}.`;
@@ -322,6 +321,7 @@ export function InventoryReceiveJourneyPage() {
           qtyChips: chips,
           notes: draft.notes.trim(),
           manufacturerLot: draft.manufacturerLot.trim(),
+          internalCode: draft.internalCode.trim(),
           batchNumber: draft.batchNumber.trim(),
           manufacturedOn: draft.manufacturedOn.trim() || null,
           packedOn: draft.packedOn.trim() || null,
@@ -901,11 +901,21 @@ function StepDetails({
                 value={draft.manufacturerLot}
                 onChange={(event) => onChange({ manufacturerLot: event.target.value })}
                 maxLength={64}
-                placeholder="Printed on the manufacturer box"
+                placeholder="NA if no lot is printed"
               />
               <p className="mt-1 text-xs text-muted">
-                Same lot can cover many vials. Each vial gets its own Lab ID and a vial number.
+                Leave blank to store NA. Same lot can cover many vials. Each vial gets its own Lab ID and a vial number.
               </p>
+            </div>
+            <div>
+              <Label htmlFor="internalCode">Internal code</Label>
+              <Input
+                id="internalCode"
+                value={draft.internalCode}
+                onChange={(event) => onChange({ internalCode: event.target.value })}
+                maxLength={64}
+                placeholder="Lab-made code, if any"
+              />
             </div>
             <div>
               <Label htmlFor="batchNumber">Batch number</Label>
@@ -1370,7 +1380,11 @@ function StepReview({
             </div>
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Lot number</dt>
-              <dd>{draft.manufacturerLot.trim() || '—'}</dd>
+              <dd>{draft.manufacturerLot.trim() || 'NA'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-muted">Internal code</dt>
+              <dd>{draft.internalCode.trim() || '—'}</dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Batch number</dt>

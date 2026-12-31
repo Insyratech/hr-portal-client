@@ -3850,6 +3850,7 @@ export type InventoryStorageLotRow = {
   lotCode: string;
   labId: string;
   manufacturerLot: string;
+  internalCode: string;
   lotSeq: number;
   catalogItemName: string;
   categoryName: string;
@@ -4094,6 +4095,7 @@ export type InventoryLot = {
   lotCode: string;
   labId: string;
   manufacturerLot: string;
+  internalCode: string;
   lotSeq: number;
   legacyLotCode: string;
   qrToken: string;
@@ -4236,6 +4238,7 @@ export type InventoryPublicScanCard = {
   lotCode: string;
   labId?: string;
   manufacturerLot?: string;
+  internalCode?: string;
   lotSeq?: number;
   itemName: string;
   categoryName: string;

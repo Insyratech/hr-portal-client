@@ -31,6 +31,7 @@ export type ReceiveJourneyDraft = {
   qty: string;
   quantity: string;
   manufacturerLot: string;
+  internalCode: string;
   batchNumber: string;
   manufacturedOn: string;
   packedOn: string;
@@ -83,6 +84,7 @@ export function emptyReceiveJourneyDraft(purchaseDate = ''): ReceiveJourneyDraft
     qty: '',
     quantity: '1',
     manufacturerLot: '',
+    internalCode: '',
     batchNumber: '',
     manufacturedOn: '',
     packedOn: '',

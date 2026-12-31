@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { formatQtyChips } from '@/features/inventory/inventory-constants';
+import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -122,14 +123,11 @@ export function InventoryLotDetailPage() {
     if (!lot || updatingIdentity) return;
     const form = new FormData(event.currentTarget);
     const manufacturerLot = String(form.get('manufacturerLot') ?? '').trim();
-    if (!manufacturerLot) {
-      toast.error('Enter the lot or batch number printed on the manufacturer box.');
-      return;
-    }
+    const internalCode = String(form.get('internalCode') ?? '').trim();
     try {
-      await updateIdentity({ id: lot.id, body: { manufacturerLot } }).unwrap();
+      await updateIdentity({ id: lot.id, body: { manufacturerLot, internalCode } }).unwrap();
       setIdentityOpen(false);
-      toast.success('Manufacturer lot saved.');
+      toast.success('Lot details saved.');
     } catch (cause) {
       toast.error(apiErrorMessage(cause, 'Unable to save the manufacturer lot.'));
     }
@@ -278,7 +276,11 @@ export function InventoryLotDetailPage() {
             </div>
             <div className="flex gap-2">
               <dt className="shrink-0">Lot number</dt>
-              <dd className="text-foreground">{lot.manufacturerLot?.trim() || 'Not recorded'}</dd>
+              <dd className="text-foreground">{displayManufacturerLot(lot.manufacturerLot)}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="shrink-0">Internal code</dt>
+              <dd className="text-foreground">{lot.internalCode?.trim() || '—'}</dd>
             </div>
             <div className="flex gap-2">
               <dt className="shrink-0">Batch number</dt>
@@ -576,7 +578,7 @@ export function InventoryLotDetailPage() {
         <DialogContent>
           <DialogTitle>Manufacturer lot</DialogTitle>
           <DialogDescription>
-            Record the lot or batch number from the box. Lab ID stays the internal id for this vial.
+            Record the lot or batch number from the box. Leave it blank to store NA. Lab ID stays the internal id for this vial.
           </DialogDescription>
           <form key={lot.id + lot.updatedAt} className="mt-4 space-y-4" onSubmit={onIdentity}>
             <div>
@@ -584,9 +586,19 @@ export function InventoryLotDetailPage() {
               <Input
                 id="edit-manufacturer-lot"
                 name="manufacturerLot"
-                defaultValue={lot.manufacturerLot ?? ''}
+                defaultValue={displayManufacturerLot(lot.manufacturerLot) === 'NA' ? '' : lot.manufacturerLot}
                 maxLength={64}
-                required
+                placeholder="NA if no lot is printed"
+              />
+            </div>
+            <div>
+              <Label htmlFor="edit-internal-code">Internal code</Label>
+              <Input
+                id="edit-internal-code"
+                name="internalCode"
+                defaultValue={lot.internalCode ?? ''}
+                maxLength={64}
+                placeholder="Lab-made code, if any"
               />
             </div>
             <div className="flex justify-end gap-2">

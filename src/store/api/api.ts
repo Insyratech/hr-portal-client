@@ -3977,7 +3977,8 @@ export const api = createApi({
         openedOn?: string | null;
         qtyChips?: number[];
         notes?: string;
-        manufacturerLot: string;
+        manufacturerLot?: string;
+        internalCode?: string;
         batchNumber?: string;
         manufacturedOn?: string | null;
         packedOn?: string | null;
@@ -4043,7 +4044,7 @@ export const api = createApi({
     }),
     updateInventoryLotIdentity: builder.mutation<
       ApiSuccess<InventoryLot>,
-      { id: string; body: { manufacturerLot: string } }
+      { id: string; body: { manufacturerLot?: string; internalCode?: string } }
     >({
       query: ({ id, body }) => ({
         url: `/api/v1/inventory/lots/${encodeURIComponent(id)}/identity`,

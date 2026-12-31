@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { formatPlasticUnitLabel } from '@/features/inventory/inventory-constants';
+import { displayInternalCode, displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -102,7 +103,8 @@ function matchesLotSearch(row: InventoryStorageLotRow, query: string): boolean {
     [
       row.lotCode,
       row.labId,
-      row.manufacturerLot,
+      displayManufacturerLot(row.manufacturerLot),
+      row.internalCode,
       row.lotSeq,
       row.catalogItemName,
       row.categoryName,
@@ -303,7 +305,12 @@ export function InventoryStoragePage({ kind }: { kind: InventoryStorageKind }) {
     {
       id: 'manufacturerLot',
       header: 'Lot / batch',
-      cell: (row) => row.manufacturerLot?.trim() || '—',
+      cell: (row) => displayManufacturerLot(row.manufacturerLot),
+    },
+    {
+      id: 'internalCode',
+      header: 'Internal code',
+      cell: (row) => displayInternalCode(row.internalCode),
     },
     {
       id: 'vial',

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catalog-item-picker';
 import { formatInventoryVialLabel } from '@/features/inventory/inventory-lot-label';
+import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
 import type { InventorySearchOption } from '@/features/inventory/inventory-search';
 import {
@@ -466,7 +467,9 @@ function LotScanCard({
         <dt className="text-muted">Lab ID</dt>
         <dd>{card.labId || card.lotCode}</dd>
         <dt className="text-muted">Lot</dt>
-        <dd>{card.manufacturerLot?.trim() || '—'}</dd>
+        <dd>{displayManufacturerLot(card.manufacturerLot)}</dd>
+        <dt className="text-muted">Internal code</dt>
+        <dd>{card.internalCode?.trim() || '—'}</dd>
         <dt className="text-muted">Vial</dt>
         <dd>{card.lotSeq ? String(card.lotSeq) : '—'}</dd>
         <dt className="text-muted">Cat. no.</dt>
@@ -1876,7 +1879,7 @@ function LabScanCard({
               {selectedKit ? (
                 <div className="text-xs text-muted">
                   <p>
-                    Lot {selectedKit.manufacturerLot || 'not recorded'}
+                    Lot {displayManufacturerLot(selectedKit.manufacturerLot)}
                     {selectedKit.batchNumber ? ` · Batch ${selectedKit.batchNumber}` : ''}
                     {selectedKit.catalogNumber ? ` · Catalogue ${selectedKit.catalogNumber}` : ''}
                   </p>

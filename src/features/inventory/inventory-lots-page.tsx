@@ -12,6 +12,7 @@ import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
 import { useGetInventoryLotsQuery } from '@/store/api/api';
 import { todayInIst } from '@/lib/ist-format';
+import { displayInternalCode, displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import type { InventoryLot, InventoryLotStatus } from '@/types/api';
 
 type KitStatus = InventoryLotStatus | 'expired';
@@ -58,7 +59,8 @@ function matchesLotSearch(row: InventoryLot, query: string, status: string): boo
   const haystack = [
     row.lotCode,
     row.labId,
-    row.manufacturerLot,
+    displayManufacturerLot(row.manufacturerLot),
+    row.internalCode,
     row.lotSeq,
     row.legacyLotCode,
     row.catalogItemName,
@@ -170,7 +172,12 @@ export function InventoryLotsPage({ scope = 'lots' }: { scope?: 'lots' | 'kits' 
     {
       id: 'manufacturerLot',
       header: 'Lot / batch',
-      cell: (row) => row.manufacturerLot?.trim() || '—',
+      cell: (row) => displayManufacturerLot(row.manufacturerLot),
+    },
+    {
+      id: 'internalCode',
+      header: 'Internal code',
+      cell: (row) => displayInternalCode(row.internalCode),
     },
     {
       id: 'lotSeq',

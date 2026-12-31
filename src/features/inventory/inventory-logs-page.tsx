@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
+import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { StatusMessage } from '@/components/ui/status-message';
 import { SELECT_CLASS } from '@/features/inventory/inventory-constants';
 import {
@@ -56,7 +57,7 @@ function formatComponents(row: InventoryLogLabSubmissionRow): string {
           : ` · deducted ${component.qtyDeducted}`;
       const vial = [
         component.labId,
-        component.manufacturerLot ? `Lot ${component.manufacturerLot}` : '',
+        component.labId || component.manufacturerLot ? `Lot ${displayManufacturerLot(component.manufacturerLot)}` : '',
         component.lotSeq ? `Vial ${component.lotSeq}` : '',
       ]
         .filter(Boolean)
