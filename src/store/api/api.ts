@@ -148,7 +148,8 @@ import type {
   InventoryPublicAddItemOptions,
   InventoryPublicAddItemResult,
   InventoryUserAddedItem,
-  InventoryDistilledWaterBatch,
+  InventoryDistilledWaterOverview,
+  InventoryDistilledWaterStock,
   InventoryDistilledWaterSubmitResult,
   InventoryPcrTestingType,
   InventoryStorageGuideLookup,
@@ -3950,7 +3951,7 @@ export const api = createApi({
       query: () => '/api/v1/inventory/user-added',
       providesTags: ['InventoryUserAdded'],
     }),
-    getInventoryDistilledWater: builder.query<ApiSuccess<InventoryDistilledWaterBatch[]>, void>({
+    getInventoryDistilledWater: builder.query<ApiSuccess<InventoryDistilledWaterOverview>, void>({
       query: () => '/api/v1/inventory/distilled-water',
       providesTags: ['InventoryDistilledWater'],
     }),
@@ -4401,6 +4402,7 @@ export const api = createApi({
             quantityUnit?: string;
             notes?: string;
             catalogItemId?: string | null;
+            lotId?: string | null;
           }>;
         };
       }
@@ -4410,7 +4412,13 @@ export const api = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryLab'],
+      invalidatesTags: [
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryLab',
+        'InventoryDistilledWater',
+      ],
     }),
     getInventoryPublicKits: builder.query<
       ApiSuccess<InventoryPublicKit[]>,
@@ -4429,6 +4437,11 @@ export const api = createApi({
     >({
       query: (token) =>
         `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/lab-catalog`,
+    }),
+    getInventoryPublicDistilledWaterStock: builder.query<ApiSuccess<InventoryDistilledWaterStock>, string>({
+      query: (token) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/distilled-water-stock`,
+      providesTags: ['InventoryDistilledWater'],
     }),
     getInventoryPublicAddItemOptions: builder.query<ApiSuccess<InventoryPublicAddItemOptions>, string>({
       query: (token) =>
@@ -4503,6 +4516,7 @@ export const api = createApi({
             catalogItemId: string;
             quantityValue: number;
             quantityUnit: 'mg' | 'g' | 'ul' | 'ml' | 'l';
+            lotId?: string | null;
           }>;
         };
       }
@@ -4512,7 +4526,13 @@ export const api = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryLab'],
+      invalidatesTags: [
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryLab',
+        'InventoryDistilledWater',
+      ],
     }),
     getInventoryPlasticStock: builder.query<ApiSuccess<InventoryPlasticStock[]>, void>({
       query: () => '/api/v1/inventory/plastic-stock',
@@ -5685,6 +5705,7 @@ export const {
   useGetInventoryPublicPcrStockQuery,
   useSubmitInventoryPublicLabUsageMutation,
   useGetInventoryPublicLabCatalogQuery,
+  useGetInventoryPublicDistilledWaterStockQuery,
   useGetInventoryPublicAddItemOptionsQuery,
   useLazyLookupInventoryPublicAddItemQuery,
   useCreateInventoryPublicAddItemMutation,

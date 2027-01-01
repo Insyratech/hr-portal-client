@@ -4510,6 +4510,26 @@ export type InventoryDistilledWaterSubmitResult = {
   lotId: string;
 };
 
+export type InventoryDistilledWaterBottle = {
+  lotId: string;
+  labId: string;
+  remainingMl: number;
+  receivedMl: number;
+  unit: string;
+  status: string;
+  source: 'qr' | 'stock';
+};
+
+export type InventoryDistilledWaterStock = {
+  catalogItemId: string;
+  totalRemainingMl: number;
+  bottles: InventoryDistilledWaterBottle[];
+};
+
+export type InventoryDistilledWaterOverview = InventoryDistilledWaterStock & {
+  records: InventoryDistilledWaterBatch[];
+};
+
 export type InventoryStorageGuideLocationRow = {
   locationId: string;
   locationCode: string;

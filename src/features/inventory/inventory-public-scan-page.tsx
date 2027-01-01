@@ -12,6 +12,10 @@ import { formatInventoryVialLabel } from '@/features/inventory/inventory-lot-lab
 import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { InventoryPublicAddItemDialog } from '@/features/inventory/inventory-public-add-item';
 import { DistilledWaterScanCard } from '@/features/inventory/inventory-public-distilled-water';
+import {
+  DistilledWaterBottleSelect,
+  isDistilledWaterChoice,
+} from '@/features/inventory/inventory-distilled-water-bottle-select';
 import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
 import type { InventorySearchOption } from '@/features/inventory/inventory-search';
 import {
@@ -31,6 +35,7 @@ import {
 } from '@/lib/open-pdf-preview';
 import {
   useGetInventoryPublicLabCatalogQuery,
+  useGetInventoryPublicDistilledWaterStockQuery,
   useGetInventoryPublicLabGelChartQuery,
   useGetInventoryPublicLabRecipesQuery,
   useGetInventoryPublicKitsQuery,
@@ -1249,12 +1254,14 @@ function emptyManualComponent(): {
   catalogItemId: string;
   quantityValue: string;
   quantityUnit: ManualProtocolUnit;
+  lotId: string;
 } {
   return {
     key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     catalogItemId: '',
     quantityValue: '',
     quantityUnit: 'ul',
+    lotId: '',
   };
 }
 
@@ -1374,6 +1381,7 @@ function LabScanCard({
       quantityUnit: string;
       notes: string;
       catalogItemId: string | null;
+      lotId: string;
     }>
   >([]);
 
@@ -1401,6 +1409,15 @@ function LabScanCard({
     token,
     { skip: !token || !isManual, refetchOnMountOrArgChange: true },
   );
+  const {
+    data: distilledWaterStockData,
+    isFetching: loadingDistilledWaterStock,
+    isError: distilledWaterStockError,
+  } = useGetInventoryPublicDistilledWaterStockQuery(token, {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
+  const distilledWaterStock = distilledWaterStockData?.data;
   const { data: pcrTestsData, isFetching: loadingPcrTests } = useGetInventoryPublicPcrTestingTypesQuery(
     activityId,
     { skip: !activityId || !isPcr || !pcrTestingEnabled, refetchOnMountOrArgChange: true },
@@ -1553,8 +1570,9 @@ function LabScanCard({
       selectedRecipe.finalVolumeValue != null ? String(selectedRecipe.finalVolumeValue) : '',
     );
     const scale = isNx && multiplierOk ? multiplier : 1;
-    setComponents(
-      selectedRecipe.components.map((component) => {
+    setComponents((current) => {
+      const previous = new Map(current.map((row) => [row.key, row.lotId]));
+      return selectedRecipe.components.map((component) => {
         const base =
           component.quantityValue === null || component.quantityValue === undefined
             ? null
@@ -1570,9 +1588,10 @@ function LabScanCard({
           quantityUnit: component.quantityUnit,
           notes: component.notes,
           catalogItemId: component.catalogItemId,
+          lotId: previous.get(component.id) ?? '',
         };
-      }),
-    );
+      });
+    });
   }, [selectedRecipe, isNx, isGel, isManual, isPcr, howMany, multiplier, multiplierOk]);
 
   useEffect(() => {
@@ -1582,8 +1601,9 @@ function LabScanCard({
     if (recipeVolume == null || !Number.isFinite(recipeVolume) || recipeVolume <= 0) return;
     if (!Number.isFinite(prepared) || prepared <= 0) return;
     const scale = prepared / recipeVolume;
-    setComponents(
-      selectedRecipe.components.map((component) => {
+    setComponents((current) => {
+      const previous = new Map(current.map((row) => [row.key, row.lotId]));
+      return selectedRecipe.components.map((component) => {
         const base =
           component.quantityValue === null || component.quantityValue === undefined
             ? null
@@ -1599,9 +1619,10 @@ function LabScanCard({
           quantityUnit: component.quantityUnit,
           notes: component.notes,
           catalogItemId: component.catalogItemId,
+          lotId: previous.get(component.id) ?? '',
         };
-      }),
-    );
+      });
+    });
   }, [outputQty, selectedRecipe, isNx, isGel, isManual, isPcr]);
 
   useEffect(() => {
@@ -1609,16 +1630,18 @@ function LabScanCard({
       if (isGel) setComponents([]);
       return;
     }
-    setComponents(
-      computeGelComponents(gelChart, selectedGelPercent, selectedGelVolume).map((row) => ({
+    setComponents((current) => {
+      const previous = new Map(current.map((row) => [row.key, row.lotId]));
+      return computeGelComponents(gelChart, selectedGelPercent, selectedGelVolume).map((row) => ({
         key: row.key,
         name: row.name,
         quantityValue: row.quantityValue,
         quantityUnit: row.quantityUnit,
         notes: '',
         catalogItemId: row.catalogItemId,
-      })),
-    );
+        lotId: previous.get(row.key) ?? '',
+      }));
+    });
   }, [isGel, gelChart, gelPercent, gelVolumeMl, gelSelectionOk, selectedGelPercent, selectedGelVolume]);
 
   async function onSubmitManual() {
@@ -1642,6 +1665,7 @@ function LabScanCard({
       catalogItemId: string;
       quantityValue: number;
       quantityUnit: ManualProtocolUnit;
+      lotId?: string | null;
     }> = [];
     for (const row of manualComponents) {
       if (!row.catalogItemId) {
@@ -1653,10 +1677,17 @@ function LabScanCard({
         setError('Each component volume must be a positive number.');
         return;
       }
+      const catalogName =
+        labCatalogItems.find((item) => item.id === row.catalogItemId)?.name ?? '';
+      if (isDistilledWaterChoice(distilledWaterStock, row.catalogItemId, catalogName) && !row.lotId) {
+        setError('Select which distilled water bottle was used.');
+        return;
+      }
       lines.push({
         catalogItemId: row.catalogItemId,
         quantityValue: qty,
         quantityUnit: row.quantityUnit,
+        lotId: row.lotId || null,
       });
     }
     if (!lines.length) {
@@ -1933,6 +1964,7 @@ function LabScanCard({
           quantityUnit: row.quantityUnit.trim(),
           notes: row.notes.trim(),
           catalogItemId: row.catalogItemId,
+          lotId: row.lotId || null,
         };
       })
       .filter((row) => row.name);
@@ -1947,6 +1979,17 @@ function LabScanCard({
     const zeroQty = lines.find((row) => row.quantityValue !== null && row.quantityValue <= 0);
     if (zeroQty) {
       setError(`Cannot deduct ${zeroQty.name}. Enter a quantity greater than 0. Usage was not recorded.`);
+      return;
+    }
+    const missingBottle = lines.find(
+      (row) =>
+        isDistilledWaterChoice(distilledWaterStock, row.catalogItemId, row.name) &&
+        row.quantityValue !== null &&
+        row.quantityValue > 0 &&
+        !row.lotId,
+    );
+    if (missingBottle) {
+      setError('Select which distilled water bottle was used.');
       return;
     }
     try {
@@ -2176,11 +2219,29 @@ function LabScanCard({
                       onChange={(catalogItemId) =>
                         setManualComponents((current) =>
                           current.map((item) =>
-                            item.key === row.key ? { ...item, catalogItemId } : item,
+                            item.key === row.key ? { ...item, catalogItemId, lotId: '' } : item,
                           ),
                         )
                       }
                     />
+                    {isDistilledWaterChoice(
+                      distilledWaterStock,
+                      row.catalogItemId,
+                      labCatalogItems.find((item) => item.id === row.catalogItemId)?.name,
+                    ) ? (
+                      <DistilledWaterBottleSelect
+                        id={`manual-dw-${row.key}`}
+                        stock={distilledWaterStock}
+                        value={row.lotId}
+                        loading={loadingDistilledWaterStock}
+                        loadError={distilledWaterStockError}
+                        onChange={(lotId) =>
+                          setManualComponents((current) =>
+                            current.map((item) => (item.key === row.key ? { ...item, lotId } : item)),
+                          )
+                        }
+                      />
+                    ) : null}
                     <div className="grid grid-cols-[1fr_5.5rem] gap-2">
                       <div>
                         <Label htmlFor={`manual-qty-${row.key}`}>Volume</Label>
@@ -2894,6 +2955,20 @@ function LabScanCard({
                       ) : null}
                     </>
                   )}
+                  {isDistilledWaterChoice(distilledWaterStock, component.catalogItemId, component.name) ? (
+                    <DistilledWaterBottleSelect
+                      id={`lab-dw-${component.key}`}
+                      stock={distilledWaterStock}
+                      value={component.lotId}
+                      loading={loadingDistilledWaterStock}
+                      loadError={distilledWaterStockError}
+                      onChange={(lotId) =>
+                        setComponents((current) =>
+                          current.map((row) => (row.key === component.key ? { ...row, lotId } : row)),
+                        )
+                      }
+                    />
+                  ) : null}
                 </div>
               ))}
             </div>
