@@ -23,6 +23,7 @@ const KIND_HINT: Record<string, string> = {
   stationery: 'Take out stationery / miscellaneous packs',
   inside_lab: 'Lab work logging via recipes and work types',
   storage_guide: 'Look up where a catalog item already has remaining stock',
+  distilled_water: 'Record autoclaved distilled water with pH and TDS',
 };
 
 export function InventoryCentralQrsPage() {
@@ -66,9 +67,10 @@ export function InventoryCentralQrsPage() {
       <DelayedLoadingOverlay active={printing} />
       <PageHeader kicker="Inventory" title="Usage areas" />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Fixed scan QRs — Stock room, Stationery, and Inside lab for usage, plus Where to store for
-        put-away lookup. Print and post these. On receive, attach stock only to Stock room,
-        Stationery, or Inside lab. Shelf placement is separate under Locations.
+        Fixed scan QRs — Stock room, Stationery, and Inside lab for usage, Where to store for
+        put-away lookup, and Distilled water for autoclaved water. Print and post these. On receive,
+        attach stock only to Stock room, Stationery, or Inside lab. Shelf placement is separate under
+        Locations.
       </p>
       {isError ? (
         <p className="mb-4 text-sm">

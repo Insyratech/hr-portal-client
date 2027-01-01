@@ -4083,7 +4083,12 @@ export type InventoryPcrTestingType = {
   components: InventoryPcrTestingComponentTemplate[];
 };
 
-export type InventoryCentralQrKind = 'stock_room' | 'stationery' | 'inside_lab' | 'storage_guide';
+export type InventoryCentralQrKind =
+  | 'stock_room'
+  | 'stationery'
+  | 'inside_lab'
+  | 'storage_guide'
+  | 'distilled_water';
 
 export type InventoryCentralQr = {
   id: string;
@@ -4464,6 +4469,47 @@ export type InventoryPublicStorageGuideCard = {
   message: string;
 };
 
+export type InventoryPublicDistilledWaterCard = {
+  kind: 'distilled_water';
+  centralKind: 'distilled_water';
+  name: string;
+  message: string;
+  preparedAtDefault: string;
+  employees: InventoryEmployeeOption[];
+};
+
+export type InventoryDistilledWaterBatch = {
+  id: string;
+  labCode: string;
+  amountEntered: number;
+  amountUnit: 'mL' | 'L';
+  amountMl: number;
+  ph: number;
+  tds: number;
+  preparedAt: string;
+  createdAt: string;
+  lotId: string;
+  lotLabId: string;
+  remainingQty: number;
+  unit: string;
+  lotStatus: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+};
+
+export type InventoryDistilledWaterSubmitResult = {
+  id: string;
+  labCode: string;
+  amountMl: number;
+  unit: 'mL';
+  ph: number;
+  tds: number;
+  preparedAt: string;
+  employeeName: string;
+  lotId: string;
+};
+
 export type InventoryStorageGuideLocationRow = {
   locationId: string;
   locationCode: string;
@@ -4489,7 +4535,8 @@ export type InventoryPublicScanPayload =
   | InventoryPublicStationCard
   | InventoryPublicCentralCard
   | InventoryPublicCentralLabCard
-  | InventoryPublicStorageGuideCard;
+  | InventoryPublicStorageGuideCard
+  | InventoryPublicDistilledWaterCard;
 
 export type InventoryPublicPlasticIssueResult = {
   stockCode: string;
@@ -4696,6 +4743,76 @@ export type InventoryLogLabComponentRow = {
   qtyDeducted: number | null;
 };
 
+export type InventoryUserAddedRole =
+  | 'master_mix'
+  | 'nfw'
+  | 'depc'
+  | 'primer'
+  | 'dna'
+  | 'kit'
+  | 'catalog'
+  | 'stock_lot'
+  | 'plastic'
+  | 'storage_guide';
+
+export type InventoryUserAddedItem = {
+  id: string;
+  catalogItemId: string;
+  catalogItemName: string;
+  catalogNumber: string;
+  casNumber: string;
+  categoryName: string;
+  catalogCreated: boolean;
+  addedForRole: InventoryUserAddedRole;
+  lotId: string | null;
+  plasticStockId: string | null;
+  labId: string;
+  manufacturerLot: string;
+  sizeLabel: string;
+  remainingQty: number;
+  unit: string;
+  status: string;
+  locationName: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  createdAt: string;
+};
+
+export type InventoryPublicAddItemOptions = {
+  employees: InventoryEmployeeOption[];
+  categories: Array<{
+    id: string;
+    code: string;
+    name: string;
+    deductionMode: 'measured' | 'box';
+  }>;
+  locations: Array<{ id: string; name: string; code: string }>;
+};
+
+export type InventoryPublicAddItemLookup = {
+  found: boolean;
+  catalogItemId: string | null;
+  name: string;
+  catalogNumber: string;
+  casNumber: string;
+  unit: string;
+  categoryId: string | null;
+  categoryName: string;
+  deductionMode: 'measured' | 'box' | null;
+};
+
+export type InventoryPublicAddItemResult = {
+  catalogItemId: string;
+  catalogItemName: string;
+  catalogCreated: boolean;
+  lotId: string | null;
+  plasticStockId: string | null;
+  labId: string;
+  remainingQty: number;
+  unit: string;
+};
+
 export type InventoryPcrStockVial = {
   lotId: string;
   labId: string;
@@ -4705,6 +4822,7 @@ export type InventoryPcrStockVial = {
   catalogItemName: string;
   remainingQty: number;
   unit: string;
+  userAdded?: boolean;
   expiryDate: string | null;
 };
 

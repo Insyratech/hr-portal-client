@@ -110,7 +110,73 @@ function openForPrint(doc: jsPDF): void {
   if (!win) doc.save('qr-label.pdf');
 }
 
+const DISTILLED_WATER_STEPS = [
+  'Open your phone camera or scanner and scan this QR.',
+  'Select your name, then enter the lab code written on the bottle.',
+  'Enter the amount, choose mL or L, and enter the pH and TDS values.',
+  'Check the preparation date and time, then tap Submit.',
+  'Wait for the success message. Stock is added only after a successful submit.',
+];
+
+async function imageDataUrl(src: string): Promise<string> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error('Unable to load the label logo.');
+  const blob = await response.blob();
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read the label logo.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** A4 card matching the posted usage-area QR: logo, QR, details, and procedure. */
+async function distilledWaterPoster(payload: InventoryCentralQrPrint): Promise<jsPDF> {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const logo = await imageDataUrl('/30mg logo.jpeg');
+  doc.addImage(logo, 'JPEG', 128, 12, 68, 22);
+
+  const qr = await qrImage(payload.scanUrl);
+  doc.addImage(qr, 'PNG', 16, 48, 62, 62);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.text(payload.central.name, 86, 58);
+
+  const rows: [string, string][] = [
+    ['Kind', 'Distilled water'],
+    ['Use', 'Record autoclaved water after pH and TDS'],
+    ['Notes', payload.central.notes || '—'],
+  ];
+  let cursor = 70;
+  for (const [label, value] of rows) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(label, 86, cursor);
+    doc.setFont('helvetica', 'normal');
+    const lines = doc.splitTextToSize(value, 100);
+    doc.text(lines, 108, cursor);
+    cursor += Math.max(8, lines.length * 5);
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('Procedure:', 16, 128);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  let stepY = 138;
+  DISTILLED_WATER_STEPS.forEach((step, index) => {
+    const lines = doc.splitTextToSize(`${index + 1}. ${step}`, 178);
+    doc.text(lines, 16, stepY);
+    stepY += lines.length * 6 + 3;
+  });
+  return doc;
+}
+
 async function centralDoc(payload: InventoryCentralQrPrint): Promise<jsPDF> {
+  if (payload.central.kind === 'distilled_water') {
+    return distilledWaterPoster(payload);
+  }
   const kindLabel =
     payload.central.kind === 'stock_room'
       ? 'Stock room'

@@ -27,6 +27,8 @@ export function InventoryCatalogItemPicker({
   required = false,
   emptyLabel = 'Select item',
   disabled = false,
+  notFoundLabel,
+  onNotFound,
 }: {
   id?: string;
   label?: string;
@@ -36,6 +38,8 @@ export function InventoryCatalogItemPicker({
   required?: boolean;
   emptyLabel?: string;
   disabled?: boolean;
+  notFoundLabel?: string;
+  onNotFound?: () => void;
 }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -84,6 +88,8 @@ export function InventoryCatalogItemPicker({
         emptyLabel={emptyLabel}
         searchPlaceholder="Search name, short name, size, brand, or catalogue…"
         disabled={disabled}
+        notFoundLabel={notFoundLabel}
+        onNotFound={onNotFound}
       />
     </div>
   );

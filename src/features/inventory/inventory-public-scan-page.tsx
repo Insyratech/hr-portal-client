@@ -10,6 +10,8 @@ import { StatusMessage } from '@/components/ui/status-message';
 import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catalog-item-picker';
 import { formatInventoryVialLabel } from '@/features/inventory/inventory-lot-label';
 import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
+import { InventoryPublicAddItemDialog } from '@/features/inventory/inventory-public-add-item';
+import { DistilledWaterScanCard } from '@/features/inventory/inventory-public-distilled-water';
 import { InventorySearchSelect } from '@/features/inventory/inventory-search-select';
 import type { InventorySearchOption } from '@/features/inventory/inventory-search';
 import {
@@ -53,7 +55,9 @@ import type {
   InventoryPublicLotScanCard,
   InventoryPublicStationCard,
   InventoryPublicStationItem,
+  InventoryPublicAddItemResult,
   InventoryPublicStorageGuideCard,
+  InventoryUserAddedRole,
 } from '@/types/api';
 
 function useOnlineStatus(): boolean {
@@ -161,6 +165,10 @@ export function InventoryPublicScanPage() {
     return <StorageGuideScanCard token={token} card={payload} online={online} />;
   }
 
+  if (payload.kind === 'distilled_water') {
+    return <DistilledWaterScanCard token={token} card={payload} online={online} />;
+  }
+
   if (payload.kind === 'central') {
     return (
       <CentralScanCard token={token} card={payload} online={online} onDone={() => void refetch()} />
@@ -186,6 +194,7 @@ function StorageGuideScanCard({
   online: boolean;
 }) {
   const [catalogItemId, setCatalogItemId] = useState('');
+  const [addingItem, setAddingItem] = useState(false);
   const {
     data: catalogData,
     isLoading: loadingCatalog,
@@ -238,8 +247,23 @@ function StorageGuideScanCard({
             onChange={setCatalogItemId}
             catalogItems={catalogItems}
             emptyLabel="Search and select material"
+            notFoundLabel="Not found? Add item"
+            onNotFound={() => setAddingItem(true)}
           />
         )}
+
+        <InventoryPublicAddItemDialog
+          token={token}
+          role="storage_guide"
+          employeeId=""
+          employees={[]}
+          open={addingItem}
+          onClose={() => setAddingItem(false)}
+          onAdded={(result: InventoryPublicAddItemResult) => {
+            setCatalogItemId(result.catalogItemId);
+            void refetchCatalog();
+          }}
+        />
 
         {catalogItemId ? (
           <div>
@@ -346,12 +370,14 @@ function InventoryPackSelect({
   value,
   takenElsewhere,
   onChange,
+  onNotFound,
 }: {
   index: number;
   items: InventoryPublicStationItem[];
   value: string;
   takenElsewhere: Set<string>;
   onChange: (value: string) => void;
+  onNotFound?: () => void;
 }) {
   return (
     <InventorySearchSelect
@@ -359,6 +385,8 @@ function InventoryPackSelect({
       value={value}
       onChange={onChange}
       searchPlaceholder="Search name, short name, size, or brand…"
+      notFoundLabel="Not found? Add item"
+      onNotFound={onNotFound}
       options={items.map((item) => ({
         value: item.id,
         name: item.itemName,
@@ -603,6 +631,7 @@ function StationScanCard({
   const [issueBatch, { isLoading: submitting }] = useIssueInventoryPublicPlasticBatchMutation();
   const [employeeId, setEmployeeId] = useState('');
   const [lines, setLines] = useState<DraftPlasticLine[]>([emptyPlasticLine()]);
+  const [addingLineKey, setAddingLineKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -679,7 +708,16 @@ function StationScanCard({
       <p className="mt-3 text-sm text-muted">Add every item you take, then submit once.</p>
 
       {empty ? (
-        <p className="mt-6 text-sm text-danger">No plastic packs left at this station.</p>
+        <div className="mt-6 space-y-3">
+          <p className="text-sm text-danger">No plastic packs left at this station.</p>
+          <button
+            type="button"
+            className="text-sm underline-offset-2 hover:underline"
+            onClick={() => setAddingLineKey(lines[0]?.key ?? 'new')}
+          >
+            Not found? Add item
+          </button>
+        </div>
       ) : (
         <div className="mt-8 space-y-5">
           <div>
@@ -731,6 +769,7 @@ function StationScanCard({
               onChange={(plasticStockId) =>
                 updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
               }
+              onNotFound={() => setAddingLineKey(line.key)}
             />
                   {selected ? (
                     <>
@@ -781,6 +820,29 @@ function StationScanCard({
           </p>
         </div>
       )}
+      <InventoryPublicAddItemDialog
+        token={token}
+        role="plastic"
+        employeeId={employeeId}
+        employees={card.employees}
+        open={Boolean(addingLineKey)}
+        onClose={() => setAddingLineKey(null)}
+        onAdded={(result) => {
+          const plasticStockId = result.plasticStockId ?? '';
+          if (!plasticStockId) return;
+          setLines((current) => {
+            if (!current.length) return [{ ...emptyPlasticLine(), plasticStockId }];
+            const key =
+              addingLineKey && current.some((line) => line.key === addingLineKey)
+                ? addingLineKey
+                : current[0]!.key;
+            return current.map((line) =>
+              line.key === key ? { ...line, plasticStockId, boxes: null, custom: '' } : line,
+            );
+          });
+          onDone();
+        }}
+      />
     </main>
   );
 }
@@ -802,6 +864,8 @@ function CentralScanCard({
   const [mode, setMode] = useState<'transfer' | 'box'>(card.lots.length > 0 ? 'transfer' : 'box');
   const [lotId, setLotId] = useState('');
   const [lines, setLines] = useState<DraftPlasticLine[]>([emptyPlasticLine()]);
+  const [addingLot, setAddingLot] = useState(false);
+  const [addingLineKey, setAddingLineKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -919,7 +983,25 @@ function CentralScanCard({
       </p>
 
       {empty ? (
-        <p className="mt-6 text-sm text-muted">Nothing is attached to this usage area yet.</p>
+        <div className="mt-6 space-y-3">
+          <p className="text-sm text-muted">Nothing is attached to this usage area yet.</p>
+          {card.centralKind === 'stock_room' ? (
+            <button
+              type="button"
+              className="block text-sm underline-offset-2 hover:underline"
+              onClick={() => setAddingLot(true)}
+            >
+              Not found? Add item
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="block text-sm underline-offset-2 hover:underline"
+            onClick={() => setAddingLineKey(lines[0]?.key ?? 'new')}
+          >
+            Not found? Add pack item
+          </button>
+        </div>
       ) : (
         <div className="mt-8 space-y-5">
             <div>
@@ -932,6 +1014,16 @@ function CentralScanCard({
               emptyLabel="Select employee"
             />
           </div>
+
+          {card.centralKind === 'stock_room' && card.lots.length === 0 ? (
+            <button
+              type="button"
+              className="text-sm underline-offset-2 hover:underline"
+              onClick={() => setAddingLot(true)}
+            >
+              Not found? Add item
+            </button>
+          ) : null}
 
           {card.centralKind === 'stock_room' && card.lots.length > 0 && card.plasticItems.length > 0 ? (
             <div className="flex gap-2">
@@ -971,6 +1063,8 @@ function CentralScanCard({
                   onChange={setLotId}
                   emptyLabel="Select lot"
                   searchPlaceholder="Search name, short name, lot, brand, or size…"
+                  notFoundLabel="Not found? Add item"
+                  onNotFound={() => setAddingLot(true)}
                   options={card.lots.map((lot) => ({
                     value: lot.id,
                     name: lot.itemName,
@@ -1053,6 +1147,7 @@ function CentralScanCard({
                         onChange={(plasticStockId) =>
                           updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
                         }
+                        onNotFound={() => setAddingLineKey(line.key)}
                       />
                       {selected ? (
                         <>
@@ -1108,6 +1203,43 @@ function CentralScanCard({
           </p>
         </div>
       )}
+      <InventoryPublicAddItemDialog
+        token={token}
+        role="stock_lot"
+        employeeId={employeeId}
+        employees={card.employees}
+        open={addingLot}
+        onClose={() => setAddingLot(false)}
+        onAdded={(result) => {
+          if (result.lotId) setLotId(result.lotId);
+          setMode('transfer');
+          onDone();
+        }}
+      />
+      <InventoryPublicAddItemDialog
+        token={token}
+        role="plastic"
+        employeeId={employeeId}
+        employees={card.employees}
+        open={Boolean(addingLineKey)}
+        onClose={() => setAddingLineKey(null)}
+        onAdded={(result) => {
+          const plasticStockId = result.plasticStockId ?? '';
+          if (!plasticStockId) return;
+          setMode('box');
+          setLines((current) => {
+            if (!current.length) return [{ ...emptyPlasticLine(), plasticStockId }];
+            const key =
+              addingLineKey && current.some((line) => line.key === addingLineKey)
+                ? addingLineKey
+                : current[0]!.key;
+            return current.map((line) =>
+              line.key === key ? { ...line, plasticStockId, boxes: null, custom: '' } : line,
+            );
+          });
+          onDone();
+        }}
+      />
     </main>
   );
 }
@@ -1226,6 +1358,9 @@ function LabScanCard({
   const [dnaVolume, setDnaVolume] = useState('');
   const [dnaUnit, setDnaUnit] = useState<ManualProtocolUnit>('ul');
   const [usingKit, setUsingKit] = useState<'yes' | 'no' | ''>('');
+  const [addRole, setAddRole] = useState<InventoryUserAddedRole | null>(null);
+  const [addManualKey, setAddManualKey] = useState<string | null>(null);
+  const [addPrimerKey, setAddPrimerKey] = useState<string | null>(null);
   const [kitLotId, setKitLotId] = useState('');
   const [kitReactions, setKitReactions] = useState('1');
   const [error, setError] = useState<string | null>(null);
@@ -1262,7 +1397,7 @@ function LabScanCard({
     activityId,
     { skip: !activityId || !isGel || isManual, refetchOnMountOrArgChange: true },
   );
-  const { data: labCatalogData, isFetching: loadingLabCatalog } = useGetInventoryPublicLabCatalogQuery(
+  const { data: labCatalogData, isFetching: loadingLabCatalog, refetch: refetchLabCatalog } = useGetInventoryPublicLabCatalogQuery(
     token,
     { skip: !token || !isManual, refetchOnMountOrArgChange: true },
   );
@@ -1270,11 +1405,11 @@ function LabScanCard({
     activityId,
     { skip: !activityId || !isPcr || !pcrTestingEnabled, refetchOnMountOrArgChange: true },
   );
-  const { data: pcrStockData, isFetching: loadingPcrStock } = useGetInventoryPublicPcrStockQuery(token, {
+  const { data: pcrStockData, isFetching: loadingPcrStock, refetch: refetchPcrStock } = useGetInventoryPublicPcrStockQuery(token, {
     skip: !token || !isPcr || usingKit === 'yes',
     refetchOnMountOrArgChange: true,
   });
-  const { data: kitsData, isFetching: loadingKits } = useGetInventoryPublicKitsQuery(
+  const { data: kitsData, isFetching: loadingKits, refetch: refetchKits } = useGetInventoryPublicKitsQuery(
     { token, activityId },
     {
       skip: !token || !activityId || isManual || !allowsKit || usingKit !== 'yes',
@@ -1291,9 +1426,20 @@ function LabScanCard({
       item.vials.length > 0 &&
       (selectedPcrRecipe?.catalogItemId ? item.id === selectedPcrRecipe.catalogItemId : true),
   );
-  const masterMixVials = masterMixItems
-    .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
-    .flatMap((item) => item.vials);
+  const masterMixVials = [
+    ...masterMixItems
+      .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
+      .flatMap((item) => item.vials),
+    ...(pcrStock?.masterMixItems ?? [])
+      .flatMap((item) => item.vials)
+      .filter(
+        (vial) =>
+          vial.userAdded &&
+          !masterMixItems
+            .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
+            .some((item) => item.vials.some((row) => row.lotId === vial.lotId)),
+      ),
+  ];
   const waterItems = nfwKind === 'depc' ? (pcrStock?.depcItems ?? []) : (pcrStock?.nfwItems ?? []);
   const labCatalogItems = labCatalogData?.data ?? [];
   const pcrTestingTypes = pcrTestsData?.data ?? [];
@@ -1704,7 +1850,7 @@ function LabScanCard({
             quantityMultiplier: multiplier,
             masterMixVolumePerReaction: mmVol,
             masterMixUnit,
-            masterMixCatalogItemId: selectedPcrRecipe?.catalogItemId || masterMixCatalogItemId,
+            masterMixCatalogItemId: masterMixCatalogItemId || selectedPcrRecipe?.catalogItemId,
             masterMixLotId,
             pcrTestingTypeId: pcrTestingEnabled ? pcrTestingTypeId : null,
             nfwUsed: nfwUsed === 'yes',
@@ -1929,6 +2075,8 @@ function LabScanCard({
                   disabled={loadingKits}
                   emptyLabel={loadingKits ? 'Loading…' : 'Select kit'}
                   searchPlaceholder="Search Lab ID, kit, lot…"
+                  notFoundLabel="Not found? Add item"
+                  onNotFound={() => setAddRole('kit')}
                   options={insideKits.map((kit) => ({
                     value: kit.lotId,
                     label: `${kit.name} · ${kit.labId} · ${kit.reactionsRemaining} reactions left`,
@@ -2020,6 +2168,11 @@ function LabScanCard({
                       catalogItems={labCatalogItems}
                       emptyLabel={loadingLabCatalog ? 'Loading…' : 'Select catalog item'}
                       disabled={loadingLabCatalog}
+                      notFoundLabel="Not found? Add item"
+                      onNotFound={() => {
+                        setAddManualKey(row.key);
+                        setAddRole('catalog');
+                      }}
                       onChange={(catalogItemId) =>
                         setManualComponents((current) =>
                           current.map((item) =>
@@ -2216,6 +2369,8 @@ function LabScanCard({
                         : 'No Inside lab vial available'
                   }
                   searchPlaceholder="Search Lab ID, lot, or vial…"
+                  notFoundLabel="Not found? Add master mix"
+                  onNotFound={() => setAddRole('master_mix')}
                   options={masterMixVials.map((vial) => ({
                     value: vial.lotId,
                     name: vial.catalogItemName,
@@ -2299,6 +2454,8 @@ function LabScanCard({
                       disabled={loadingPcrStock}
                       emptyLabel={loadingPcrStock ? 'Loading…' : 'Select vial'}
                       searchPlaceholder="Search Lab ID, lot, or vial…"
+                      notFoundLabel="Not found? Add item"
+                      onNotFound={() => setAddRole(nfwKind === 'depc' ? 'depc' : 'nfw')}
                       options={pcrVialOptions(waterItems)}
                     />
                   </div>
@@ -2380,6 +2537,11 @@ function LabScanCard({
                         disabled={loadingPcrStock}
                         emptyLabel={loadingPcrStock ? 'Loading…' : 'Select primer vial'}
                         searchPlaceholder="Search primer, Lab ID, lot, or vial…"
+                        notFoundLabel="Not found? Add item"
+                        onNotFound={() => {
+                          setAddPrimerKey(row.key);
+                          setAddRole('primer');
+                        }}
                         options={pcrVialOptions(pcrStock?.primerItems ?? [])}
                       />
                       <div className="grid grid-cols-[1fr_5.5rem] gap-2">
@@ -2460,6 +2622,8 @@ function LabScanCard({
                     disabled={loadingPcrStock}
                     emptyLabel={loadingPcrStock ? 'Loading…' : 'Select DNA vial'}
                     searchPlaceholder="Search DNA, Lab ID, lot, or vial…"
+                    notFoundLabel="Not found? Add item"
+                    onNotFound={() => setAddRole('dna')}
                     options={pcrVialOptions(pcrStock?.dnaItems ?? [])}
                   />
                 </div>
@@ -2790,6 +2954,51 @@ function LabScanCard({
           </p>
         </div>
       )}
+      {addRole ? (
+        <InventoryPublicAddItemDialog
+          token={token}
+          role={addRole}
+          employeeId={employeeId}
+          employees={card.employees}
+          activityName={selectedActivity?.name}
+          usageMode={selectedActivity?.usageMode}
+          open
+          onClose={() => {
+            setAddRole(null);
+            setAddManualKey(null);
+            setAddPrimerKey(null);
+          }}
+          onAdded={(result) => {
+            if (addRole === 'kit' && result.lotId) {
+              setKitLotId(result.lotId);
+              void refetchKits();
+            } else if (addRole === 'catalog' && addManualKey) {
+              setManualComponents((current) =>
+                current.map((item) =>
+                  item.key === addManualKey ? { ...item, catalogItemId: result.catalogItemId } : item,
+                ),
+              );
+              void refetchLabCatalog();
+            } else if (addRole === 'master_mix' && result.lotId) {
+              setMasterMixLotId(result.lotId);
+              setMasterMixCatalogItemId(result.catalogItemId);
+              void refetchPcrStock();
+            } else if ((addRole === 'nfw' || addRole === 'depc') && result.lotId) {
+              setNfwLotId(result.lotId);
+              void refetchPcrStock();
+            } else if (addRole === 'primer' && result.lotId && addPrimerKey) {
+              setPrimerRows((current) =>
+                current.map((item) => (item.key === addPrimerKey ? { ...item, lotId: result.lotId! } : item)),
+              );
+              void refetchPcrStock();
+            } else if (addRole === 'dna' && result.lotId) {
+              setDnaLotId(result.lotId);
+              void refetchPcrStock();
+            }
+            onDone();
+          }}
+        />
+      ) : null}
     </main>
   );
 }

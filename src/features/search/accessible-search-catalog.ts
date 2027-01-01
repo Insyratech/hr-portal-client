@@ -35,6 +35,8 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
   '/inventory/kits': ['kit', 'kits', 'kit status'],
   '/inventory/glassware': ['glassware', 'flask', 'glass'],
   '/inventory/pre-lots': ['prelot', 'pre-lot', 'pre lots'],
+  '/inventory/user-added': ['added by user', 'user added', 'qr added'],
+  '/inventory/distilled-water': ['distilled water', 'autoclave', 'ph', 'tds'],
   '/inventory/catalog': ['catalog', 'catalogue', 'materials'],
   '/inventory/plastic': ['plastic', 'consumables'],
   '/inventory/receive': ['receive', 'receiving', 'inbound'],

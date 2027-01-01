@@ -18,6 +18,8 @@ export function InventorySearchSelect({
   emptyLabel = 'Select item',
   searchPlaceholder = 'Search name, short name, size, or brand…',
   disabled = false,
+  notFoundLabel,
+  onNotFound,
 }: {
   id?: string;
   label: string;
@@ -27,6 +29,8 @@ export function InventorySearchSelect({
   emptyLabel?: string;
   searchPlaceholder?: string;
   disabled?: boolean;
+  notFoundLabel?: string;
+  onNotFound?: () => void;
 }) {
   const autoId = useId();
   const fieldId = id ?? autoId;
@@ -244,6 +248,19 @@ export function InventorySearchSelect({
               </button>
             ) : null}
           </div>
+          {onNotFound ? (
+            <button
+              type="button"
+              className="mt-2 w-full rounded border border-border px-3 py-2 text-left text-sm hover:bg-surface"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                close();
+                onNotFound();
+              }}
+            >
+              {notFoundLabel ?? 'Not found? Add item'}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

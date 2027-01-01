@@ -144,6 +144,12 @@ import type {
   InventoryLabUsageResult,
   InventoryPublicLabCatalogItem,
   InventoryPublicPcrStock,
+  InventoryPublicAddItemLookup,
+  InventoryPublicAddItemOptions,
+  InventoryPublicAddItemResult,
+  InventoryUserAddedItem,
+  InventoryDistilledWaterBatch,
+  InventoryDistilledWaterSubmitResult,
   InventoryPcrTestingType,
   InventoryStorageGuideLookup,
   InventoryLogsBundle,
@@ -423,6 +429,8 @@ export const api = createApi({
     'InventoryAuthorizations',
     'InventoryLots',
     'InventoryPreLots',
+    'InventoryUserAdded',
+    'InventoryDistilledWater',
     'InventoryPlastic',
     'InventoryInstruments',
     'InventoryCentralQrs',
@@ -3938,6 +3946,14 @@ export const api = createApi({
       query: () => '/api/v1/inventory/pre-lots',
       providesTags: ['InventoryPreLots'],
     }),
+    getInventoryUserAdded: builder.query<ApiSuccess<InventoryUserAddedItem[]>, void>({
+      query: () => '/api/v1/inventory/user-added',
+      providesTags: ['InventoryUserAdded'],
+    }),
+    getInventoryDistilledWater: builder.query<ApiSuccess<InventoryDistilledWaterBatch[]>, void>({
+      query: () => '/api/v1/inventory/distilled-water',
+      providesTags: ['InventoryDistilledWater'],
+    }),
     promoteInventoryPreLot: builder.mutation<
       ApiSuccess<{ lot: InventoryLot; preLotId: string }>,
       {
@@ -4414,6 +4430,53 @@ export const api = createApi({
       query: (token) =>
         `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/lab-catalog`,
     }),
+    getInventoryPublicAddItemOptions: builder.query<ApiSuccess<InventoryPublicAddItemOptions>, string>({
+      query: (token) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item/options`,
+    }),
+    lookupInventoryPublicAddItem: builder.query<
+      ApiSuccess<InventoryPublicAddItemLookup>,
+      { token: string; catalogNumber: string }
+    >({
+      query: ({ token, catalogNumber }) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item/lookup?catalogNumber=${encodeURIComponent(catalogNumber)}`,
+    }),
+    createInventoryPublicAddItem: builder.mutation<
+      ApiSuccess<InventoryPublicAddItemResult>,
+      {
+        token: string;
+        body: {
+          employeeId: string;
+          role: string;
+          catalogNumber: string;
+          name?: string;
+          casNumber?: string;
+          categoryId?: string;
+          lotNumber?: string;
+          remainingQty: number;
+          unit?: string;
+          locationId: string;
+          sizeLabel?: string;
+          activityName?: string;
+          usageMode?: string;
+        };
+      }
+    >({
+      query: ({ token, body }) => ({
+        url: `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [
+        'InventoryUserAdded',
+        'InventoryLots',
+        'InventoryCatalog',
+        'InventoryPlastic',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryLab',
+      ],
+    }),
     getInventoryStorageGuideCatalog: builder.query<
       ApiSuccess<InventoryPublicLabCatalogItem[]>,
       string
@@ -4533,6 +4596,33 @@ export const api = createApi({
     }),
     getInventoryPublicScan: builder.query<ApiSuccess<InventoryPublicScanPayload>, string>({
       query: (token) => `/api/v1/inventory/public/scan/${encodeURIComponent(token)}`,
+    }),
+    submitInventoryPublicDistilledWater: builder.mutation<
+      ApiSuccess<InventoryDistilledWaterSubmitResult>,
+      {
+        token: string;
+        body: {
+          employeeId: string;
+          labCode: string;
+          amount: number;
+          unit: 'mL' | 'L';
+          ph: number;
+          tds: number;
+          preparedAt: string;
+        };
+      }
+    >({
+      query: ({ token, body }) => ({
+        url: `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/distilled-water`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: [
+        'InventoryDistilledWater',
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+      ],
     }),
     issueInventoryPublicScan: builder.mutation<
       ApiSuccess<InventoryPublicIssueResult>,
@@ -5550,6 +5640,8 @@ export const {
   useDeleteInventoryAuthorizationMutation,
   useGetInventoryLotsQuery,
   useGetInventoryPreLotsQuery,
+  useGetInventoryUserAddedQuery,
+  useGetInventoryDistilledWaterQuery,
   usePromoteInventoryPreLotMutation,
   useGetInventoryLotQuery,
   useReceiveInventoryLotMutation,
@@ -5593,6 +5685,9 @@ export const {
   useGetInventoryPublicPcrStockQuery,
   useSubmitInventoryPublicLabUsageMutation,
   useGetInventoryPublicLabCatalogQuery,
+  useGetInventoryPublicAddItemOptionsQuery,
+  useLazyLookupInventoryPublicAddItemQuery,
+  useCreateInventoryPublicAddItemMutation,
   useGetInventoryStorageGuideCatalogQuery,
   useGetInventoryStorageGuideLocationsQuery,
   useSubmitInventoryPublicLabManualUsageMutation,
@@ -5605,6 +5700,7 @@ export const {
   useGetInventoryPlasticMovementsQuery,
   useAdjustInventoryPlasticStockMutation,
   useGetInventoryPublicScanQuery,
+  useSubmitInventoryPublicDistilledWaterMutation,
   useIssueInventoryPublicScanMutation,
   useTransferInventoryPublicInsideLabMutation,
   useIssueInventoryPublicPlasticMutation,

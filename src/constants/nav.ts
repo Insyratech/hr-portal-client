@@ -355,9 +355,11 @@ export const INVENTORY_STOCK_NAV: readonly NavItem[] = [
   { href: '/inventory/kits', label: 'Kits', icon: 'grid' },
   { href: '/inventory/glassware', label: 'Glassware', icon: 'grid' },
   { href: '/inventory/pre-lots', label: 'Pre-lot', icon: 'grid' },
+  { href: '/inventory/user-added', label: 'Added by user', icon: 'grid' },
   { href: '/inventory/plastic', label: 'Plastic', icon: 'grid' },
   { href: '/inventory/instruments', label: 'Instruments', icon: 'grid' },
   { href: '/inventory/central-qrs', label: 'Usage areas', icon: 'building' },
+  { href: '/inventory/distilled-water', label: 'Distilled water', icon: 'file' },
   { href: '/inventory/lab-recipes', label: 'Lab recipes', icon: 'file' },
   { href: '/inventory/sops', label: 'SOPs', icon: 'file' },
 ];

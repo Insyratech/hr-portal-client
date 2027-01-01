@@ -146,7 +146,8 @@ export function InventoryReceiveJourneyPage() {
   const centralQrs = useMemo(
     () =>
       (centralData?.data ?? []).filter(
-        (item) => item.status === 'active' && item.kind !== 'storage_guide',
+        (item) =>
+          item.status === 'active' && item.kind !== 'storage_guide' && item.kind !== 'distilled_water',
       ),
     [centralData?.data],
   );
@@ -154,7 +155,7 @@ export function InventoryReceiveJourneyPage() {
   useEffect(() => {
     if (!draft.centralQrId || !centralData?.data) return;
     const selected = centralData.data.find((item) => item.id === draft.centralQrId);
-    if (selected && selected.kind === 'storage_guide') {
+    if (selected && (selected.kind === 'storage_guide' || selected.kind === 'distilled_water')) {
       setDraft((current) => ({ ...current, centralQrId: '' }));
     }
   }, [centralData?.data, draft.centralQrId]);
