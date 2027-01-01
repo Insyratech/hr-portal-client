@@ -15,6 +15,8 @@ import { QmsFacilityRosterForm } from '@/features/qms/qms-facility-roster-form';
 import { QmsAssayQcPage } from '@/features/qms/qms-assay-qc-page';
 import { ASSAY_QC_CODE } from '@/features/qms/qms-assay-qc-types';
 import { QmsBmrPage } from '@/features/qms/qms-bmr-page';
+import { QmsExperimentPlanningPage } from '@/features/qms/qms-experiment-planning-page';
+import { EXPERIMENT_PLANNING_CODE } from '@/features/qms/qms-experiment-planning-types';
 import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
 import { BMR_CODE } from '@/features/qms/qms-bmr-types';
 import {
@@ -115,6 +117,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
 
   if (form.code === BMR_CODE) return <QmsBmrPage form={form} />;
   if (form.code === ASSAY_QC_CODE) return <QmsAssayQcPage form={form} />;
+  if (form.code === EXPERIMENT_PLANNING_CODE) return <QmsExperimentPlanningPage form={form} />;
   if (isMemorandumForm(form.code)) return <QmsMemorandumForm form={form} />;
 
   if (

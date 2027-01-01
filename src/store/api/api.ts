@@ -13,6 +13,12 @@ import type {
   BmrRecord,
 } from '@/features/qms/qms-bmr-types';
 import type { AssayQcList, AssayQcLookups, AssayQcRecord } from '@/features/qms/qms-assay-qc-types';
+import type {
+  ExperimentPlanningList,
+  ExperimentPlanningLookups,
+  ExperimentPlanningPayload,
+  ExperimentPlanningRecord,
+} from '@/features/qms/qms-experiment-planning-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -5134,6 +5140,43 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsExperimentPlanningList: builder.query<ApiSuccess<ExperimentPlanningList>, void>({
+      query: () => ({ url: '/api/v1/qms/experiment-planning', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsExperimentPlanningLookups: builder.query<ApiSuccess<ExperimentPlanningLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/experiment-planning/lookups', cache: 'no-store' }),
+    }),
+    getQmsExperimentPlanning: builder.query<ApiSuccess<ExperimentPlanningRecord>, string>({
+      query: (id) => ({ url: `/api/v1/qms/experiment-planning/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsExperimentPlanning: builder.mutation<ApiSuccess<ExperimentPlanningRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/experiment-planning', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsExperimentPlanning: builder.mutation<
+      ApiSuccess<ExperimentPlanningRecord>,
+      { id: string; body: ExperimentPlanningPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/experiment-planning/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsExperimentPlanning: builder.mutation<
+      ApiSuccess<ExperimentPlanningRecord>,
+      { id: string; body: ExperimentPlanningPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/experiment-planning/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -5797,6 +5840,12 @@ export const {
   useCompleteQmsAssayQcImageMutation,
   useDeleteQmsAssayQcImageMutation,
   useCompleteQmsAssayQcMutation,
+  useGetQmsExperimentPlanningListQuery,
+  useGetQmsExperimentPlanningLookupsQuery,
+  useGetQmsExperimentPlanningQuery,
+  useStartQmsExperimentPlanningMutation,
+  useSaveQmsExperimentPlanningMutation,
+  useCompleteQmsExperimentPlanningMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
