@@ -184,6 +184,7 @@ import type {
   GrievanceUploadSession,
   HealthData,
   Holiday,
+  CompanyPolicy,
   HrPolicy,
   LeaveApplication,
   LeavePresenceBoardData,
@@ -3695,6 +3696,10 @@ export const api = createApi({
       query: () => '/api/v1/policies',
       providesTags: ['Policies'],
     }),
+    getCompanyPolicies: builder.query<ApiSuccess<CompanyPolicy[]>, void>({
+      query: () => '/api/v1/policies/company',
+      providesTags: ['Policies'],
+    }),
     getPolicy: builder.query<ApiSuccess<HrPolicy>, string>({
       query: (id) => `/api/v1/policies/${id}`,
       providesTags: (_result, _error, id) => [{ type: 'Policies', id }],
@@ -5634,6 +5639,7 @@ export const {
   useCreateGrievanceAttachmentMutation,
   useLazyGetGrievanceAttachmentUrlQuery,
   useGetPoliciesQuery,
+  useGetCompanyPoliciesQuery,
   useGetPolicyQuery,
   useCreatePolicyMutation,
   usePublishPolicyMutation,

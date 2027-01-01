@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { EditIconButton } from '@/components/ui/edit-icon-button';
 import { IconButton } from '@/components/ui/icon-button';
+import { fourMonthPeriodIndex, leaveAllocationPeriod } from '@/features/leave/leave-period';
 import { latestPolicyRules } from '@/features/leave/leave-rule-form';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
@@ -57,17 +58,7 @@ export function EmployeeLeavesPanel({
   const [pendingDelete, setPendingDelete] = useState<LeaveAllocation | null>(null);
 
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const periodForCode = (code: string | undefined) => {
-    if (today < '2027-01-01') return today.slice(0, 4);
-    const normalized = String(code ?? '').toUpperCase();
-    if (normalized === 'CL' || normalized === 'SL') {
-      const month = Number(today.slice(5, 7));
-      const quarter = month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4;
-      return `${today.slice(0, 4)}-Q${quarter}`;
-    }
-    if (normalized === 'ML') return today.slice(0, 7);
-    return today.slice(0, 4);
-  };
+  const periodForCode = (code: string | undefined) => leaveAllocationPeriod(String(code ?? ''), today);
   const allocations = allocationsData?.data ?? [];
   const policies = policiesData?.data ?? [];
   const availableTypes = (typesData?.data ?? []).filter((item) => item.active);
@@ -78,10 +69,8 @@ export function EmployeeLeavesPanel({
   const period = periodForCode(selectedType?.code);
   const selectedDays = useMemo(() => {
     const rules = latestPolicyRules(policies.find((item) => item.leaveTypeId === selectedType?.id) ?? null);
-    if (rules?.allocationCadence === 'quarterly' && rules.quarterlyAmounts?.length === 4) {
-      const month = Number(today.slice(5, 7));
-      const quarter = month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4;
-      return String(rules.quarterlyAmounts[quarter - 1] ?? 0);
+    if (rules?.allocationCadence === 'quarterly' && (rules.quarterlyAmounts?.length ?? 0) > 0) {
+      return String(rules.quarterlyAmounts?.[fourMonthPeriodIndex(today)] ?? 0);
     }
     if (rules?.allocationCadence === 'monthly') return String(rules.monthlyAllocation ?? 1);
     return String(rules?.annualAllocation ?? 0);

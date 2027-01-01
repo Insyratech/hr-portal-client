@@ -5,12 +5,20 @@ import { DataTable } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusMessage } from '@/components/ui/status-message';
+import { QmsViewButton } from '@/features/qms/qms-view-button';
+import { viewCompanyPolicyPdf } from '@/features/qms/view-qms-document';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
-import { useAcknowledgePolicyMutation, useGetPoliciesQuery, useGetPolicyQuery } from '@/store/api/api';
+import {
+  useAcknowledgePolicyMutation,
+  useGetCompanyPoliciesQuery,
+  useGetPoliciesQuery,
+  useGetPolicyQuery,
+} from '@/store/api/api';
 
 export default function PoliciesPage() {
   const { data, isLoading } = useGetPoliciesQuery();
+  const { data: companyData, isLoading: companyLoading } = useGetCompanyPoliciesQuery();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data: detailData } = useGetPolicyQuery(selectedId ?? '', { skip: !selectedId });
   const [acknowledge, { isLoading: acknowledging }] = useAcknowledgePolicyMutation();
@@ -32,7 +40,32 @@ export default function PoliciesPage() {
 
   return (
     <>
-      <PageHeader kicker="Policies" title="HR policies" />
+      <PageHeader kicker="Policies" title="Company policies" />
+      <DataTable
+        columns={[
+          { id: 'name', header: 'Title', cell: (row) => row.name },
+          { id: 'version', header: 'Version', cell: (row) => row.version },
+          { id: 'effective', header: 'Effective', cell: (row) => row.effectiveDate },
+          {
+            id: 'view',
+            header: 'Read',
+            cell: (row) => (
+              <QmsViewButton
+                name={row.name}
+                onView={(preview) => viewCompanyPolicyPdf(row.code, preview)}
+              />
+            ),
+          },
+        ]}
+        rows={(companyData?.data ?? []).map((row) => ({ ...row, id: row.code }))}
+        loading={companyLoading}
+        emptyTitle="No company policies"
+        emptyDescription="Purchase, leave, salary, and finance policies appear here."
+      />
+
+      <div className="mt-10">
+        <PageHeader kicker="Policies" title="HR policies" />
+      </div>
       <DataTable
         columns={[
           { id: 'title', header: 'Title', cell: (row) => row.title },

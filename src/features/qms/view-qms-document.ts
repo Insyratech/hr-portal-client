@@ -79,6 +79,10 @@ export async function viewQmsPolicyTemplate(code: string, preview: Window): Prom
   );
 }
 
+export async function viewCompanyPolicyPdf(code: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/policies/company/${encodeURIComponent(code)}/preview`, preview);
+}
+
 export async function viewQmsIssuedDocument(issueId: string, preview: Window): Promise<void> {
   await viewQmsGeneratedPdf(
     `/api/v1/qms/forms/issues/${encodeURIComponent(issueId)}/preview`,

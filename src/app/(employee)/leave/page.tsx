@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CompOffSection } from '@/features/comp-off-work/comp-off-section';
 import { ApplyLeaveForm } from '@/features/leave/apply-leave-form';
+import { HealthEmergencyRemark } from '@/features/leave/health-emergency-remark';
 import { HandoverReviewCard } from '@/features/leave/handover-review-card';
 import { ProjectLeadReviewCard } from '@/features/leave/project-lead-review-card';
 import { HandoversTakenList } from '@/features/leave/handovers-taken';
@@ -188,8 +189,11 @@ function LeavePageBody() {
         </section>
       ) : null}
       <LeaveStats items={mine} />
-      <div className="mb-10">
+      <div className="mb-4">
         <LeaveBalanceCard items={balances} variant="rings" />
+      </div>
+      <div className="mb-10">
+        <HealthEmergencyRemark />
       </div>
       <CompOffSection />
       <Button type="button" className="mb-10" onClick={() => setApplyOpen(true)}>

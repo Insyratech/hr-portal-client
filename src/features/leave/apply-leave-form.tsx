@@ -19,6 +19,7 @@ import {
   maxConsecutiveDaysExceededMessage,
   patternOnDate,
 } from '@/lib/leave-day-count';
+import { HealthEmergencyRemark } from '@/features/leave/health-emergency-remark';
 import { policyRulesForDate } from '@/features/leave/leave-rule-form';
 import {
   assignmentOnDate,
@@ -360,6 +361,7 @@ export function ApplyLeaveForm({
     >
       <p className="text-xs uppercase tracking-[0.2em] text-meta">{editing ? 'Edit leave' : ruleLine}</p>
       <p className="text-sm text-muted">{bookingHint}</p>
+      <HealthEmergencyRemark />
       {maxDaysHint ? <p className="text-sm text-muted">{maxDaysHint}</p> : null}
       {noticeHint ? <p className="text-sm text-muted">{noticeHint}</p> : null}
       {noticeTooLateText ? <StatusMessage tone="danger">{noticeTooLateText}</StatusMessage> : null}

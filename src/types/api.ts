@@ -1504,6 +1504,13 @@ export type HrPolicyVersion = HrPolicyVersionSummary & {
   createdAt: string;
 };
 
+export type CompanyPolicy = {
+  code: string;
+  name: string;
+  version: string;
+  effectiveDate: string;
+};
+
 export type HrPolicy = {
   id: string;
   title: string;
