@@ -91,9 +91,9 @@ export function InventoryAlertsPage() {
     <>
       <PageHeader kicker="Inventory" title="Alerts" />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Reorder alerts fire when a lot or pack has less than 30% of the quantity received into it.
-        Recent use sets the order priority: high use is ordered first, and low or no use is less
-        urgent. Expiry and velocity still follow catalog lead days and velocity days. A daily job
+        Reorder alerts fire when a lot or pack is empty, or has less than 30% of the quantity received
+        into it. Recent use sets the order priority: high use is ordered first, and low or no use is
+        less urgent. Expiry and velocity still follow catalog lead days and velocity days. A daily job
         emails Inventory Managers once per lot or pack per kind.
       </p>
 
