@@ -106,6 +106,24 @@ export async function viewQmsBatchCoverLetterReport(id: string, preview: Window)
   await viewQmsGeneratedPdf(`/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}/pdf`, preview);
 }
 
+export async function viewQmsBatchIdGenerationReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/qms/batch-id-generation/${encodeURIComponent(id)}/pdf`, preview);
+}
+
+export async function viewQmsFileClosureCertificateReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(
+    `/api/v1/qms/file-closure-certificate/${encodeURIComponent(id)}/pdf`,
+    preview,
+  );
+}
+
+export async function viewQmsTestingConsumablesReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(
+    `/api/v1/qms/testing-consumables/${encodeURIComponent(id)}/pdf`,
+    preview,
+  );
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,

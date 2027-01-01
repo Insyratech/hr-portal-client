@@ -19,6 +19,12 @@ import { QmsExperimentPlanningPage } from '@/features/qms/qms-experiment-plannin
 import { EXPERIMENT_PLANNING_CODE } from '@/features/qms/qms-experiment-planning-types';
 import { QmsBatchCoverLetterPage } from '@/features/qms/qms-batch-cover-letter-page';
 import { BATCH_COVER_LETTER_CODE } from '@/features/qms/qms-batch-cover-letter-types';
+import { QmsBatchIdGenerationPage } from '@/features/qms/qms-batch-id-generation-page';
+import { BATCH_ID_GENERATION_CODE } from '@/features/qms/qms-batch-id-generation-types';
+import { QmsFileClosureCertificatePage } from '@/features/qms/qms-file-closure-certificate-page';
+import { FILE_CLOSURE_CERTIFICATE_CODE } from '@/features/qms/qms-file-closure-certificate-types';
+import { QmsTestingConsumablesPage } from '@/features/qms/qms-testing-consumables-page';
+import { TESTING_CONSUMABLES_CODE } from '@/features/qms/qms-testing-consumables-types';
 import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
 import { BMR_CODE } from '@/features/qms/qms-bmr-types';
 import {
@@ -121,6 +127,9 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (form.code === ASSAY_QC_CODE) return <QmsAssayQcPage form={form} />;
   if (form.code === EXPERIMENT_PLANNING_CODE) return <QmsExperimentPlanningPage form={form} />;
   if (form.code === BATCH_COVER_LETTER_CODE) return <QmsBatchCoverLetterPage form={form} />;
+  if (form.code === BATCH_ID_GENERATION_CODE) return <QmsBatchIdGenerationPage form={form} />;
+  if (form.code === FILE_CLOSURE_CERTIFICATE_CODE) return <QmsFileClosureCertificatePage form={form} />;
+  if (form.code === TESTING_CONSUMABLES_CODE) return <QmsTestingConsumablesPage form={form} />;
   if (isMemorandumForm(form.code)) return <QmsMemorandumForm form={form} />;
 
   if (

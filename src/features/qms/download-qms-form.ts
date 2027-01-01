@@ -89,6 +89,27 @@ export async function downloadQmsBatchCoverLetter(id: string, documentId: string
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
 }
 
+export async function downloadQmsBatchIdGeneration(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/batch-id-generation/${encodeURIComponent(id)}/pdf`,
+  );
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
+export async function downloadQmsFileClosureCertificate(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/file-closure-certificate/${encodeURIComponent(id)}/pdf`,
+  );
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
+export async function downloadQmsTestingConsumables(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/testing-consumables/${encodeURIComponent(id)}/pdf`,
+  );
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
 export async function downloadQmsFormRegister(scope?: {
   parentCode?: string;
   departmentId?: string;

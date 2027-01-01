@@ -95,6 +95,7 @@ export function InventoryPublicAddItemDialog({
   const [casNumber, setCasNumber] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [lotNumber, setLotNumber] = useState('');
+  const [labId, setLabId] = useState('');
   const [sizeLabel, setSizeLabel] = useState('');
   const [remainingQty, setRemainingQty] = useState('');
   const [unit, setUnit] = useState('ml');
@@ -130,6 +131,7 @@ export function InventoryPublicAddItemDialog({
     setCasNumber('');
     setCategoryId('');
     setLotNumber('');
+    setLabId('');
     setSizeLabel('');
     setRemainingQty('');
     setUnit(kitRole ? 'reactions' : packRole ? 'pack' : 'ml');
@@ -233,8 +235,8 @@ export function InventoryPublicAddItemDialog({
       setFormError('Enter the size.');
       return;
     }
-    if (!packRole && !lotNumber.trim()) {
-      setFormError('Enter the lot number.');
+    if (!packRole && !lotNumber.trim() && !labId.trim()) {
+      setFormError('Enter the lot number or the Lab ID.');
       return;
     }
     try {
@@ -249,6 +251,7 @@ export function InventoryPublicAddItemDialog({
           casNumber: lookupResult.found ? undefined : casNumber.trim(),
           categoryId: lookupResult.found ? undefined : categoryId,
           lotNumber: packRole ? undefined : lotNumber.trim(),
+          labId: packRole ? undefined : labId.trim() || undefined,
           remainingQty: qty,
           unit: kitRole ? 'reactions' : packRole ? 'pack' : unit,
           locationId,
@@ -463,15 +466,32 @@ export function InventoryPublicAddItemDialog({
                   />
                 </div>
               ) : (
-                <div>
-                  <Label htmlFor="add-item-lot">Lot number</Label>
-                  <Input
-                    id="add-item-lot"
-                    value={lotNumber}
-                    onChange={(event) => setLotNumber(event.target.value)}
-                    autoComplete="off"
-                  />
-                </div>
+                <>
+                  <div>
+                    <Label htmlFor="add-item-lot">Lot number</Label>
+                    <Input
+                      id="add-item-lot"
+                      value={lotNumber}
+                      onChange={(event) => setLotNumber(event.target.value)}
+                      maxLength={64}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="add-item-lab-id">Lab ID</Label>
+                    <Input
+                      id="add-item-lab-id"
+                      value={labId}
+                      onChange={(event) => setLabId(event.target.value)}
+                      maxLength={64}
+                      autoComplete="off"
+                    />
+                    <p className="mt-1 text-xs text-muted">
+                      Enter the lot number or the Lab ID. Leave Lab ID blank to assign the next system
+                      Lab ID. If this container already has a Lab ID written on it, type that Lab ID.
+                    </p>
+                  </div>
+                </>
               )}
               <div className={packRole || kitRole || lookupResult.found ? '' : 'grid grid-cols-[1fr_5.5rem] gap-2'}>
                 <div>

@@ -25,6 +25,24 @@ import type {
   BatchCoverLetterPayload,
   BatchCoverLetterRecord,
 } from '@/features/qms/qms-batch-cover-letter-types';
+import type {
+  BatchIdGenerationList,
+  BatchIdGenerationLookups,
+  BatchIdGenerationPayload,
+  BatchIdGenerationRecord,
+} from '@/features/qms/qms-batch-id-generation-types';
+import type {
+  FileClosureCertificateList,
+  FileClosureCertificateLookups,
+  FileClosureCertificatePayload,
+  FileClosureCertificateRecord,
+} from '@/features/qms/qms-file-closure-certificate-types';
+import type {
+  TestingConsumablesList,
+  TestingConsumablesLookups,
+  TestingConsumablesPayload,
+  TestingConsumablesRecord,
+} from '@/features/qms/qms-testing-consumables-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -4488,6 +4506,7 @@ export const api = createApi({
           casNumber?: string;
           categoryId?: string;
           lotNumber?: string;
+          labId?: string;
           remainingQty: number;
           unit?: string;
           locationId: string;
@@ -5220,6 +5239,126 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsBatchIdGenerationList: builder.query<ApiSuccess<BatchIdGenerationList>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-id-generation', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsBatchIdGenerationLookups: builder.query<ApiSuccess<BatchIdGenerationLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-id-generation/lookups', cache: 'no-store' }),
+    }),
+    getQmsBatchIdGeneration: builder.query<ApiSuccess<BatchIdGenerationRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/batch-id-generation/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsBatchIdGeneration: builder.mutation<ApiSuccess<BatchIdGenerationRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-id-generation', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsBatchIdGeneration: builder.mutation<
+      ApiSuccess<BatchIdGenerationRecord>,
+      { id: string; body: BatchIdGenerationPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/batch-id-generation/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsBatchIdGeneration: builder.mutation<
+      ApiSuccess<BatchIdGenerationRecord>,
+      { id: string; body: BatchIdGenerationPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/batch-id-generation/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    getQmsFileClosureCertificateList: builder.query<ApiSuccess<FileClosureCertificateList>, void>({
+      query: () => ({ url: '/api/v1/qms/file-closure-certificate', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsFileClosureCertificateLookups: builder.query<ApiSuccess<FileClosureCertificateLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/file-closure-certificate/lookups', cache: 'no-store' }),
+    }),
+    getQmsFileClosureCertificate: builder.query<ApiSuccess<FileClosureCertificateRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/file-closure-certificate/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsFileClosureCertificate: builder.mutation<ApiSuccess<FileClosureCertificateRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/file-closure-certificate', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsFileClosureCertificate: builder.mutation<
+      ApiSuccess<FileClosureCertificateRecord>,
+      { id: string; body: FileClosureCertificatePayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/file-closure-certificate/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsFileClosureCertificate: builder.mutation<
+      ApiSuccess<FileClosureCertificateRecord>,
+      { id: string; body: FileClosureCertificatePayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/file-closure-certificate/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    getQmsTestingConsumablesList: builder.query<ApiSuccess<TestingConsumablesList>, void>({
+      query: () => ({ url: '/api/v1/qms/testing-consumables', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsTestingConsumablesLookups: builder.query<ApiSuccess<TestingConsumablesLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/testing-consumables/lookups', cache: 'no-store' }),
+    }),
+    getQmsTestingConsumables: builder.query<ApiSuccess<TestingConsumablesRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/testing-consumables/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsTestingConsumables: builder.mutation<ApiSuccess<TestingConsumablesRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/testing-consumables', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsTestingConsumables: builder.mutation<
+      ApiSuccess<TestingConsumablesRecord>,
+      { id: string; body: TestingConsumablesPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/testing-consumables/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsTestingConsumables: builder.mutation<
+      ApiSuccess<TestingConsumablesRecord>,
+      { id: string; body: TestingConsumablesPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/testing-consumables/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -5895,6 +6034,24 @@ export const {
   useStartQmsBatchCoverLetterMutation,
   useSaveQmsBatchCoverLetterMutation,
   useCompleteQmsBatchCoverLetterMutation,
+  useGetQmsBatchIdGenerationListQuery,
+  useGetQmsBatchIdGenerationLookupsQuery,
+  useGetQmsBatchIdGenerationQuery,
+  useStartQmsBatchIdGenerationMutation,
+  useSaveQmsBatchIdGenerationMutation,
+  useCompleteQmsBatchIdGenerationMutation,
+  useGetQmsFileClosureCertificateListQuery,
+  useGetQmsFileClosureCertificateLookupsQuery,
+  useGetQmsFileClosureCertificateQuery,
+  useStartQmsFileClosureCertificateMutation,
+  useSaveQmsFileClosureCertificateMutation,
+  useCompleteQmsFileClosureCertificateMutation,
+  useGetQmsTestingConsumablesListQuery,
+  useGetQmsTestingConsumablesLookupsQuery,
+  useGetQmsTestingConsumablesQuery,
+  useStartQmsTestingConsumablesMutation,
+  useSaveQmsTestingConsumablesMutation,
+  useCompleteQmsTestingConsumablesMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
