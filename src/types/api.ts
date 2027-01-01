@@ -4582,6 +4582,7 @@ export type InventoryPublicPlasticIssueBatchResult = {
 
 export type InventoryAlertKind = 'expiry' | 'reorder' | 'velocity';
 export type InventoryAlertSubjectType = 'lot' | 'plastic_stock';
+export type InventoryAlertPriority = 'high' | 'low';
 
 export type InventoryAlert = {
   subjectType: InventoryAlertSubjectType;
@@ -4589,6 +4590,7 @@ export type InventoryAlert = {
   alertKind: InventoryAlertKind;
   catalogItemId: string;
   catalogItemName: string;
+  catalogNumber: string;
   categoryName: string;
   locationName: string;
   title: string;
@@ -4597,6 +4599,7 @@ export type InventoryAlert = {
   metricValue: number | null;
   unit: string;
   subjectCode: string;
+  priority: InventoryAlertPriority | null;
 };
 
 export type InventoryAlertLogEntry = InventoryAlert & {

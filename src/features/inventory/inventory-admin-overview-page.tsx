@@ -171,7 +171,17 @@ export function InventoryAdminOverviewPage() {
                       row.title
                     ),
                 },
+                {
+                  id: 'catalogNumber',
+                  header: 'Catalogue no.',
+                  cell: (row) => row.catalogNumber?.trim() || '—',
+                },
                 { id: 'code', header: 'Code', cell: (row) => row.subjectCode || '—' },
+                {
+                  id: 'priority',
+                  header: 'Priority',
+                  cell: (row) => (row.priority === 'high' ? 'High' : row.priority === 'low' ? 'Low' : '—'),
+                },
                 { id: 'detail', header: 'Detail', cell: (row) => row.detail },
               ]}
               rows={dashboard.activeAlerts.map((row) => ({
