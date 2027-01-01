@@ -49,6 +49,12 @@ import type {
   PgxExtractionPayload,
   PgxExtractionRecord,
 } from '@/features/qms/qms-pgx-extraction-types';
+import type {
+  PgxManualExtractionList,
+  PgxManualExtractionLookups,
+  PgxManualExtractionPayload,
+  PgxManualExtractionRecord,
+} from '@/features/qms/qms-pgx-manual-extraction-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -5405,6 +5411,78 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsPgxManualExtractionList: builder.query<ApiSuccess<PgxManualExtractionList>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-manual-extraction', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsPgxManualExtractionLookups: builder.query<ApiSuccess<PgxManualExtractionLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-manual-extraction/lookups', cache: 'no-store' }),
+    }),
+    getQmsPgxManualExtraction: builder.query<ApiSuccess<PgxManualExtractionRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsPgxManualExtraction: builder.mutation<ApiSuccess<PgxManualExtractionRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-manual-extraction', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsPgxManualExtraction: builder.mutation<
+      ApiSuccess<PgxManualExtractionRecord>,
+      { id: string; body: PgxManualExtractionPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    createQmsPgxManualGelImageUpload: builder.mutation<
+      ApiSuccess<{
+        objectId: string;
+        uploadUrl: string;
+        requiredHeaders: Record<string, string>;
+        expiresAt: string;
+      }>,
+      { id: string; fileName: string; contentType: string; sizeBytes: number }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}/gel-image/upload-url`,
+        method: 'POST',
+        body,
+      }),
+    }),
+    completeQmsPgxManualGelImage: builder.mutation<
+      ApiSuccess<PgxManualExtractionRecord>,
+      { id: string; objectId: string }
+    >({
+      query: ({ id, objectId }) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}/gel-image/${encodeURIComponent(objectId)}/complete`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    deleteQmsPgxManualGelImage: builder.mutation<ApiSuccess<PgxManualExtractionRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}/gel-image`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsPgxManualExtraction: builder.mutation<
+      ApiSuccess<PgxManualExtractionRecord>,
+      { id: string; body: PgxManualExtractionPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -6104,6 +6182,15 @@ export const {
   useStartQmsPgxExtractionMutation,
   useSaveQmsPgxExtractionMutation,
   useCompleteQmsPgxExtractionMutation,
+  useGetQmsPgxManualExtractionListQuery,
+  useGetQmsPgxManualExtractionLookupsQuery,
+  useGetQmsPgxManualExtractionQuery,
+  useStartQmsPgxManualExtractionMutation,
+  useSaveQmsPgxManualExtractionMutation,
+  useCreateQmsPgxManualGelImageUploadMutation,
+  useCompleteQmsPgxManualGelImageMutation,
+  useDeleteQmsPgxManualGelImageMutation,
+  useCompleteQmsPgxManualExtractionMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,

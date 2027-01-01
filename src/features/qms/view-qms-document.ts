@@ -128,6 +128,13 @@ export async function viewQmsPgxExtractionReport(id: string, preview: Window): P
   await viewQmsGeneratedPdf(`/api/v1/qms/pgx-extraction/${encodeURIComponent(id)}/pdf`, preview);
 }
 
+export async function viewQmsPgxManualExtractionReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(
+    `/api/v1/qms/pgx-manual-extraction/${encodeURIComponent(id)}/pdf`,
+    preview,
+  );
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,
