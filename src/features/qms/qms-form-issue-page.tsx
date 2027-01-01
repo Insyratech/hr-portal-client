@@ -25,6 +25,8 @@ import { QmsFileClosureCertificatePage } from '@/features/qms/qms-file-closure-c
 import { FILE_CLOSURE_CERTIFICATE_CODE } from '@/features/qms/qms-file-closure-certificate-types';
 import { QmsTestingConsumablesPage } from '@/features/qms/qms-testing-consumables-page';
 import { TESTING_CONSUMABLES_CODE } from '@/features/qms/qms-testing-consumables-types';
+import { QmsPgxExtractionPage } from '@/features/qms/qms-pgx-extraction-page';
+import { PGX_EXTRACTION_CODE } from '@/features/qms/qms-pgx-extraction-types';
 import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
 import { BMR_CODE } from '@/features/qms/qms-bmr-types';
 import {
@@ -130,6 +132,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (form.code === BATCH_ID_GENERATION_CODE) return <QmsBatchIdGenerationPage form={form} />;
   if (form.code === FILE_CLOSURE_CERTIFICATE_CODE) return <QmsFileClosureCertificatePage form={form} />;
   if (form.code === TESTING_CONSUMABLES_CODE) return <QmsTestingConsumablesPage form={form} />;
+  if (form.code === PGX_EXTRACTION_CODE) return <QmsPgxExtractionPage form={form} />;
   if (isMemorandumForm(form.code)) return <QmsMemorandumForm form={form} />;
 
   if (

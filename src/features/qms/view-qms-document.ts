@@ -124,6 +124,10 @@ export async function viewQmsTestingConsumablesReport(id: string, preview: Windo
   );
 }
 
+export async function viewQmsPgxExtractionReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/qms/pgx-extraction/${encodeURIComponent(id)}/pdf`, preview);
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,

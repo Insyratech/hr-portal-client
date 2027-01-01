@@ -43,6 +43,12 @@ import type {
   TestingConsumablesPayload,
   TestingConsumablesRecord,
 } from '@/features/qms/qms-testing-consumables-types';
+import type {
+  PgxExtractionList,
+  PgxExtractionLookups,
+  PgxExtractionPayload,
+  PgxExtractionRecord,
+} from '@/features/qms/qms-pgx-extraction-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -5359,6 +5365,46 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsPgxExtractionList: builder.query<ApiSuccess<PgxExtractionList>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-extraction', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsPgxExtractionLookups: builder.query<ApiSuccess<PgxExtractionLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-extraction/lookups', cache: 'no-store' }),
+    }),
+    getQmsPgxExtraction: builder.query<ApiSuccess<PgxExtractionRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/pgx-extraction/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsPgxExtraction: builder.mutation<ApiSuccess<PgxExtractionRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/pgx-extraction', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsPgxExtraction: builder.mutation<
+      ApiSuccess<PgxExtractionRecord>,
+      { id: string; body: PgxExtractionPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/pgx-extraction/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsPgxExtraction: builder.mutation<
+      ApiSuccess<PgxExtractionRecord>,
+      { id: string; body: PgxExtractionPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/pgx-extraction/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -6052,6 +6098,12 @@ export const {
   useStartQmsTestingConsumablesMutation,
   useSaveQmsTestingConsumablesMutation,
   useCompleteQmsTestingConsumablesMutation,
+  useGetQmsPgxExtractionListQuery,
+  useGetQmsPgxExtractionLookupsQuery,
+  useGetQmsPgxExtractionQuery,
+  useStartQmsPgxExtractionMutation,
+  useSaveQmsPgxExtractionMutation,
+  useCompleteQmsPgxExtractionMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
