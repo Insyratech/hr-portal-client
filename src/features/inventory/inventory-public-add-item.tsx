@@ -21,6 +21,7 @@ import {
 import type {
   InventoryEmployeeOption,
   InventoryPublicAddItemLookup,
+  InventoryPublicAddItemLookupMatch,
   InventoryPublicAddItemResult,
   InventoryUserAddedRole,
 } from '@/types/api';
@@ -42,6 +43,21 @@ function isKitCategory(code: string, name: string): boolean {
   const normalizedCode = code.trim().toUpperCase();
   const normalizedName = name.trim().toLowerCase();
   return normalizedCode === 'KITS' || normalizedCode === 'KIT' || normalizedName === 'kits' || normalizedName === 'kit';
+}
+
+function lookupFromMatch(match: InventoryPublicAddItemLookupMatch): InventoryPublicAddItemLookup {
+  return {
+    found: true,
+    catalogItemId: match.catalogItemId,
+    name: match.name,
+    catalogNumber: match.catalogNumber,
+    casNumber: match.casNumber,
+    unit: match.unit,
+    categoryId: match.categoryId,
+    categoryName: match.categoryName,
+    deductionMode: match.deductionMode,
+    matches: [match],
+  };
 }
 
 export function InventoryPublicAddItemDialog({
@@ -71,8 +87,10 @@ export function InventoryPublicAddItemDialog({
   const [lookup, { isFetching: lookingUp }] = useLazyLookupInventoryPublicAddItemQuery();
   const [createItem, { isLoading: saving }] = useCreateInventoryPublicAddItemMutation();
 
+  const [hasCatalogue, setHasCatalogue] = useState<'yes' | 'no' | ''>('');
   const [catalogNumber, setCatalogNumber] = useState('');
   const [lookupResult, setLookupResult] = useState<InventoryPublicAddItemLookup | null>(null);
+  const [nameMatches, setNameMatches] = useState<InventoryPublicAddItemLookupMatch[]>([]);
   const [name, setName] = useState('');
   const [casNumber, setCasNumber] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -92,6 +110,7 @@ export function InventoryPublicAddItemDialog({
     lookupResult?.deductionMode === 'box' ||
     selectedCategory?.deductionMode === 'box';
   const kitRole = role === 'kit';
+  const detailsReady = Boolean(lookupResult) && nameMatches.length === 0;
 
   const categories = useMemo(() => {
     const rows = options?.categories ?? [];
@@ -103,8 +122,10 @@ export function InventoryPublicAddItemDialog({
 
   useEffect(() => {
     if (!open) return;
+    setHasCatalogue('');
     setCatalogNumber('');
     setLookupResult(null);
+    setNameMatches([]);
     setName('');
     setCasNumber('');
     setCategoryId('');
@@ -117,30 +138,63 @@ export function InventoryPublicAddItemDialog({
     setFormError(null);
   }, [employeeId, open, role]);
 
+  function applyLookup(result: InventoryPublicAddItemLookup, searchedName: string) {
+    setNameMatches([]);
+    if (!result.found && result.matches.length > 1) {
+      setLookupResult(null);
+      setNameMatches(result.matches);
+      setName(searchedName);
+      return;
+    }
+    setLookupResult(result);
+    if (result.found) {
+      setName(result.name);
+      setCasNumber(result.casNumber);
+      setCategoryId(result.categoryId ?? '');
+      setCatalogNumber(result.catalogNumber);
+      setUnit(kitRole ? 'reactions' : result.unit || (packRole ? 'pack' : 'ml'));
+      return;
+    }
+    setName(searchedName);
+    setCasNumber('');
+    setCategoryId(kitRole ? (categories[0]?.id ?? '') : '');
+    setUnit(kitRole ? 'reactions' : packRole ? 'pack' : 'ml');
+  }
+
   async function onLookup() {
     setFormError(null);
-    const number = catalogNumber.trim();
-    if (!number) {
-      setFormError('Enter the catalogue number.');
+    if (hasCatalogue === 'yes') {
+      const number = catalogNumber.trim();
+      if (!number) {
+        setFormError('Enter the catalogue number.');
+        return;
+      }
+      try {
+        const result = await lookup({ token, catalogNumber: number }).unwrap();
+        applyLookup(result.data, '');
+      } catch (cause) {
+        setLookupResult(null);
+        setNameMatches([]);
+        setFormError(apiErrorMessage(cause, 'Unable to look up the catalogue number.'));
+      }
+      return;
+    }
+    if (hasCatalogue !== 'no') {
+      setFormError('Say whether this item has a catalogue number.');
+      return;
+    }
+    const itemName = name.trim();
+    if (!itemName) {
+      setFormError('Enter the item name.');
       return;
     }
     try {
-      const result = await lookup({ token, catalogNumber: number }).unwrap();
-      setLookupResult(result.data);
-      if (result.data.found) {
-        setName(result.data.name);
-        setCasNumber(result.data.casNumber);
-        setCategoryId(result.data.categoryId ?? '');
-        setUnit(kitRole ? 'reactions' : result.data.unit || (packRole ? 'pack' : 'ml'));
-      } else {
-        setName('');
-        setCasNumber('');
-        setCategoryId(kitRole ? (categories[0]?.id ?? '') : '');
-        setUnit(kitRole ? 'reactions' : packRole ? 'pack' : 'ml');
-      }
+      const result = await lookup({ token, name: itemName }).unwrap();
+      applyLookup(result.data, itemName);
     } catch (cause) {
       setLookupResult(null);
-      setFormError(apiErrorMessage(cause, 'Unable to look up the catalogue number.'));
+      setNameMatches([]);
+      setFormError(apiErrorMessage(cause, 'Unable to look up the item name.'));
     }
   }
 
@@ -150,8 +204,10 @@ export function InventoryPublicAddItemDialog({
       setFormError('Select your name.');
       return;
     }
-    if (!lookupResult) {
-      setFormError('Look up the catalogue number first.');
+    if (!detailsReady || !lookupResult) {
+      setFormError(
+        hasCatalogue === 'no' ? 'Look up the item name first.' : 'Look up the catalogue number first.',
+      );
       return;
     }
     const qty = Number(remainingQty);
@@ -187,7 +243,8 @@ export function InventoryPublicAddItemDialog({
         body: {
           employeeId: selectedEmployeeId,
           role,
-          catalogNumber: catalogNumber.trim(),
+          catalogItemId: lookupResult.found ? lookupResult.catalogItemId ?? undefined : undefined,
+          catalogNumber: hasCatalogue === 'yes' ? catalogNumber.trim() : lookupResult.catalogNumber,
           name: lookupResult.found ? undefined : name.trim(),
           casNumber: lookupResult.found ? undefined : casNumber.trim(),
           categoryId: lookupResult.found ? undefined : categoryId,
@@ -212,8 +269,8 @@ export function InventoryPublicAddItemDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogTitle>{ROLE_TITLES[role]}</DialogTitle>
         <DialogDescription>
-          Enter the catalogue number. If it is already in the catalog, the name is filled in. If it is
-          new, add the item details.
+          First say whether this item has a catalogue number. Lab-made reagents, primers, and DNA
+          samples often have none. Search by catalogue number or by item name, then add the stock.
         </DialogDescription>
 
         {isLoading ? <p className="text-sm text-muted">Loading…</p> : null}
@@ -242,45 +299,129 @@ export function InventoryPublicAddItemDialog({
           ) : null}
 
           <div>
-            <Label htmlFor="add-item-catalog-number">Catalogue number</Label>
-            <div className="flex gap-2">
-              <Input
-                id="add-item-catalog-number"
-                value={catalogNumber}
-                onChange={(event) => {
-                  setCatalogNumber(event.target.value);
+            <Label>Does this item have a catalogue number?</Label>
+            <div className="mt-1 flex gap-2">
+              <Button
+                type="button"
+                variant={hasCatalogue === 'yes' ? 'primary' : 'outline'}
+                onClick={() => {
+                  setHasCatalogue('yes');
                   setLookupResult(null);
+                  setNameMatches([]);
+                  setName('');
+                  setFormError(null);
                 }}
-                autoComplete="off"
-              />
-              <Button type="button" variant="outline" disabled={lookingUp} onClick={() => void onLookup()}>
-                {lookingUp ? 'Looking…' : 'Find'}
+              >
+                Yes
+              </Button>
+              <Button
+                type="button"
+                variant={hasCatalogue === 'no' ? 'primary' : 'outline'}
+                onClick={() => {
+                  setHasCatalogue('no');
+                  setCatalogNumber('');
+                  setLookupResult(null);
+                  setNameMatches([]);
+                  setFormError(null);
+                }}
+              >
+                No
               </Button>
             </div>
           </div>
+
+          {hasCatalogue === 'yes' ? (
+            <div>
+              <Label htmlFor="add-item-catalog-number">Catalogue number</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="add-item-catalog-number"
+                  value={catalogNumber}
+                  onChange={(event) => {
+                    setCatalogNumber(event.target.value);
+                    setLookupResult(null);
+                    setNameMatches([]);
+                  }}
+                  autoComplete="off"
+                />
+                <Button type="button" variant="outline" disabled={lookingUp} onClick={() => void onLookup()}>
+                  {lookingUp ? 'Looking…' : 'Find'}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {hasCatalogue === 'no' ? (
+            <div>
+              <Label htmlFor="add-item-search-name">Item name</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="add-item-search-name"
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setLookupResult(null);
+                    setNameMatches([]);
+                  }}
+                  autoComplete="off"
+                />
+                <Button type="button" variant="outline" disabled={lookingUp} onClick={() => void onLookup()}>
+                  {lookingUp ? 'Looking…' : 'Find'}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {nameMatches.length > 1 ? (
+            <div className="space-y-2">
+              <p className="text-sm">More than one catalog item has this name. Choose the matching item.</p>
+              {nameMatches.map((match) => (
+                <button
+                  key={match.catalogItemId}
+                  type="button"
+                  className="block w-full rounded border border-border px-3 py-2 text-left text-sm"
+                  onClick={() => applyLookup(lookupFromMatch(match), match.name)}
+                >
+                  <span className="font-medium">{match.name}</span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {[match.categoryName, match.catalogNumber || 'No catalogue number', match.unit]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {lookupResult?.found ? (
             <div className="rounded border border-border px-3 py-2 text-sm">
               <p className="font-medium">{lookupResult.name}</p>
               <p className="text-xs text-muted">
-                {[lookupResult.categoryName, lookupResult.casNumber, lookupResult.unit]
+                {[
+                  lookupResult.categoryName,
+                  lookupResult.catalogNumber || 'No catalogue number',
+                  lookupResult.casNumber,
+                  lookupResult.unit,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>
             </div>
           ) : null}
 
-          {lookupResult && !lookupResult.found ? (
+          {detailsReady && lookupResult && !lookupResult.found ? (
             <>
-              <div>
-                <Label htmlFor="add-item-name">Item name</Label>
-                <Input
-                  id="add-item-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
+              {hasCatalogue === 'yes' ? (
+                <div>
+                  <Label htmlFor="add-item-name">Item name</Label>
+                  <Input
+                    id="add-item-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+              ) : null}
               <div>
                 <Label htmlFor="add-item-cas">CAS number</Label>
                 <Input
@@ -309,7 +450,7 @@ export function InventoryPublicAddItemDialog({
             </>
           ) : null}
 
-          {lookupResult ? (
+          {detailsReady && lookupResult ? (
             <>
               {packRole ? (
                 <div>
@@ -390,7 +531,7 @@ export function InventoryPublicAddItemDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="button" disabled={saving || !lookupResult} onClick={() => void onSave()}>
+            <Button type="button" disabled={saving || !detailsReady} onClick={() => void onSave()}>
               {saving ? 'Saving…' : 'Save item'}
             </Button>
           </div>

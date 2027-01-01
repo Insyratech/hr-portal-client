@@ -4810,6 +4810,17 @@ export type InventoryPublicAddItemOptions = {
   locations: Array<{ id: string; name: string; code: string }>;
 };
 
+export type InventoryPublicAddItemLookupMatch = {
+  catalogItemId: string;
+  name: string;
+  catalogNumber: string;
+  casNumber: string;
+  unit: string;
+  categoryId: string;
+  categoryName: string;
+  deductionMode: 'measured' | 'box';
+};
+
 export type InventoryPublicAddItemLookup = {
   found: boolean;
   catalogItemId: string | null;
@@ -4820,6 +4831,7 @@ export type InventoryPublicAddItemLookup = {
   categoryId: string | null;
   categoryName: string;
   deductionMode: 'measured' | 'box' | null;
+  matches: InventoryPublicAddItemLookupMatch[];
 };
 
 export type InventoryPublicAddItemResult = {

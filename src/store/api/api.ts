@@ -4449,10 +4449,14 @@ export const api = createApi({
     }),
     lookupInventoryPublicAddItem: builder.query<
       ApiSuccess<InventoryPublicAddItemLookup>,
-      { token: string; catalogNumber: string }
+      { token: string; catalogNumber?: string; name?: string }
     >({
-      query: ({ token, catalogNumber }) =>
-        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item/lookup?catalogNumber=${encodeURIComponent(catalogNumber)}`,
+      query: ({ token, catalogNumber, name }) => {
+        const params = new URLSearchParams();
+        if (catalogNumber?.trim()) params.set('catalogNumber', catalogNumber.trim());
+        if (name?.trim()) params.set('name', name.trim());
+        return `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item/lookup?${params.toString()}`;
+      },
     }),
     createInventoryPublicAddItem: builder.mutation<
       ApiSuccess<InventoryPublicAddItemResult>,
@@ -4461,7 +4465,8 @@ export const api = createApi({
         body: {
           employeeId: string;
           role: string;
-          catalogNumber: string;
+          catalogItemId?: string;
+          catalogNumber?: string;
           name?: string;
           casNumber?: string;
           categoryId?: string;

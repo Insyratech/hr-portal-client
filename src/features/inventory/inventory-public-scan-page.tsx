@@ -1398,7 +1398,7 @@ function LabScanCard({
 
   const { data: recipesData, isFetching: loadingRecipes } = useGetInventoryPublicLabRecipesQuery(
     activityId,
-    { skip: !activityId || isGel || isManual, refetchOnMountOrArgChange: true },
+    { skip: !activityId || isGel || isManual || isPcr, refetchOnMountOrArgChange: true },
   );
   const recipes = recipesData?.data ?? [];
   const { data: gelChartData, isFetching: loadingGel } = useGetInventoryPublicLabGelChartQuery(
@@ -1437,12 +1437,7 @@ function LabScanCard({
   const selectedKit = insideKits.find((kit) => kit.lotId === kitLotId) ?? null;
   const kitReactionsNumber = Number(kitReactions);
   const pcrStock = pcrStockData?.data;
-  const selectedPcrRecipe = pcrStock?.recipes.find((row) => row.id === recipeId) ?? null;
-  const masterMixItems = (pcrStock?.masterMixItems ?? []).filter(
-    (item) =>
-      item.vials.length > 0 &&
-      (selectedPcrRecipe?.catalogItemId ? item.id === selectedPcrRecipe.catalogItemId : true),
-  );
+  const masterMixItems = (pcrStock?.masterMixItems ?? []).filter((item) => item.vials.length > 0);
   const masterMixVials = [
     ...masterMixItems
       .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
@@ -1452,6 +1447,7 @@ function LabScanCard({
       .filter(
         (vial) =>
           vial.userAdded &&
+          (!masterMixCatalogItemId || vial.catalogItemId === masterMixCatalogItemId) &&
           !masterMixItems
             .filter((item) => !masterMixCatalogItemId || item.id === masterMixCatalogItemId)
             .some((item) => item.vials.some((row) => row.lotId === vial.lotId)),
@@ -1509,20 +1505,10 @@ function LabScanCard({
   }, [activityId]);
 
   useEffect(() => {
-    if (!isPcr || !selectedRecipe || pcrTestingEnabled) return;
-    const defaultVol =
-      selectedRecipe.finalVolumeValue != null
-        ? selectedRecipe.finalVolumeValue
-        : selectedRecipe.components[0]?.quantityValue != null
-          ? selectedRecipe.components[0].quantityValue
-          : 10;
-    setMasterMixVolume(String(defaultVol));
-    setMasterMixUnit(
-      asManualUnit(
-        selectedRecipe.finalVolumeUnit || selectedRecipe.components[0]?.quantityUnit || 'ul',
-      ),
-    );
-  }, [isPcr, selectedRecipe, pcrTestingEnabled]);
+    if (!isPcr || pcrTestingEnabled) return;
+    setMasterMixVolume('10');
+    setMasterMixUnit('ul');
+  }, [isPcr, pcrTestingEnabled]);
 
   useEffect(() => {
     if (!isPcr || !pcrTestingEnabled) return;
@@ -1799,12 +1785,8 @@ function LabScanCard({
         setError('Select a testing type.');
         return;
       }
-      if (!recipeId) {
-        setError('Select a master mix.');
-        return;
-      }
-      if (!selectedPcrRecipe?.catalogItemId && !masterMixCatalogItemId) {
-        setError('Select the catalog item for this master mix.');
+      if (!masterMixCatalogItemId) {
+        setError('Select the master mix item.');
         return;
       }
       if (!masterMixLotId) {
@@ -1877,11 +1859,11 @@ function LabScanCard({
           body: {
             employeeId,
             activityId,
-            recipeId,
+            recipeId: null,
             quantityMultiplier: multiplier,
             masterMixVolumePerReaction: mmVol,
             masterMixUnit,
-            masterMixCatalogItemId: masterMixCatalogItemId || selectedPcrRecipe?.catalogItemId,
+            masterMixCatalogItemId,
             masterMixLotId,
             pcrTestingTypeId: pcrTestingEnabled ? pcrTestingTypeId : null,
             nfwUsed: nfwUsed === 'yes',
@@ -2366,50 +2348,26 @@ function LabScanCard({
                 />
               </div>
               <div>
-                <Label htmlFor="lab-pcr-master-mix">Master mix recipe</Label>
+                <Label htmlFor="lab-pcr-master-item">Master mix item</Label>
                 <InventorySearchSelect
-                  id="lab-pcr-master-mix"
-                  label="Master mix recipe"
-                  value={recipeId}
+                  id="lab-pcr-master-item"
+                  label="Master mix item"
+                  value={masterMixCatalogItemId}
                   onChange={(value) => {
-                    setRecipeId(value);
-                    const linked = pcrStock?.recipes.find((row) => row.id === value);
-                    setMasterMixCatalogItemId(linked?.catalogItemId ?? '');
+                    setMasterMixCatalogItemId(value);
                     setMasterMixLotId('');
                   }}
-                  disabled={loadingRecipes}
-                  emptyLabel={loadingRecipes ? 'Loading…' : 'Select master mix'}
-                  searchPlaceholder="Search master mix, ingredient, or volume…"
-                  options={recipes.map((recipe) => recipeSearchOption(recipe, true))}
+                  disabled={loadingPcrStock}
+                  emptyLabel={loadingPcrStock ? 'Loading…' : 'Select master mix item'}
+                  searchPlaceholder="Search master mix or polymerase…"
+                  options={masterMixItems.map((item) => ({
+                    value: item.id,
+                    name: item.name,
+                    label: `${item.name} · ${item.vials.length} vial(s)`,
+                    searchTerms: [item.name],
+                  }))}
                 />
               </div>
-              {recipeId && !selectedPcrRecipe?.catalogItemId ? (
-                <div>
-                  <Label htmlFor="lab-pcr-master-item">Master mix stock item</Label>
-                  <InventorySearchSelect
-                    id="lab-pcr-master-item"
-                    label="Master mix stock item"
-                    value={masterMixCatalogItemId}
-                    onChange={(value) => {
-                      setMasterMixCatalogItemId(value);
-                      setMasterMixLotId('');
-                    }}
-                    disabled={loadingPcrStock}
-                    emptyLabel={loadingPcrStock ? 'Loading…' : 'Select stock item'}
-                    searchPlaceholder="Search master mix or polymerase…"
-                    options={masterMixItems.map((item) => ({
-                      value: item.id,
-                      name: item.name,
-                      label: `${item.name} · ${item.vials.length} vial(s)`,
-                      searchTerms: [item.name],
-                    }))}
-                  />
-                  <p className="mt-1 text-xs text-muted">
-                    This master mix is not linked to a catalog item yet. Choose the stock item that
-                    was used.
-                  </p>
-                </div>
-              ) : null}
               <div>
                 <Label htmlFor="lab-pcr-master-vial">Master mix vial</Label>
                 <InventorySearchSelect
@@ -2421,7 +2379,7 @@ function LabScanCard({
                     const vial = masterMixVials.find((row) => row.lotId === value);
                     if (vial) setMasterMixCatalogItemId(vial.catalogItemId);
                   }}
-                  disabled={loadingPcrStock || !recipeId}
+                  disabled={loadingPcrStock || !masterMixCatalogItemId}
                   emptyLabel={
                     loadingPcrStock
                       ? 'Loading…'
@@ -2992,7 +2950,10 @@ function LabScanCard({
                   : allowsKit && usingKit === 'yes'
                     ? !kitLotId || !Number.isFinite(kitReactionsNumber) || kitReactionsNumber <= 0
                     : isPcr
-                      ? !recipeId || !multiplierOk || (pcrTestingEnabled && !pcrTestingTypeId)
+                      ? !masterMixCatalogItemId ||
+                        !masterMixLotId ||
+                        !multiplierOk ||
+                        (pcrTestingEnabled && !pcrTestingTypeId)
                       : isGel
                         ? !gelSelectionOk
                         : !recipeId)
