@@ -53,9 +53,12 @@ function QmsFormsBody() {
   const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
   const [exporting, setExporting] = useState(false);
   const uploadDocumentId = searchParams.get('uploadDocument') || undefined;
-  const [selectedTables, setSelectedTables] = useState<QmsTableId[]>(() =>
-    uploadDocumentId ? ['forms', 'documents', 'uploaded'] : ['forms', 'documents'],
-  );
+  const [selectedTables, setSelectedTables] = useState<QmsTableId[]>([
+    'forms',
+    'documents',
+    'uploaded',
+    'master',
+  ]);
   const [previousUploadDocumentId, setPreviousUploadDocumentId] = useState(uploadDocumentId);
   if (uploadDocumentId !== previousUploadDocumentId) {
     setPreviousUploadDocumentId(uploadDocumentId);
@@ -125,9 +128,9 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Choose a department and unit, then open the form or document you need. Form document IDs are
-        assigned on download. Policy document IDs stay the same until the version changes. The master
-        register records who downloaded each copy.
+        Choose a unit you can access, then download the form, upload the signed copy, and review that
+        unit’s registers. Form document IDs are assigned on download. Policy document IDs stay the
+        same until the version changes.
       </p>
 
       <div className="mb-6 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">

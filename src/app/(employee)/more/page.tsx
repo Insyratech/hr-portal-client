@@ -7,7 +7,7 @@ import {
   isPayslipPlaygroundViewer,
   PAYSLIP_PLAYGROUND_PATH,
 } from '@/features/payroll/playground-access';
-import { useQmsAccess } from '@/features/qms/use-qms-access';
+import { useQmsNavItems } from '@/features/qms/use-qms-access';
 import { cn } from '@/lib/utils';
 import { useGetMeQuery } from '@/store/api/api';
 
@@ -28,7 +28,7 @@ const MORE_LINKS: readonly { href: string; label: string; icon: IconName }[] = [
 
 export default function MorePage() {
   const { data: me } = useGetMeQuery();
-  const { hasPortalAccess } = useQmsAccess();
+  const qmsItems = useQmsNavItems();
   const showPlayground = isPayslipPlaygroundViewer(me?.data?.fullName);
 
   const links = MORE_LINKS.flatMap((item) => {
@@ -42,11 +42,8 @@ export default function MorePage() {
         },
       ];
     }
-    if (item.href === '/policies' && hasPortalAccess) {
-      return [
-        item,
-        { href: '/qms', label: 'QMS documents', icon: 'file' as const },
-      ];
+    if (item.href === '/policies' && qmsItems.length > 0) {
+      return [item, ...qmsItems];
     }
     return [item];
   });

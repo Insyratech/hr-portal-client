@@ -6,12 +6,7 @@ import {
   type FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
 import { clientEnv } from '@/lib/env';
-import type {
-  BmrInitialData,
-  BmrList,
-  BmrQcData,
-  BmrRecord,
-} from '@/features/qms/qms-bmr-types';
+import type { BmrInitialData, BmrList, BmrQcData, BmrRecord } from '@/features/qms/qms-bmr-types';
 import type { AssayQcList, AssayQcLookups, AssayQcRecord } from '@/features/qms/qms-assay-qc-types';
 import type {
   ExperimentPlanningList,
@@ -158,6 +153,8 @@ import type {
   InventoryAuthorization,
   InventoryEmployeeOption,
   InventoryLot,
+  InventoryMasterMixLot,
+  InventoryMasterMixLotDetail,
   InventoryLotDocument,
   InventoryLotDocumentPdf,
   InventoryPublicKit,
@@ -352,7 +349,8 @@ const rawBaseQuery = fetchBaseQuery({
   baseUrl: clientEnv.apiUrl,
   prepareHeaders: (headers, { getState }) => {
     const token =
-      (getState() as { auth: { accessToken: string | null } }).auth.accessToken ?? readHrAccessToken();
+      (getState() as { auth: { accessToken: string | null } }).auth.accessToken ??
+      readHrAccessToken();
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
@@ -472,6 +470,7 @@ export const api = createApi({
     'InventoryCatalog',
     'InventoryAuthorizations',
     'InventoryLots',
+    'InventoryMasterMix',
     'InventoryPreLots',
     'InventoryUserAdded',
     'InventoryDistilledWater',
@@ -508,7 +507,10 @@ export const api = createApi({
         body,
       }),
     }),
-    getEmployees: builder.query<ApiSuccess<Employee[]>, { q?: string; status?: 'active' | 'inactive' } | void>({
+    getEmployees: builder.query<
+      ApiSuccess<Employee[]>,
+      { q?: string; status?: 'active' | 'inactive' } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/employees',
         params:
@@ -560,16 +562,17 @@ export const api = createApi({
       query: ({ id, body }) => ({ url: `/api/v1/employees/${id}`, method: 'PATCH', body }),
       invalidatesTags: ['Employees', 'Designations', 'Notifications'],
     }),
-    updateEmployeeRoles: builder.mutation<
-      ApiSuccess<Employee>,
-      { id: string; roleIds: string[] }
-    >({
+    updateEmployeeRoles: builder.mutation<ApiSuccess<Employee>, { id: string; roleIds: string[] }>({
       query: ({ id, roleIds }) => ({
         url: `/api/v1/employees/${id}/roles`,
         method: 'PATCH',
         body: { roleIds },
       }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Employees', id }, 'Employees', 'Notifications'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Employees', id },
+        'Employees',
+        'Notifications',
+      ],
     }),
     updateEmployeeCompany: builder.mutation<
       ApiSuccess<Employee>,
@@ -580,7 +583,11 @@ export const api = createApi({
         method: 'PATCH',
         body: { companyId },
       }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Employees', id }, 'Employees', 'Notifications'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Employees', id },
+        'Employees',
+        'Notifications',
+      ],
     }),
     deactivateEmployee: builder.mutation<ApiSuccess<Employee>, string>({
       query: (id) => ({ url: `/api/v1/employees/${id}/deactivate`, method: 'POST' }),
@@ -606,7 +613,11 @@ export const api = createApi({
       ApiSuccess<Compensation>,
       { id: string; body: Record<string, number | string> }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/employees/${id}/compensation`, method: 'PUT', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/employees/${id}/compensation`,
+        method: 'PUT',
+        body,
+      }),
       invalidatesTags: (_result, _error, { id }) => [{ type: 'Payroll', id }],
     }),
     saveEmployeePayment: builder.mutation<
@@ -617,7 +628,10 @@ export const api = createApi({
       }
     >({
       query: ({ id, body }) => ({ url: `/api/v1/employees/${id}/payment`, method: 'PUT', body }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Payroll', id }, 'DirectoryEditRequests'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Payroll', id },
+        'DirectoryEditRequests',
+      ],
     }),
     getDirectoryEditRequests: builder.query<
       ApiSuccess<DirectoryEditRequest[]>,
@@ -629,7 +643,10 @@ export const api = createApi({
       }),
       providesTags: ['DirectoryEditRequests'],
     }),
-    getDirectoryEditRequestForEmployee: builder.query<ApiSuccess<DirectoryEditRequestForEmployee>, string>({
+    getDirectoryEditRequestForEmployee: builder.query<
+      ApiSuccess<DirectoryEditRequestForEmployee>,
+      string
+    >({
       query: (employeeId) => `/api/v1/directory-edit-requests/for-employee/${employeeId}`,
       providesTags: (_result, _error, employeeId) => [
         'DirectoryEditRequests',
@@ -684,12 +701,18 @@ export const api = createApi({
       query: ({ id, body }) => ({ url: `/api/v1/employees/${id}/work-week`, method: 'PUT', body }),
       invalidatesTags: (_result, _error, { id }) => [{ type: 'WorkWeeks', id }, 'MySchedule'],
     }),
-    deleteEmployeeWorkWeek: builder.mutation<ApiSuccess<{ id: string }>, { employeeId: string; weekId: string }>({
+    deleteEmployeeWorkWeek: builder.mutation<
+      ApiSuccess<{ id: string }>,
+      { employeeId: string; weekId: string }
+    >({
       query: ({ employeeId, weekId }) => ({
         url: `/api/v1/employees/${employeeId}/work-week/${weekId}`,
         method: 'DELETE',
       }),
-      invalidatesTags: (_result, _error, { employeeId }) => [{ type: 'WorkWeeks', id: employeeId }, 'MySchedule'],
+      invalidatesTags: (_result, _error, { employeeId }) => [
+        { type: 'WorkWeeks', id: employeeId },
+        'MySchedule',
+      ],
     }),
     getCompanies: builder.query<ApiSuccess<Company[]>, void>({
       query: () => '/api/v1/companies',
@@ -861,7 +884,11 @@ export const api = createApi({
       ApiSuccess<FinanceOrgGstProfile>,
       { id: string; body: Partial<FinanceOrgGstProfile> & { fiscalYearStartMonth?: number } }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/org/gst-profiles/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/org/gst-profiles/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceOrgGstProfiles', 'FinanceOrganization'],
     }),
     createFinanceOrgGstProfileLogo: builder.mutation<
@@ -890,7 +917,11 @@ export const api = createApi({
       ApiSuccess<FinanceOrgAddress>,
       { id: string; body: Partial<FinanceOrgAddress> }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/org/addresses/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/org/addresses/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceOrgAddresses'],
     }),
     getFinanceOrgEmployeeOptions: builder.query<ApiSuccess<FinanceEmployeeOption[]>, void>({
@@ -921,7 +952,11 @@ export const api = createApi({
       ApiSuccess<FinanceOrgOfficer>,
       { id: string; body: Partial<FinanceOrgOfficer> }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/org/officers/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/org/officers/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceOrgOfficers'],
     }),
     getFinanceVendorRegistration: builder.query<ApiSuccess<FinanceVendorRegistration>, string>({
@@ -939,7 +974,11 @@ export const api = createApi({
       ApiSuccess<FinanceVendorRegistration>,
       { id: string; body: Record<string, unknown> }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/vendors/${id}/registration`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/vendors/${id}/registration`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: (_r, _e, arg) => [
         'FinanceVendors',
         { type: 'FinanceVendorRegistration', id: arg.id },
@@ -1001,9 +1040,18 @@ export const api = createApi({
     }),
     updateFinanceNumberSeries: builder.mutation<
       ApiSuccess<FinanceNumberSeries>,
-      { id: string; body: Partial<Pick<FinanceNumberSeries, 'prefix' | 'padLength' | 'nextNumber' | 'resetYearly'>> }
+      {
+        id: string;
+        body: Partial<
+          Pick<FinanceNumberSeries, 'prefix' | 'padLength' | 'nextNumber' | 'resetYearly'>
+        >;
+      }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/number-series/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/number-series/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceSeries'],
     }),
 
@@ -1066,7 +1114,11 @@ export const api = createApi({
       ApiSuccess<PurchaseIndent>,
       { id: string; body: { decision: 'approve' | 'reject'; comment?: string } }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/indents/${id}/decide`, method: 'POST', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/indents/${id}/decide`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinanceIndents'],
     }),
 
@@ -1115,7 +1167,11 @@ export const api = createApi({
         };
       }
     >({
-      query: ({ rfqId, body }) => ({ url: `/api/v1/finance/rfqs/${rfqId}/quotes`, method: 'POST', body }),
+      query: ({ rfqId, body }) => ({
+        url: `/api/v1/finance/rfqs/${rfqId}/quotes`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinanceQuotes', 'FinanceRfqs'],
     }),
     selectFinanceVendorQuote: builder.mutation<ApiSuccess<VendorQuote>, string>({
@@ -1172,7 +1228,11 @@ export const api = createApi({
         notes?: string;
       }
     >({
-      query: (body) => ({ url: '/api/v1/finance/purchase-orders/from-quote', method: 'POST', body }),
+      query: (body) => ({
+        url: '/api/v1/finance/purchase-orders/from-quote',
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinancePurchaseOrders', 'FinanceQuotes', 'FinanceRfqs', 'FinanceIndents'],
     }),
     approveFinancePurchaseOrder: builder.mutation<ApiSuccess<PurchaseOrder>, string>({
@@ -1382,7 +1442,11 @@ export const api = createApi({
         body: { to: string; subject?: string; message?: string; saveEmailToCustomer?: boolean };
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/quotes/${id}/email`, method: 'POST', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/quotes/${id}/email`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinanceSalesQuotes', 'FinanceCustomers'],
     }),
     sendFinanceSalesQuote: builder.mutation<ApiSuccess<SalesQuote>, string>({
@@ -1483,7 +1547,11 @@ export const api = createApi({
         lines: { salesOrderLineId: string; quantityDelivered: number }[];
       }
     >({
-      query: (body) => ({ url: '/api/v1/finance/delivery-notes/from-sales-order', method: 'POST', body }),
+      query: (body) => ({
+        url: '/api/v1/finance/delivery-notes/from-sales-order',
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinanceDeliveryNotes', 'FinanceSalesOrders'],
     }),
     postFinanceDeliveryNote: builder.mutation<ApiSuccess<DeliveryNote>, string>({
@@ -1694,7 +1762,11 @@ export const api = createApi({
         };
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/expense-claims/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/expense-claims/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceExpenseClaims'],
     }),
     submitFinanceExpenseClaim: builder.mutation<ApiSuccess<ExpenseClaim>, string>({
@@ -1705,7 +1777,11 @@ export const api = createApi({
       ApiSuccess<ExpenseClaim>,
       { id: string; body: { decision: 'approve' | 'reject'; comment?: string } }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/expense-claims/${id}/decide`, method: 'POST', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/expense-claims/${id}/decide`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['FinanceExpenseClaims'],
     }),
     cancelFinanceExpenseClaim: builder.mutation<ApiSuccess<ExpenseClaim>, string>({
@@ -1871,12 +1947,21 @@ export const api = createApi({
         };
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/opening-balances/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/opening-balances/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceOpeningBalances'],
     }),
     postFinanceOpeningBalance: builder.mutation<ApiSuccess<OpeningBalanceSet>, string>({
       query: (id) => ({ url: `/api/v1/finance/opening-balances/${id}/post`, method: 'POST' }),
-      invalidatesTags: ['FinanceOpeningBalances', 'FinanceJournals', 'FinanceLedger', 'FinanceTrialBalance'],
+      invalidatesTags: [
+        'FinanceOpeningBalances',
+        'FinanceJournals',
+        'FinanceLedger',
+        'FinanceTrialBalance',
+      ],
     }),
 
     getFinanceBankAccounts: builder.query<ApiSuccess<BankAccount[]>, void>({
@@ -1915,7 +2000,11 @@ export const api = createApi({
         };
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/finance/bank-accounts/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/finance/bank-accounts/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['FinanceBankAccounts'],
     }),
 
@@ -1997,7 +2086,12 @@ export const api = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['FinanceBankTransactions', 'FinanceBankReconciliations', 'FinanceJournals', 'FinanceLedger'],
+      invalidatesTags: [
+        'FinanceBankTransactions',
+        'FinanceBankReconciliations',
+        'FinanceJournals',
+        'FinanceLedger',
+      ],
     }),
     excludeFinanceBankTransaction: builder.mutation<ApiSuccess<BankTransaction>, string>({
       query: (id) => ({ url: `/api/v1/finance/bank-transactions/${id}/exclude`, method: 'POST' }),
@@ -2459,17 +2553,25 @@ export const api = createApi({
       ApiSuccess<LeavePolicy>,
       { id: string; rules: Record<string, unknown> }
     >({
-      query: ({ id, rules }) => ({ url: `/api/v1/leave-policies/${id}/versions`, method: 'POST', body: { rules } }),
+      query: ({ id, rules }) => ({
+        url: `/api/v1/leave-policies/${id}/versions`,
+        method: 'POST',
+        body: { rules },
+      }),
       invalidatesTags: ['LeavePolicies'],
     }),
     getLeaveBalances: builder.query<ApiSuccess<LeaveBalance[]>, void>({
       query: () => '/api/v1/leaves/balance',
       providesTags: ['LeaveBalances'],
     }),
-    getLeaveAllocations: builder.query<ApiSuccess<LeaveAllocation[]>, { employeeId?: string } | void>({
+    getLeaveAllocations: builder.query<
+      ApiSuccess<LeaveAllocation[]>,
+      { employeeId?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/leave-allocations',
-        params: arg && 'employeeId' in arg && arg.employeeId ? { employeeId: arg.employeeId } : undefined,
+        params:
+          arg && 'employeeId' in arg && arg.employeeId ? { employeeId: arg.employeeId } : undefined,
       }),
       providesTags: ['LeaveAllocations'],
     }),
@@ -2480,7 +2582,10 @@ export const api = createApi({
       query: (body) => ({ url: '/api/v1/leave-allocations', method: 'POST', body }),
       invalidatesTags: ['LeaveAllocations', 'LeaveBalances', 'Notifications'],
     }),
-    setLeaveAllocation: builder.mutation<ApiSuccess<LeaveAllocation>, { id: string; allocated: number }>({
+    setLeaveAllocation: builder.mutation<
+      ApiSuccess<LeaveAllocation>,
+      { id: string; allocated: number }
+    >({
       query: ({ id, allocated }) => ({
         url: `/api/v1/leave-allocations/${id}`,
         method: 'PATCH',
@@ -2492,13 +2597,15 @@ export const api = createApi({
       query: (id) => ({ url: `/api/v1/leave-allocations/${id}`, method: 'DELETE' }),
       invalidatesTags: ['LeaveAllocations', 'LeaveBalances', 'Notifications'],
     }),
-    getLeaveApplications: builder.query<ApiSuccess<LeaveApplication[]>, { status?: string } | void>({
-      query: (arg) => ({
-        url: '/api/v1/leaves/applications',
-        params: arg && 'status' in arg && arg.status ? { status: arg.status } : undefined,
-      }),
-      providesTags: ['LeaveApplications'],
-    }),
+    getLeaveApplications: builder.query<ApiSuccess<LeaveApplication[]>, { status?: string } | void>(
+      {
+        query: (arg) => ({
+          url: '/api/v1/leaves/applications',
+          params: arg && 'status' in arg && arg.status ? { status: arg.status } : undefined,
+        }),
+        providesTags: ['LeaveApplications'],
+      },
+    ),
     getLeavePresence: builder.query<ApiSuccess<LeavePresenceBoardData>, { asOf?: string } | void>({
       query: (arg) => ({
         url: '/api/v1/leaves/presence',
@@ -2546,7 +2653,11 @@ export const api = createApi({
         };
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/leaves/applications/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/leaves/applications/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['LeaveApplications', 'LeaveBalances', 'Notifications'],
     }),
     cancelLeave: builder.mutation<ApiSuccess<LeaveApplication>, string>({
@@ -2554,15 +2665,30 @@ export const api = createApi({
       invalidatesTags: ['LeaveApplications', 'LeaveBalances', 'Notifications'],
     }),
     approveLeave: builder.mutation<ApiSuccess<LeaveApplication>, { id: string; comment?: string }>({
-      query: ({ id, comment }) => ({ url: `/api/v1/leaves/${id}/approve`, method: 'POST', body: { comment } }),
+      query: ({ id, comment }) => ({
+        url: `/api/v1/leaves/${id}/approve`,
+        method: 'POST',
+        body: { comment },
+      }),
       invalidatesTags: ['LeaveApplications', 'LeaveBalances', 'Notifications'],
     }),
     rejectLeave: builder.mutation<ApiSuccess<LeaveApplication>, { id: string; comment?: string }>({
-      query: ({ id, comment }) => ({ url: `/api/v1/leaves/${id}/reject`, method: 'POST', body: { comment } }),
+      query: ({ id, comment }) => ({
+        url: `/api/v1/leaves/${id}/reject`,
+        method: 'POST',
+        body: { comment },
+      }),
       invalidatesTags: ['LeaveApplications', 'LeaveBalances', 'Notifications'],
     }),
-    requestLeaveChanges: builder.mutation<ApiSuccess<LeaveApplication>, { id: string; comment: string }>({
-      query: ({ id, comment }) => ({ url: `/api/v1/leaves/${id}/request-changes`, method: 'POST', body: { comment } }),
+    requestLeaveChanges: builder.mutation<
+      ApiSuccess<LeaveApplication>,
+      { id: string; comment: string }
+    >({
+      query: ({ id, comment }) => ({
+        url: `/api/v1/leaves/${id}/request-changes`,
+        method: 'POST',
+        body: { comment },
+      }),
       invalidatesTags: ['LeaveApplications', 'Notifications'],
     }),
     acceptLeaveHandover: builder.mutation<ApiSuccess<LeaveApplication>, string>({
@@ -2601,7 +2727,10 @@ export const api = createApi({
     }),
     updateHoliday: builder.mutation<
       ApiSuccess<Holiday>,
-      { id: string; body: { name?: string; date?: string; type?: string; region?: string; optional?: boolean } }
+      {
+        id: string;
+        body: { name?: string; date?: string; type?: string; region?: string; optional?: boolean };
+      }
     >({
       query: ({ id, body }) => ({ url: `/api/v1/holidays/${id}`, method: 'PATCH', body }),
       invalidatesTags: ['Holidays', 'Notifications'],
@@ -2610,7 +2739,10 @@ export const api = createApi({
       query: () => '/api/v1/work-permissions/me',
       providesTags: ['WorkPermissions'],
     }),
-    getWorkPermissions: builder.query<ApiSuccess<WorkPermission[]>, { status?: WorkPermission['status'] } | void>({
+    getWorkPermissions: builder.query<
+      ApiSuccess<WorkPermission[]>,
+      { status?: WorkPermission['status'] } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work-permissions',
         params: arg?.status ? { status: arg.status } : undefined,
@@ -2651,7 +2783,10 @@ export const api = createApi({
       }),
       providesTags: ['CompOffWork', 'LeaveApplications'],
     }),
-    getCompOffWorkQueue: builder.query<ApiSuccess<CompOffWork[]>, { status?: CompOffWork['status'] } | void>({
+    getCompOffWorkQueue: builder.query<
+      ApiSuccess<CompOffWork[]>,
+      { status?: CompOffWork['status'] } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/comp-off-work',
         params: arg?.status ? { status: arg.status } : undefined,
@@ -2671,7 +2806,13 @@ export const api = createApi({
     }),
     approveCompOffWork: builder.mutation<ApiSuccess<CompOffWork>, string>({
       query: (id) => ({ url: `/api/v1/comp-off-work/${id}/approve`, method: 'POST' }),
-      invalidatesTags: ['CompOffWork', 'LeaveBalances', 'LeaveApplications', 'AttendanceImports', 'Notifications'],
+      invalidatesTags: [
+        'CompOffWork',
+        'LeaveBalances',
+        'LeaveApplications',
+        'AttendanceImports',
+        'Notifications',
+      ],
     }),
     confirmCompOffWork: builder.mutation<ApiSuccess<CompOffWork>, string>({
       query: (id) => ({ url: `/api/v1/comp-off-work/${id}/confirm-work`, method: 'POST' }),
@@ -2708,7 +2849,13 @@ export const api = createApi({
     }),
     approveCompOffAdjustment: builder.mutation<ApiSuccess<CompOffAdjustment>, string>({
       query: (id) => ({ url: `/api/v1/comp-off-work/adjustments/${id}/approve`, method: 'POST' }),
-      invalidatesTags: ['CompOffWork', 'LeaveBalances', 'LeaveApplications', 'AttendanceImports', 'Notifications'],
+      invalidatesTags: [
+        'CompOffWork',
+        'LeaveBalances',
+        'LeaveApplications',
+        'AttendanceImports',
+        'Notifications',
+      ],
     }),
     rejectCompOffAdjustment: builder.mutation<ApiSuccess<CompOffAdjustment>, string>({
       query: (id) => ({ url: `/api/v1/comp-off-work/adjustments/${id}/reject`, method: 'POST' }),
@@ -2835,7 +2982,10 @@ export const api = createApi({
       query: ({ date, body }) => ({ url: `/api/v1/work/days/${date}`, method: 'PUT', body }),
       invalidatesTags: ['Work'],
     }),
-    getWorkHistory: builder.query<ApiSuccess<WorkHistoryMonth>, { month?: string; employeeId?: string } | void>({
+    getWorkHistory: builder.query<
+      ApiSuccess<WorkHistoryMonth>,
+      { month?: string; employeeId?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/history',
         params: arg
@@ -2873,28 +3023,40 @@ export const api = createApi({
       }),
       providesTags: ['Work'],
     }),
-    getWorkPrioritiesQueue: builder.query<ApiSuccess<WorkPrioritiesQueue>, { date?: string } | void>({
+    getWorkPrioritiesQueue: builder.query<
+      ApiSuccess<WorkPrioritiesQueue>,
+      { date?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/priorities/queue',
         params: arg && arg.date ? { date: arg.date } : undefined,
       }),
       providesTags: ['Work'],
     }),
-    getWorkPrioritiesApproved: builder.query<ApiSuccess<WorkPrioritiesApproved>, { date?: string } | void>({
+    getWorkPrioritiesApproved: builder.query<
+      ApiSuccess<WorkPrioritiesApproved>,
+      { date?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/priorities/approved',
         params: arg && arg.date ? { date: arg.date } : undefined,
       }),
       providesTags: ['Work'],
     }),
-    getWorkLeadPrioritiesQueue: builder.query<ApiSuccess<WorkPrioritiesQueue>, { date?: string } | void>({
+    getWorkLeadPrioritiesQueue: builder.query<
+      ApiSuccess<WorkPrioritiesQueue>,
+      { date?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/priorities/lead-queue',
         params: arg && arg.date ? { date: arg.date } : undefined,
       }),
       providesTags: ['Work'],
     }),
-    getWorkLeadPrioritiesApproved: builder.query<ApiSuccess<WorkPrioritiesApproved>, { date?: string } | void>({
+    getWorkLeadPrioritiesApproved: builder.query<
+      ApiSuccess<WorkPrioritiesApproved>,
+      { date?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/priorities/lead-approved',
         params: arg && arg.date ? { date: arg.date } : undefined,
@@ -2917,11 +3079,17 @@ export const api = createApi({
       }),
       providesTags: ['Work'],
     }),
-    getMonthlyWorkReportPeople: builder.query<ApiSuccess<{ employees: MonthlyWorkReportPerson[] }>, void>({
+    getMonthlyWorkReportPeople: builder.query<
+      ApiSuccess<{ employees: MonthlyWorkReportPerson[] }>,
+      void
+    >({
       query: () => '/api/v1/work/monthly-report/people',
       providesTags: ['Work'],
     }),
-    getMonthlyWorkReportPeriods: builder.query<ApiSuccess<MonthlyWorkReportPeriods>, { months?: number } | void>({
+    getMonthlyWorkReportPeriods: builder.query<
+      ApiSuccess<MonthlyWorkReportPeriods>,
+      { months?: number } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/monthly-report/months',
         params: arg?.months ? { months: arg.months } : undefined,
@@ -2965,7 +3133,10 @@ export const api = createApi({
       query: (body) => ({ url: '/api/v1/work/feedback', method: 'POST', body }),
       invalidatesTags: ['Work'],
     }),
-    getWorkWeek: builder.query<ApiSuccess<WeeklyWorkBoard>, { employeeId?: string; date?: string } | void>({
+    getWorkWeek: builder.query<
+      ApiSuccess<WeeklyWorkBoard>,
+      { employeeId?: string; date?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/week',
         params:
@@ -3089,7 +3260,10 @@ export const api = createApi({
       query: (projectId) => `/api/v1/work/projects/${projectId}/plan`,
       providesTags: ['Work'],
     }),
-    getProjectGoals: builder.query<ApiSuccess<{ projectId: string; goals: ProjectGoalListItem[] }>, string>({
+    getProjectGoals: builder.query<
+      ApiSuccess<{ projectId: string; goals: ProjectGoalListItem[] }>,
+      string
+    >({
       query: (projectId) => `/api/v1/work/projects/${projectId}/goals`,
       providesTags: ['Work'],
     }),
@@ -3102,7 +3276,13 @@ export const api = createApi({
     }),
     createProjectGoal: builder.mutation<
       ApiSuccess<ProjectGoal>,
-      { projectId: string; name: string; description?: string; isPrimary?: boolean; sequence?: number }
+      {
+        projectId: string;
+        name: string;
+        description?: string;
+        isPrimary?: boolean;
+        sequence?: number;
+      }
     >({
       query: ({ projectId, ...body }) => ({
         url: `/api/v1/work/projects/${projectId}/goals`,
@@ -3113,7 +3293,10 @@ export const api = createApi({
     }),
     updateProjectGoal: builder.mutation<
       ApiSuccess<ProjectGoal>,
-      { goalId: string; body: { name?: string; description?: string; isPrimary?: boolean; sequence?: number } }
+      {
+        goalId: string;
+        body: { name?: string; description?: string; isPrimary?: boolean; sequence?: number };
+      }
     >({
       query: ({ goalId, body }) => ({
         url: `/api/v1/work/goals/${goalId}`,
@@ -3204,7 +3387,10 @@ export const api = createApi({
       query: (milestoneId) => ({ url: `/api/v1/work/milestones/${milestoneId}`, method: 'DELETE' }),
       invalidatesTags: ['Work'],
     }),
-    getMilestoneHistory: builder.query<ApiSuccess<{ milestoneId: string; items: MilestoneHistoryEntry[] }>, string>({
+    getMilestoneHistory: builder.query<
+      ApiSuccess<{ milestoneId: string; items: MilestoneHistoryEntry[] }>,
+      string
+    >({
       query: (milestoneId) => `/api/v1/work/milestones/${milestoneId}/history`,
       providesTags: ['Work'],
     }),
@@ -3248,7 +3434,11 @@ export const api = createApi({
       invalidatesTags: ['Work'],
     }),
     carryForwardWorkPriority: builder.mutation<
-      ApiSuccess<{ original: WorkPriority; next: WorkPriority; nextWeek: { start: string; end: string } }>,
+      ApiSuccess<{
+        original: WorkPriority;
+        next: WorkPriority;
+        nextWeek: { start: string; end: string };
+      }>,
       { id: string; incompleteReason?: string | null }
     >({
       query: ({ id, incompleteReason }) => ({
@@ -3280,7 +3470,10 @@ export const api = createApi({
       query: (body) => ({ url: '/api/v1/work/priorities/approve-all', method: 'POST', body }),
       invalidatesTags: ['Work', 'Notifications'],
     }),
-    requestWorkPriorityResubmit: builder.mutation<ApiSuccess<WorkPriority>, { id: string; comment: string }>({
+    requestWorkPriorityResubmit: builder.mutation<
+      ApiSuccess<WorkPriority>,
+      { id: string; comment: string }
+    >({
       query: ({ id, comment }) => ({
         url: `/api/v1/work/priorities/${id}/request-resubmit`,
         method: 'POST',
@@ -3292,10 +3485,14 @@ export const api = createApi({
       query: () => '/api/v1/work/weekly-updates',
       providesTags: ['Work'],
     }),
-    getWeeklyPptAdminBoard: builder.query<ApiSuccess<WeeklyPptAdminBoard>, { weekStart?: string } | void>({
+    getWeeklyPptAdminBoard: builder.query<
+      ApiSuccess<WeeklyPptAdminBoard>,
+      { weekStart?: string } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/work/weekly-updates/admin',
-        params: arg && 'weekStart' in arg && arg.weekStart ? { weekStart: arg.weekStart } : undefined,
+        params:
+          arg && 'weekStart' in arg && arg.weekStart ? { weekStart: arg.weekStart } : undefined,
       }),
       providesTags: ['Work'],
     }),
@@ -3305,7 +3502,13 @@ export const api = createApi({
     }),
     shareWeeklyPptToGm: builder.mutation<
       ApiSuccess<{
-        share: { id: string; weekStart: string; weekEnd: string; sharedAt: string; fileCount: number };
+        share: {
+          id: string;
+          weekStart: string;
+          weekEnd: string;
+          sharedAt: string;
+          fileCount: number;
+        };
         recipients: number;
         added: number;
       }>,
@@ -3417,7 +3620,10 @@ export const api = createApi({
       query: (id) => ({ url: `/api/v1/work/jc/${id}/gm-download`, method: 'POST' }),
       invalidatesTags: ['Work', 'Notifications'],
     }),
-    gmEmailJcPpt: builder.mutation<ApiSuccess<JcPptConsumeResult>, { id: string; recipientEmail: string }>({
+    gmEmailJcPpt: builder.mutation<
+      ApiSuccess<JcPptConsumeResult>,
+      { id: string; recipientEmail: string }
+    >({
       query: ({ id, recipientEmail }) => ({
         url: `/api/v1/work/jc/${id}/gm-email`,
         method: 'POST',
@@ -3487,14 +3693,20 @@ export const api = createApi({
       }),
       providesTags: ['Attendance'],
     }),
-    getAttendanceImports: builder.query<ApiSuccess<AttendanceImport[]>, { publishedOnly?: boolean } | void>({
+    getAttendanceImports: builder.query<
+      ApiSuccess<AttendanceImport[]>,
+      { publishedOnly?: boolean } | void
+    >({
       query: (arg) => ({
         url: '/api/v1/attendance/imports',
         params: arg?.publishedOnly ? { published: 'true' } : undefined,
       }),
       providesTags: ['AttendanceImports'],
     }),
-    getAttendanceImport: builder.query<ApiSuccess<AttendanceImportDetail>, { id: string; publishedOnly?: boolean }>({
+    getAttendanceImport: builder.query<
+      ApiSuccess<AttendanceImportDetail>,
+      { id: string; publishedOnly?: boolean }
+    >({
       query: ({ id, publishedOnly }) => ({
         url: `/api/v1/attendance/imports/${id}`,
         params: publishedOnly ? { published: 'true' } : undefined,
@@ -3522,7 +3734,11 @@ export const api = createApi({
       ApiSuccess<AttendanceReviewDay>,
       { id: string; action: 'FULL_LOP' | 'HALF_LOP' | 'NO_LOP' | 'EXCLUDE'; reason?: string }
     >({
-      query: ({ id, ...body }) => ({ url: `/api/v1/attendance/reviews/${id}/decide`, method: 'POST', body }),
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/attendance/reviews/${id}/decide`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['AttendanceImports'],
     }),
     confirmAttendanceImport: builder.mutation<
@@ -3697,10 +3913,17 @@ export const api = createApi({
       ApiSuccess<GrievanceDetail>,
       { id: string; body: string; visibility?: 'EMPLOYEE' | 'INTERNAL' }
     >({
-      query: ({ id, ...body }) => ({ url: `/api/v1/grievances/${id}/comments`, method: 'POST', body }),
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/grievances/${id}/comments`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['Grievances', 'Notifications'],
     }),
-    assignGrievance: builder.mutation<ApiSuccess<GrievanceDetail>, { id: string; assigneeId: string }>({
+    assignGrievance: builder.mutation<
+      ApiSuccess<GrievanceDetail>,
+      { id: string; assigneeId: string }
+    >({
       query: ({ id, assigneeId }) => ({
         url: `/api/v1/grievances/${id}/assign`,
         method: 'POST',
@@ -3708,7 +3931,10 @@ export const api = createApi({
       }),
       invalidatesTags: ['Grievances', 'Notifications'],
     }),
-    changeGrievanceStatus: builder.mutation<ApiSuccess<GrievanceDetail>, { id: string; status: string }>({
+    changeGrievanceStatus: builder.mutation<
+      ApiSuccess<GrievanceDetail>,
+      { id: string; status: string }
+    >({
       query: ({ id, status }) => ({
         url: `/api/v1/grievances/${id}/status`,
         method: 'POST',
@@ -3716,7 +3942,10 @@ export const api = createApi({
       }),
       invalidatesTags: ['Grievances', 'Notifications'],
     }),
-    resolveGrievance: builder.mutation<ApiSuccess<GrievanceDetail>, { id: string; resolution: string }>({
+    resolveGrievance: builder.mutation<
+      ApiSuccess<GrievanceDetail>,
+      { id: string; resolution: string }
+    >({
       query: ({ id, resolution }) => ({
         url: `/api/v1/grievances/${id}/resolve`,
         method: 'POST',
@@ -3728,10 +3957,17 @@ export const api = createApi({
       ApiSuccess<GrievanceUploadSession>,
       { id: string; fileName: string; contentType: string; sizeBytes: number }
     >({
-      query: ({ id, ...body }) => ({ url: `/api/v1/grievances/${id}/attachments`, method: 'POST', body }),
+      query: ({ id, ...body }) => ({
+        url: `/api/v1/grievances/${id}/attachments`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['Grievances', 'Notifications'],
     }),
-    getGrievanceAttachmentUrl: builder.query<ApiSuccess<{ url: string }>, { id: string; attachmentId: string }>({
+    getGrievanceAttachmentUrl: builder.query<
+      ApiSuccess<{ url: string }>,
+      { id: string; attachmentId: string }
+    >({
       query: ({ id, attachmentId }) => `/api/v1/grievances/${id}/attachments/${attachmentId}/url`,
     }),
     getPolicies: builder.query<ApiSuccess<HrPolicy[]>, void>({
@@ -3870,7 +4106,11 @@ export const api = createApi({
         }>;
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/inventory/locations/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/inventory/locations/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['InventoryLocations', 'InventoryOverview'],
     }),
     getInventoryCategories: builder.query<ApiSuccess<InventoryCategory[]>, void>({
@@ -3904,7 +4144,11 @@ export const api = createApi({
         }>;
       }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/inventory/categories/${id}`, method: 'PATCH', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/inventory/categories/${id}`,
+        method: 'PATCH',
+        body,
+      }),
       invalidatesTags: ['InventoryCategories', 'InventoryLots', 'InventoryOverview'],
     }),
     getInventoryCatalog: builder.query<ApiSuccess<InventoryCatalogItem[]>, void>({
@@ -3958,7 +4202,14 @@ export const api = createApi({
         'InventoryLots',
         'InventoryOverview',
         ...(body.categoryId !== undefined
-          ? (['InventoryPreLots', 'InventoryPlastic', 'InventoryCentralQrs', 'InventoryStorage', 'InventoryLab', 'InventoryAlerts'] as const)
+          ? ([
+              'InventoryPreLots',
+              'InventoryPlastic',
+              'InventoryCentralQrs',
+              'InventoryStorage',
+              'InventoryLab',
+              'InventoryAlerts',
+            ] as const)
           : []),
       ],
     }),
@@ -3989,6 +4240,36 @@ export const api = createApi({
     getInventoryLots: builder.query<ApiSuccess<InventoryLot[]>, void>({
       query: () => ({ url: '/api/v1/inventory/lots', cache: 'no-store' }),
       providesTags: ['InventoryLots'],
+    }),
+    getInventoryMasterMixLots: builder.query<ApiSuccess<InventoryMasterMixLot[]>, void>({
+      query: () => ({ url: '/api/v1/inventory/master-mix', cache: 'no-store' }),
+      providesTags: ['InventoryMasterMix'],
+    }),
+    getInventoryMasterMixLot: builder.query<ApiSuccess<InventoryMasterMixLotDetail>, string>({
+      query: (id) => `/api/v1/inventory/master-mix/${encodeURIComponent(id)}`,
+      providesTags: (_result, _error, id) => [{ type: 'InventoryMasterMix', id }],
+    }),
+    getInventoryMasterMixEmployeeOptions: builder.query<
+      ApiSuccess<InventoryEmployeeOption[]>,
+      void
+    >({
+      query: () => '/api/v1/inventory/master-mix/employee-options',
+    }),
+    allotInventoryMasterMixVial: builder.mutation<
+      ApiSuccess<InventoryMasterMixLotDetail>,
+      { id: string; vialId: string; employeeId: string }
+    >({
+      query: ({ id, vialId, employeeId }) => ({
+        url: `/api/v1/inventory/master-mix/${encodeURIComponent(id)}/allot`,
+        method: 'POST',
+        body: { vialId, employeeId },
+      }),
+      invalidatesTags: [
+        'InventoryMasterMix',
+        'InventoryLots',
+        'InventoryStorage',
+        'InventoryOverview',
+      ],
     }),
     getInventoryPreLots: builder.query<ApiSuccess<InventoryPreLot[]>, void>({
       query: () => '/api/v1/inventory/pre-lots',
@@ -4076,7 +4357,13 @@ export const api = createApi({
       }
     >({
       query: (body) => ({ url: '/api/v1/inventory/lots', method: 'POST', body }),
-      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryCentralQrs', 'InventoryStorage'],
+      invalidatesTags: [
+        'InventoryLots',
+        'InventoryMasterMix',
+        'InventoryOverview',
+        'InventoryCentralQrs',
+        'InventoryStorage',
+      ],
     }),
     recordInventoryKitReactions: builder.mutation<
       ApiSuccess<InventoryLot>,
@@ -4129,7 +4416,11 @@ export const api = createApi({
       ApiSuccess<InventoryLot>,
       { id: string; body: { remainingQty: number; notes: string } }
     >({
-      query: ({ id, body }) => ({ url: `/api/v1/inventory/lots/${id}/adjust`, method: 'POST', body }),
+      query: ({ id, body }) => ({
+        url: `/api/v1/inventory/lots/${id}/adjust`,
+        method: 'POST',
+        body,
+      }),
       invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage'],
     }),
     transferInventoryLotInsideLab: builder.mutation<
@@ -4141,7 +4432,12 @@ export const api = createApi({
         method: 'POST',
         body: body ?? {},
       }),
-      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryCentralQrs'],
+      invalidatesTags: [
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryCentralQrs',
+      ],
     }),
     getInventoryStorageArea: builder.query<ApiSuccess<InventoryStorageArea>, InventoryStorageKind>({
       query: (kind) => `/api/v1/inventory/storage/${encodeURIComponent(kind)}`,
@@ -4199,7 +4495,8 @@ export const api = createApi({
       invalidatesTags: ['InventoryLab'],
     }),
     getInventoryLabGelChart: builder.query<ApiSuccess<InventoryLabGelChart>, string>({
-      query: (activityId) => `/api/v1/inventory/lab/activities/${encodeURIComponent(activityId)}/gel`,
+      query: (activityId) =>
+        `/api/v1/inventory/lab/activities/${encodeURIComponent(activityId)}/gel`,
       providesTags: (_r, _e, activityId) => [{ type: 'InventoryLab', id: `gel-${activityId}` }],
     }),
     updateInventoryLabGelComponents: builder.mutation<
@@ -4394,13 +4691,12 @@ export const api = createApi({
       query: (activityId) =>
         `/api/v1/inventory/public/lab/activities/${encodeURIComponent(activityId)}/gel`,
     }),
-    getInventoryPublicPcrTestingTypes: builder.query<
-      ApiSuccess<InventoryPcrTestingType[]>,
-      string
-    >({
-      query: (activityId) =>
-        `/api/v1/inventory/public/lab/activities/${encodeURIComponent(activityId)}/pcr-tests`,
-    }),
+    getInventoryPublicPcrTestingTypes: builder.query<ApiSuccess<InventoryPcrTestingType[]>, string>(
+      {
+        query: (activityId) =>
+          `/api/v1/inventory/public/lab/activities/${encodeURIComponent(activityId)}/pcr-tests`,
+      },
+    ),
     submitInventoryPublicLabUsage: builder.mutation<
       ApiSuccess<InventoryLabUsageResult>,
       {
@@ -4474,23 +4770,31 @@ export const api = createApi({
       query: ({ token, activityId }) =>
         `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/kits?activityId=${encodeURIComponent(activityId)}`,
     }),
-    getInventoryPublicPcrStock: builder.query<ApiSuccess<InventoryPublicPcrStock>, string>({
-      query: (token) =>
-        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/pcr-stock`,
+    getInventoryPublicPcrStock: builder.query<
+      ApiSuccess<InventoryPublicPcrStock>,
+      { token: string; employeeId: string }
+    >({
+      query: ({ token, employeeId }) =>
+        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/pcr-stock?employeeId=${encodeURIComponent(employeeId)}`,
     }),
     getInventoryPublicLabCatalog: builder.query<
       ApiSuccess<InventoryPublicLabCatalogItem[]>,
       string
     >({
-      query: (token) =>
-        `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/lab-catalog`,
+      query: (token) => `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/lab-catalog`,
     }),
-    getInventoryPublicDistilledWaterStock: builder.query<ApiSuccess<InventoryDistilledWaterStock>, string>({
+    getInventoryPublicDistilledWaterStock: builder.query<
+      ApiSuccess<InventoryDistilledWaterStock>,
+      string
+    >({
       query: (token) =>
         `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/distilled-water-stock`,
       providesTags: ['InventoryDistilledWater'],
     }),
-    getInventoryPublicAddItemOptions: builder.query<ApiSuccess<InventoryPublicAddItemOptions>, string>({
+    getInventoryPublicAddItemOptions: builder.query<
+      ApiSuccess<InventoryPublicAddItemOptions>,
+      string
+    >({
       query: (token) =>
         `/api/v1/inventory/public/scan/${encodeURIComponent(token)}/add-item/options`,
     }),
@@ -4650,7 +4954,12 @@ export const api = createApi({
       }
     >({
       query: (body) => ({ url: '/api/v1/inventory/plastic-stock', method: 'POST', body }),
-      invalidatesTags: ['InventoryPlastic', 'InventoryOverview', 'InventoryCentralQrs', 'InventoryStorage'],
+      invalidatesTags: [
+        'InventoryPlastic',
+        'InventoryOverview',
+        'InventoryCentralQrs',
+        'InventoryStorage',
+      ],
     }),
     getInventoryPlasticMovements: builder.query<ApiSuccess<InventoryPlasticMovement[]>, string>({
       query: (id) => `/api/v1/inventory/plastic-stock/${id}/movements`,
@@ -4716,7 +5025,12 @@ export const api = createApi({
         method: 'POST',
         body,
       }),
-      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage', 'InventoryCentralQrs'],
+      invalidatesTags: [
+        'InventoryLots',
+        'InventoryOverview',
+        'InventoryStorage',
+        'InventoryCentralQrs',
+      ],
     }),
     issueInventoryPublicPlastic: builder.mutation<
       ApiSuccess<InventoryPublicPlasticIssueResult>,
@@ -4752,7 +5066,9 @@ export const api = createApi({
     }),
     getInventoryAlertLog: builder.query<ApiSuccess<InventoryAlertLogEntry[]>, number | void>({
       query: (days) =>
-        days ? `/api/v1/inventory/alerts/log?days=${encodeURIComponent(String(days))}` : '/api/v1/inventory/alerts/log',
+        days
+          ? `/api/v1/inventory/alerts/log?days=${encodeURIComponent(String(days))}`
+          : '/api/v1/inventory/alerts/log',
       providesTags: ['InventoryAlerts'],
     }),
     getInventoryReports: builder.query<
@@ -4851,17 +5167,21 @@ export const api = createApi({
       query: (body) => ({ url: '/api/v1/hr/invoices', method: 'POST', body }),
       invalidatesTags: ['HrInvoices'],
     }),
-    sendHrInvoice: builder.mutation<ApiSuccess<{ sent: true; to: string }>, { id: string; to: string }>({
-      query: ({ id, to }) => ({ url: `/api/v1/hr/invoices/${id}/send`, method: 'POST', body: { to } }),
+    sendHrInvoice: builder.mutation<
+      ApiSuccess<{ sent: true; to: string }>,
+      { id: string; to: string }
+    >({
+      query: ({ id, to }) => ({
+        url: `/api/v1/hr/invoices/${id}/send`,
+        method: 'POST',
+        body: { to },
+      }),
     }),
     getQmsMyAccess: builder.query<ApiSuccess<QmsMyAccess>, void>({
       query: () => '/api/v1/qms/me/access',
       providesTags: ['QmsMyAccess'],
     }),
-    getQmsPortalDepartments: builder.query<
-      ApiSuccess<QmsMyAccess['departments']>,
-      void
-    >({
+    getQmsPortalDepartments: builder.query<ApiSuccess<QmsMyAccess['departments']>, void>({
       query: () => '/api/v1/qms/portal/departments',
       providesTags: ['QmsDepartments'],
     }),
@@ -5163,7 +5483,10 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
-    deleteQmsAssayQcImage: builder.mutation<ApiSuccess<AssayQcRecord>, { id: string; imageId: string }>({
+    deleteQmsAssayQcImage: builder.mutation<
+      ApiSuccess<AssayQcRecord>,
+      { id: string; imageId: string }
+    >({
       query: ({ id, imageId }) => ({
         url: `/api/v1/qms/assay-qc/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}`,
         method: 'DELETE',
@@ -5185,7 +5508,10 @@ export const api = createApi({
       query: () => ({ url: '/api/v1/qms/experiment-planning/lookups', cache: 'no-store' }),
     }),
     getQmsExperimentPlanning: builder.query<ApiSuccess<ExperimentPlanningRecord>, string>({
-      query: (id) => ({ url: `/api/v1/qms/experiment-planning/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      query: (id) => ({
+        url: `/api/v1/qms/experiment-planning/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
       providesTags: ['QmsForms'],
     }),
     startQmsExperimentPlanning: builder.mutation<ApiSuccess<ExperimentPlanningRecord>, void>({
@@ -5222,7 +5548,10 @@ export const api = createApi({
       query: () => ({ url: '/api/v1/qms/batch-cover-letter/lookups', cache: 'no-store' }),
     }),
     getQmsBatchCoverLetter: builder.query<ApiSuccess<BatchCoverLetterRecord>, string>({
-      query: (id) => ({ url: `/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      query: (id) => ({
+        url: `/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
       providesTags: ['QmsForms'],
     }),
     startQmsBatchCoverLetter: builder.mutation<ApiSuccess<BatchCoverLetterRecord>, void>({
@@ -5295,7 +5624,10 @@ export const api = createApi({
       query: () => ({ url: '/api/v1/qms/file-closure-certificate', cache: 'no-store' }),
       providesTags: ['QmsForms'],
     }),
-    getQmsFileClosureCertificateLookups: builder.query<ApiSuccess<FileClosureCertificateLookups>, void>({
+    getQmsFileClosureCertificateLookups: builder.query<
+      ApiSuccess<FileClosureCertificateLookups>,
+      void
+    >({
       query: () => ({ url: '/api/v1/qms/file-closure-certificate/lookups', cache: 'no-store' }),
     }),
     getQmsFileClosureCertificate: builder.query<ApiSuccess<FileClosureCertificateRecord>, string>({
@@ -5305,7 +5637,10 @@ export const api = createApi({
       }),
       providesTags: ['QmsForms'],
     }),
-    startQmsFileClosureCertificate: builder.mutation<ApiSuccess<FileClosureCertificateRecord>, void>({
+    startQmsFileClosureCertificate: builder.mutation<
+      ApiSuccess<FileClosureCertificateRecord>,
+      void
+    >({
       query: () => ({ url: '/api/v1/qms/file-closure-certificate', method: 'POST' }),
       invalidatesTags: ['QmsForms'],
     }),
@@ -6019,6 +6354,10 @@ export const {
   useUpsertInventoryAuthorizationMutation,
   useDeleteInventoryAuthorizationMutation,
   useGetInventoryLotsQuery,
+  useGetInventoryMasterMixLotsQuery,
+  useGetInventoryMasterMixLotQuery,
+  useGetInventoryMasterMixEmployeeOptionsQuery,
+  useAllotInventoryMasterMixVialMutation,
   useGetInventoryPreLotsQuery,
   useGetInventoryUserAddedQuery,
   useGetInventoryDistilledWaterQuery,

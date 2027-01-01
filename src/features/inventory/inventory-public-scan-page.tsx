@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { StatusMessage } from '@/components/ui/status-message';
 import { InventoryCatalogItemPicker } from '@/features/inventory/inventory-catalog-item-picker';
 import { formatInventoryVialLabel } from '@/features/inventory/inventory-lot-label';
+import { isMasterMixLotName } from '@/features/inventory/inventory-master-mix';
 import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import { InventoryPublicAddItemDialog } from '@/features/inventory/inventory-public-add-item';
 import { DistilledWaterScanCard } from '@/features/inventory/inventory-public-distilled-water';
@@ -66,9 +67,7 @@ import type {
 } from '@/types/api';
 
 function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState(
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  );
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
   useEffect(() => {
     const on = () => setOnline(true);
     const off = () => setOnline(false);
@@ -88,8 +87,8 @@ function OfflineBanner({ online }: { online: boolean }) {
     <div className="mb-4 rounded border border-border bg-surface px-3 py-2 text-sm">
       <p className="font-medium">You are offline</p>
       <p className="mt-1 text-muted">
-        Connect to lab Wi‑Fi, then refresh. Usage is not recorded while offline — do not assume stock
-        was deducted.
+        Connect to lab Wi‑Fi, then refresh. Usage is not recorded while offline — do not assume
+        stock was deducted.
       </p>
     </div>
   );
@@ -137,7 +136,9 @@ export function InventoryPublicScanPage() {
     return (
       <main className="mx-auto max-w-md px-4 py-10">
         <OfflineBanner online={online} />
-        <h1 className="text-lg font-medium">{offlineFail ? 'Cannot reach inventory' : 'Unknown QR'}</h1>
+        <h1 className="text-lg font-medium">
+          {offlineFail ? 'Cannot reach inventory' : 'Unknown QR'}
+        </h1>
         <p className="mt-2 text-sm text-muted">
           {offlineFail
             ? 'This device has no network. Reconnect and try again — nothing was recorded.'
@@ -206,7 +207,10 @@ function StorageGuideScanCard({
     isError: catalogError,
     error: catalogErrorCause,
     refetch: refetchCatalog,
-  } = useGetInventoryStorageGuideCatalogQuery(token, { skip: !token, refetchOnMountOrArgChange: true });
+  } = useGetInventoryStorageGuideCatalogQuery(token, {
+    skip: !token,
+    refetchOnMountOrArgChange: true,
+  });
   const {
     data: lookupData,
     isFetching: loadingLocations,
@@ -295,9 +299,7 @@ function StorageGuideScanCard({
                     <p className="font-medium">{row.locationName}</p>
                     <p className="mt-0.5 text-muted">
                       {row.locationCode}
-                      {row.locationType
-                        ? ` · ${humanizeLocationType(row.locationType)}`
-                        : ''}
+                      {row.locationType ? ` · ${humanizeLocationType(row.locationType)}` : ''}
                       {row.usageAreaName ? ` · ${row.usageAreaName}` : ''}
                     </p>
                     <p className="mt-1 tabular-nums">
@@ -406,7 +408,10 @@ function InventoryPackSelect({
   );
 }
 
-function recipeSearchOption(recipe: InventoryLabRecipe, withVolume: boolean): InventorySearchOption {
+function recipeSearchOption(
+  recipe: InventoryLabRecipe,
+  withVolume: boolean,
+): InventorySearchOption {
   return {
     value: recipe.id,
     name: recipe.name,
@@ -456,7 +461,9 @@ function LotScanCard({
     setError(null);
     setSuccess(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — usage was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -480,7 +487,9 @@ function LotScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — usage was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to submit usage.'));
@@ -517,8 +526,7 @@ function LotScanCard({
         <dd>{card.locationName}</dd>
       </dl>
       <p className="mt-4 text-2xl font-medium tabular-nums">
-        {card.remainingQty}{' '}
-        <span className="text-sm font-normal text-muted">{card.unit} left</span>
+        {card.remainingQty} <span className="text-sm font-normal text-muted">{card.unit} left</span>
       </p>
 
       {issueDisabled ? (
@@ -648,7 +656,9 @@ function StationScanCard({
     setError(null);
     setSuccess(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — usage was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -664,7 +674,9 @@ function StationScanCard({
       setError('Choose an item on every row, or remove the empty row.');
       return;
     }
-    if (parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)) {
+    if (
+      parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)
+    ) {
       setError('Enter how many packs for each item.');
       return;
     }
@@ -678,7 +690,10 @@ function StationScanCard({
         token,
         body: {
           employeeId,
-          lines: parsed.map((line) => ({ plasticStockId: line.plasticStockId, boxes: line.boxes as number })),
+          lines: parsed.map((line) => ({
+            plasticStockId: line.plasticStockId,
+            boxes: line.boxes as number,
+          })),
         },
       }).unwrap();
       const summary = result.data.lines
@@ -689,7 +704,9 @@ function StationScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — usage was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to submit usage.'));
@@ -702,7 +719,9 @@ function StationScanCard({
   return (
     <main className="mx-auto min-h-screen max-w-md bg-background px-4 py-8">
       <OfflineBanner online={online} />
-      <p className="text-xs uppercase tracking-[0.2em] text-meta">{card.categoryName || 'Station'}</p>
+      <p className="text-xs uppercase tracking-[0.2em] text-meta">
+        {card.categoryName || 'Station'}
+      </p>
       <h1 className="mt-2 text-xl font-medium">{card.stationName}</h1>
       <dl className="mt-4 grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted">Store</dt>
@@ -742,7 +761,11 @@ function StationScanCard({
               <button
                 type="button"
                 className="text-sm underline-offset-2 hover:underline"
-                onClick={() => setLines((current) => (current.length >= 12 ? current : [...current, emptyPlasticLine()]))}
+                onClick={() =>
+                  setLines((current) =>
+                    current.length >= 12 ? current : [...current, emptyPlasticLine()],
+                  )
+                }
               >
                 Add item
               </button>
@@ -750,7 +773,9 @@ function StationScanCard({
             {lines.map((line, index) => {
               const selected = card.items.find((item) => item.id === line.plasticStockId);
               const takenElsewhere = new Set(
-                lines.filter((other) => other.key !== line.key && other.plasticStockId).map((other) => other.plasticStockId),
+                lines
+                  .filter((other) => other.key !== line.key && other.plasticStockId)
+                  .map((other) => other.plasticStockId),
               );
               return (
                 <div key={line.key} className="space-y-3 rounded border border-border p-3">
@@ -760,22 +785,24 @@ function StationScanCard({
                       <button
                         type="button"
                         className="text-xs underline-offset-2 hover:underline"
-                        onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+                        onClick={() =>
+                          setLines((current) => current.filter((item) => item.key !== line.key))
+                        }
                       >
                         Remove
                       </button>
                     ) : null}
                   </div>
-            <InventoryPackSelect
-              index={index}
-              items={card.items}
-              value={line.plasticStockId}
-              takenElsewhere={takenElsewhere}
-              onChange={(plasticStockId) =>
-                updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
-              }
-              onNotFound={() => setAddingLineKey(line.key)}
-            />
+                  <InventoryPackSelect
+                    index={index}
+                    items={card.items}
+                    value={line.plasticStockId}
+                    takenElsewhere={takenElsewhere}
+                    onChange={(plasticStockId) =>
+                      updateLine(line.key, { plasticStockId, boxes: null, custom: '' })
+                    }
+                    onNotFound={() => setAddingLineKey(line.key)}
+                  />
                   {selected ? (
                     <>
                       <div className="flex flex-wrap gap-2">
@@ -799,7 +826,9 @@ function StationScanCard({
                         min={1}
                         step={1}
                         value={line.custom}
-                        onChange={(event) => updateLine(line.key, { custom: event.target.value, boxes: null })}
+                        onChange={(event) =>
+                          updateLine(line.key, { custom: event.target.value, boxes: null })
+                        }
                         placeholder={`Packs, max ${selected.boxesOnHand}`}
                       />
                     </>
@@ -812,7 +841,12 @@ function StationScanCard({
           {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
           {success ? <StatusMessage tone="success">{success}</StatusMessage> : null}
 
-          <Button type="button" className="w-full" disabled={submitting || !online} onClick={() => void onSubmit()}>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={submitting || !online}
+            onClick={() => void onSubmit()}
+          >
             {submitting ? 'Submitting…' : '3. Submit all'}
           </Button>
           <p className="text-xs text-muted">
@@ -863,7 +897,8 @@ function CentralScanCard({
   online: boolean;
   onDone: () => void;
 }) {
-  const [transferLot, { isLoading: transferringLot }] = useTransferInventoryPublicInsideLabMutation();
+  const [transferLot, { isLoading: transferringLot }] =
+    useTransferInventoryPublicInsideLabMutation();
   const [issueBatch, { isLoading: issuingPlastic }] = useIssueInventoryPublicPlasticBatchMutation();
   const [employeeId, setEmployeeId] = useState('');
   const [mode, setMode] = useState<'transfer' | 'box'>(card.lots.length > 0 ? 'transfer' : 'box');
@@ -874,7 +909,9 @@ function CentralScanCard({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const selectedLot: InventoryPublicCentralLotItem | undefined = card.lots.find((lot) => lot.id === lotId);
+  const selectedLot: InventoryPublicCentralLotItem | undefined = card.lots.find(
+    (lot) => lot.id === lotId,
+  );
 
   const empty = card.lots.length === 0 && card.plasticItems.length === 0;
   const submitting = transferringLot || issuingPlastic;
@@ -891,7 +928,9 @@ function CentralScanCard({
     setError(null);
     setSuccess(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — transfer was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — transfer was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -914,7 +953,9 @@ function CentralScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — transfer was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — transfer was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to transfer lot.'));
@@ -925,7 +966,9 @@ function CentralScanCard({
     setError(null);
     setSuccess(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — usage was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -941,7 +984,9 @@ function CentralScanCard({
       setError('Choose an item on every row, or remove the empty row.');
       return;
     }
-    if (parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)) {
+    if (
+      parsed.some((line) => line.boxes == null || !Number.isFinite(line.boxes) || line.boxes <= 0)
+    ) {
       setError('Enter how many packs for each item.');
       return;
     }
@@ -969,7 +1014,9 @@ function CentralScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — usage was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to submit usage.'));
@@ -1009,7 +1056,7 @@ function CentralScanCard({
         </div>
       ) : (
         <div className="mt-8 space-y-5">
-            <div>
+          <div>
             <Label htmlFor="central-employee">1. Your name</Label>
             <InventoryEmployeeSelect
               id="central-employee"
@@ -1030,7 +1077,9 @@ function CentralScanCard({
             </button>
           ) : null}
 
-          {card.centralKind === 'stock_room' && card.lots.length > 0 && card.plasticItems.length > 0 ? (
+          {card.centralKind === 'stock_room' &&
+          card.lots.length > 0 &&
+          card.plasticItems.length > 0 ? (
             <div className="flex gap-2">
               <button
                 type="button"
@@ -1158,24 +1207,24 @@ function CentralScanCard({
                         <>
                           <div className="flex flex-wrap gap-2">
                             {selected.qtyChips.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    className={`rounded border px-3 py-2 text-sm tabular-nums ${
+                              <button
+                                key={chip}
+                                type="button"
+                                className={`rounded border px-3 py-2 text-sm tabular-nums ${
                                   line.boxes === chip && !line.custom.trim()
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-border bg-background'
-                    }`}
+                                    ? 'border-foreground bg-foreground text-background'
+                                    : 'border-border bg-background'
+                                }`}
                                 onClick={() => updateLine(line.key, { boxes: chip, custom: '' })}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-                <Input
-                  type="number"
-                  min={1}
-                  step={1}
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                          <Input
+                            type="number"
+                            min={1}
+                            step={1}
                             value={line.custom}
                             onChange={(event) =>
                               updateLine(line.key, { custom: event.target.value, boxes: null })
@@ -1280,7 +1329,17 @@ function emptyPrimerRow(): {
 }
 
 function pcrVialOptions(
-  items: Array<{ vials: Array<{ lotId: string; labId: string; manufacturerLot: string; lotSeq: number; remainingQty: number; unit: string; catalogItemName: string }> }>,
+  items: Array<{
+    vials: Array<{
+      lotId: string;
+      labId: string;
+      manufacturerLot: string;
+      lotSeq: number;
+      remainingQty: number;
+      unit: string;
+      catalogItemName: string;
+    }>;
+  }>,
 ) {
   return items.flatMap((item) =>
     item.vials.map((vial) => ({
@@ -1335,7 +1394,8 @@ function LabScanCard({
   onDone: () => void;
 }) {
   const [submitUsage, { isLoading: submitting }] = useSubmitInventoryPublicLabUsageMutation();
-  const [submitManual, { isLoading: submittingManual }] = useSubmitInventoryPublicLabManualUsageMutation();
+  const [submitManual, { isLoading: submittingManual }] =
+    useSubmitInventoryPublicLabManualUsageMutation();
   const [fetchSop, { isFetching: loadingSop }] = useLazyGetInventoryPublicRecipeSopQuery();
   const [employeeId, setEmployeeId] = useState('');
   const [activityId, setActivityId] = useState('');
@@ -1405,10 +1465,14 @@ function LabScanCard({
     activityId,
     { skip: !activityId || !isGel || isManual, refetchOnMountOrArgChange: true },
   );
-  const { data: labCatalogData, isFetching: loadingLabCatalog, refetch: refetchLabCatalog } = useGetInventoryPublicLabCatalogQuery(
-    token,
-    { skip: !token || !isManual, refetchOnMountOrArgChange: true },
-  );
+  const {
+    data: labCatalogData,
+    isFetching: loadingLabCatalog,
+    refetch: refetchLabCatalog,
+  } = useGetInventoryPublicLabCatalogQuery(token, {
+    skip: !token || !isManual,
+    refetchOnMountOrArgChange: true,
+  });
   const {
     data: distilledWaterStockData,
     isFetching: loadingDistilledWaterStock,
@@ -1418,15 +1482,27 @@ function LabScanCard({
     refetchOnMountOrArgChange: true,
   });
   const distilledWaterStock = distilledWaterStockData?.data;
-  const { data: pcrTestsData, isFetching: loadingPcrTests } = useGetInventoryPublicPcrTestingTypesQuery(
-    activityId,
-    { skip: !activityId || !isPcr || !pcrTestingEnabled, refetchOnMountOrArgChange: true },
+  const { data: pcrTestsData, isFetching: loadingPcrTests } =
+    useGetInventoryPublicPcrTestingTypesQuery(activityId, {
+      skip: !activityId || !isPcr || !pcrTestingEnabled,
+      refetchOnMountOrArgChange: true,
+    });
+  const {
+    data: pcrStockData,
+    isFetching: loadingPcrStock,
+    refetch: refetchPcrStock,
+  } = useGetInventoryPublicPcrStockQuery(
+    { token, employeeId },
+    {
+      skip: !token || !isPcr || usingKit === 'yes',
+      refetchOnMountOrArgChange: true,
+    },
   );
-  const { data: pcrStockData, isFetching: loadingPcrStock, refetch: refetchPcrStock } = useGetInventoryPublicPcrStockQuery(token, {
-    skip: !token || !isPcr || usingKit === 'yes',
-    refetchOnMountOrArgChange: true,
-  });
-  const { data: kitsData, isFetching: loadingKits, refetch: refetchKits } = useGetInventoryPublicKitsQuery(
+  const {
+    data: kitsData,
+    isFetching: loadingKits,
+    refetch: refetchKits,
+  } = useGetInventoryPublicKitsQuery(
     { token, activityId },
     {
       skip: !token || !activityId || isManual || !allowsKit || usingKit !== 'yes',
@@ -1628,14 +1704,24 @@ function LabScanCard({
         lotId: previous.get(row.key) ?? '',
       }));
     });
-  }, [isGel, gelChart, gelPercent, gelVolumeMl, gelSelectionOk, selectedGelPercent, selectedGelVolume]);
+  }, [
+    isGel,
+    gelChart,
+    gelPercent,
+    gelVolumeMl,
+    gelSelectionOk,
+    selectedGelPercent,
+    selectedGelVolume,
+  ]);
 
   async function onSubmitManual() {
     setError(null);
     setSuccess(null);
     setWarning(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — usage was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -1663,9 +1749,11 @@ function LabScanCard({
         setError('Each component volume must be a positive number.');
         return;
       }
-      const catalogName =
-        labCatalogItems.find((item) => item.id === row.catalogItemId)?.name ?? '';
-      if (isDistilledWaterChoice(distilledWaterStock, row.catalogItemId, catalogName) && !row.lotId) {
+      const catalogName = labCatalogItems.find((item) => item.id === row.catalogItemId)?.name ?? '';
+      if (
+        isDistilledWaterChoice(distilledWaterStock, row.catalogItemId, catalogName) &&
+        !row.lotId
+      ) {
         setError('Select which distilled water bottle was used.');
         return;
       }
@@ -1708,7 +1796,9 @@ function LabScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — usage was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to save manual protocol.'));
@@ -1720,7 +1810,9 @@ function LabScanCard({
     setSuccess(null);
     setWarning(null);
     if (!online) {
-      setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+      setError(
+        'You are offline. Connect to the network before submitting — usage was not recorded.',
+      );
       return;
     }
     if (!employeeId) {
@@ -1761,7 +1853,9 @@ function LabScanCard({
         }).unwrap();
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
         if (!deducted) {
-          setError('The run was saved, but kit reactions were not deducted. Tell Inventory Manager before submitting this run again.');
+          setError(
+            'The run was saved, but kit reactions were not deducted. Tell Inventory Manager before submitting this run again.',
+          );
           return;
         }
         setSuccess(
@@ -1773,7 +1867,9 @@ function LabScanCard({
         onDone();
       } catch (cause) {
         if (typeof navigator !== 'undefined' && !navigator.onLine) {
-          setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+          setError(
+            'You are offline. Connect to the network before submitting — usage was not recorded.',
+          );
           return;
         }
         setError(apiErrorMessage(cause, 'Unable to submit kit usage.'));
@@ -1821,7 +1917,8 @@ function LabScanCard({
         setError('Say whether a primer was used.');
         return;
       }
-      const primers: Array<{ lotId: string; volumePerReaction: number; unit: ManualProtocolUnit }> = [];
+      const primers: Array<{ lotId: string; volumePerReaction: number; unit: ManualProtocolUnit }> =
+        [];
       if (primerUsed === 'yes') {
         for (const [index, row] of primerRows.entries()) {
           if (!row.lotId) {
@@ -1882,7 +1979,11 @@ function LabScanCard({
         }).unwrap();
         const deducted = result.data.components.filter((line) => line.qtyDeducted != null).length;
         const missed = result.data.components.filter(
-          (line) => line.lotId && line.quantityValue != null && line.quantityValue > 0 && line.qtyDeducted == null,
+          (line) =>
+            line.lotId &&
+            line.quantityValue != null &&
+            line.quantityValue > 0 &&
+            line.qtyDeducted == null,
         );
         if (missed.length) {
           setError(
@@ -1960,7 +2061,9 @@ function LabScanCard({
     }
     const zeroQty = lines.find((row) => row.quantityValue !== null && row.quantityValue <= 0);
     if (zeroQty) {
-      setError(`Cannot deduct ${zeroQty.name}. Enter a quantity greater than 0. Usage was not recorded.`);
+      setError(
+        `Cannot deduct ${zeroQty.name}. Enter a quantity greater than 0. Usage was not recorded.`,
+      );
       return;
     }
     const missingBottle = lines.find(
@@ -2013,7 +2116,9 @@ function LabScanCard({
       onDone();
     } catch (cause) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setError('You are offline. Connect to the network before submitting — usage was not recorded.');
+        setError(
+          'You are offline. Connect to the network before submitting — usage was not recorded.',
+        );
         return;
       }
       setError(apiErrorMessage(cause, 'Unable to submit lab usage.'));
@@ -2072,7 +2177,10 @@ function LabScanCard({
                 className={SELECT_CLASS}
                 value={usingKit}
                 onChange={(event) => {
-                  const next = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                  const next =
+                    event.target.value === 'yes' || event.target.value === 'no'
+                      ? event.target.value
+                      : '';
                   setUsingKit(next);
                   setKitLotId('');
                 }}
@@ -2088,7 +2196,8 @@ function LabScanCard({
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Kit</p>
               <p className="text-xs text-muted">
-                Choose the kit and the reactions used. Stock deducts those reactions from the selected kit.
+                Choose the kit and the reactions used. Stock deducts those reactions from the
+                selected kit.
               </p>
               <div>
                 <Label htmlFor="lab-kit">Kit</Label>
@@ -2105,12 +2214,18 @@ function LabScanCard({
                   options={insideKits.map((kit) => ({
                     value: kit.lotId,
                     label: `${kit.name} · ${kit.labId} · ${kit.reactionsRemaining} reactions left`,
-                    searchTerms: [kit.labId, kit.manufacturerLot, kit.batchNumber, kit.catalogNumber],
+                    searchTerms: [
+                      kit.labId,
+                      kit.manufacturerLot,
+                      kit.batchNumber,
+                      kit.catalogNumber,
+                    ],
                   }))}
                 />
                 {!loadingKits && insideKits.length === 0 ? (
                   <p className="mt-1 text-xs text-muted">
-                    No Inside lab kit has reactions recorded yet. Transfer the kit Inside lab and record its reactions.
+                    No Inside lab kit has reactions recorded yet. Transfer the kit Inside lab and
+                    record its reactions.
                   </p>
                 ) : null}
               </div>
@@ -2154,8 +2269,8 @@ function LabScanCard({
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Work type : Manual</p>
               <p className="text-xs text-muted">
-                First-time R&amp;D protocol. Save &amp; submit creates a new work type you can pick next
-                time (with Nx).
+                First-time R&amp;D protocol. Save &amp; submit creates a new work type you can pick
+                next time (with Nx).
               </p>
               <div>
                 <Label htmlFor="lab-protocol-name">Name of the protocol</Label>
@@ -2219,7 +2334,9 @@ function LabScanCard({
                         loadError={distilledWaterStockError}
                         onChange={(lotId) =>
                           setManualComponents((current) =>
-                            current.map((item) => (item.key === row.key ? { ...item, lotId } : item)),
+                            current.map((item) =>
+                              item.key === row.key ? { ...item, lotId } : item,
+                            ),
                           )
                         }
                       />
@@ -2291,8 +2408,9 @@ function LabScanCard({
             <div className="space-y-4 rounded border border-border p-3">
               <p className="text-sm font-medium">Work type : PCR reaction</p>
               <p className="text-xs text-muted">
-                Choose the master mix vial, then NFW or DEPC, primers, and DNA. Enter the volume
-                used per reaction. Stock deducts from the selected vials (volume × Nx).
+                Choose your name first. Master mix vials allotted to you are listed for that
+                employee. Then choose NFW or DEPC, primers, and DNA. Enter the volume used per
+                reaction. Stock deducts from the selected vials (volume × Nx).
               </p>
 
               <label className="flex items-center gap-2 text-sm">
@@ -2332,7 +2450,7 @@ function LabScanCard({
                       searchTerms: (row.components ?? []).map((component) => component.name),
                     }))}
                   />
-              </div>
+                </div>
               ) : null}
 
               <div>
@@ -2385,7 +2503,9 @@ function LabScanCard({
                       ? 'Loading…'
                       : masterMixVials.length
                         ? 'Select Lab ID, lot, and vial'
-                        : 'No Inside lab vial available'
+                        : employeeId
+                          ? 'No master mix vial allotted to you'
+                          : 'Select your name first'
                   }
                   searchPlaceholder="Search Lab ID, lot, or vial…"
                   notFoundLabel="Not found? Add master mix"
@@ -2393,8 +2513,15 @@ function LabScanCard({
                   options={masterMixVials.map((vial) => ({
                     value: vial.lotId,
                     name: vial.catalogItemName,
-                    label: `${vial.catalogItemName} · ${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
-                    searchTerms: [vial.labId, vial.manufacturerLot, String(vial.lotSeq), vial.catalogItemName],
+                    label: isMasterMixLotName(vial.catalogItemName)
+                      ? `${vial.catalogItemName} · Lot ${vial.manufacturerLot} · Vial ${vial.lotSeq} · ${vial.remainingQty} ${vial.unit}`
+                      : `${vial.catalogItemName} · ${formatInventoryVialLabel(vial)} · ${vial.remainingQty} ${vial.unit}`,
+                    searchTerms: [
+                      vial.labId,
+                      vial.manufacturerLot,
+                      String(vial.lotSeq),
+                      vial.catalogItemName,
+                    ],
                   }))}
                 />
               </div>
@@ -2417,9 +2544,7 @@ function LabScanCard({
                     id="lab-pcr-mm-unit"
                     className={SELECT_CLASS}
                     value={masterMixUnit}
-                    onChange={(event) =>
-                      setMasterMixUnit(event.target.value as ManualProtocolUnit)
-                    }
+                    onChange={(event) => setMasterMixUnit(event.target.value as ManualProtocolUnit)}
                   >
                     {MANUAL_PROTOCOL_UNITS.map((unit) => (
                       <option key={unit} value={unit}>
@@ -2436,7 +2561,10 @@ function LabScanCard({
                   className={SELECT_CLASS}
                   value={nfwUsed}
                   onChange={(event) => {
-                    const value = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                    const value =
+                      event.target.value === 'yes' || event.target.value === 'no'
+                        ? event.target.value
+                        : '';
                     setNfwUsed(value);
                     if (value !== 'yes') setNfwLotId('');
                   }}
@@ -2464,7 +2592,9 @@ function LabScanCard({
                     </select>
                   </div>
                   <div>
-                    <Label htmlFor="lab-pcr-nfw-vial">{nfwKind === 'depc' ? 'DEPC vial' : 'NFW vial'}</Label>
+                    <Label htmlFor="lab-pcr-nfw-vial">
+                      {nfwKind === 'depc' ? 'DEPC vial' : 'NFW vial'}
+                    </Label>
                     <InventorySearchSelect
                       id="lab-pcr-nfw-vial"
                       label={nfwKind === 'depc' ? 'DEPC vial' : 'NFW vial'}
@@ -2516,9 +2646,13 @@ function LabScanCard({
                   className={SELECT_CLASS}
                   value={primerUsed}
                   onChange={(event) => {
-                    const value = event.target.value === 'yes' || event.target.value === 'no' ? event.target.value : '';
+                    const value =
+                      event.target.value === 'yes' || event.target.value === 'no'
+                        ? event.target.value
+                        : '';
                     setPrimerUsed(value);
-                    if (value === 'yes' && primerRows.length === 0) setPrimerRows([emptyPrimerRow()]);
+                    if (value === 'yes' && primerRows.length === 0)
+                      setPrimerRows([emptyPrimerRow()]);
                   }}
                 >
                   <option value="">Select</option>
@@ -2537,7 +2671,9 @@ function LabScanCard({
                             type="button"
                             className="text-xs underline-offset-2 hover:underline"
                             onClick={() =>
-                              setPrimerRows((current) => current.filter((item) => item.key !== row.key))
+                              setPrimerRows((current) =>
+                                current.filter((item) => item.key !== row.key),
+                              )
                             }
                           >
                             Remove
@@ -2550,7 +2686,9 @@ function LabScanCard({
                         value={row.lotId}
                         onChange={(value) =>
                           setPrimerRows((current) =>
-                            current.map((item) => (item.key === row.key ? { ...item, lotId: value } : item)),
+                            current.map((item) =>
+                              item.key === row.key ? { ...item, lotId: value } : item,
+                            ),
                           )
                         }
                         disabled={loadingPcrStock}
@@ -2737,7 +2875,9 @@ function LabScanCard({
                 value={recipeId}
                 onChange={setRecipeId}
                 disabled={loadingRecipes}
-                emptyLabel={loadingRecipes ? 'Loading…' : isMethod ? 'Select method' : 'Select recipe'}
+                emptyLabel={
+                  loadingRecipes ? 'Loading…' : isMethod ? 'Select method' : 'Select recipe'
+                }
                 searchPlaceholder="Search recipe, method, or ingredient…"
                 options={recipes.map((recipe) => recipeSearchOption(recipe, !isMethod))}
               />
@@ -2750,7 +2890,9 @@ function LabScanCard({
                 <div className="flex items-center justify-between gap-3 rounded border border-border px-3 py-2">
                   <div>
                     <p className="text-sm font-medium">SOP</p>
-                    <p className="text-xs text-muted">{selectedRecipe.sopTitle || 'Linked procedure'}</p>
+                    <p className="text-xs text-muted">
+                      {selectedRecipe.sopTitle || 'Linked procedure'}
+                    </p>
                   </div>
                   <Button
                     type="button"
@@ -2766,7 +2908,10 @@ function LabScanCard({
                       void (async () => {
                         setError(null);
                         try {
-                          const result = await fetchSop({ token, recipeId: selectedRecipe.id }).unwrap();
+                          const result = await fetchSop({
+                            token,
+                            recipeId: selectedRecipe.id,
+                          }).unwrap();
                           const previewUrl = createPdfPreviewUrl(result.data.contentBase64);
                           showPdfPreview(previewWindow, previewUrl);
                           revokePdfPreviewUrl(previewUrl);
@@ -2797,14 +2942,17 @@ function LabScanCard({
                   <p className="mt-1 text-xs text-muted">
                     Default 1. Enter 2 if you ran this method twice (logged as 2X).
                   </p>
-              </div>
+                </div>
               ) : null}
 
               {!isNx && selectedRecipe.finalVolumeValue != null ? (
                 <div>
                   <Label htmlFor="lab-output-qty">
                     {selectedRecipe.createsOutputLot ? 'Output qty' : 'Prepared volume'} (
-                    {selectedRecipe.finalVolumeUnit || selectedRecipe.outputCatalogItemName || 'units'})
+                    {selectedRecipe.finalVolumeUnit ||
+                      selectedRecipe.outputCatalogItemName ||
+                      'units'}
+                    )
                   </Label>
                   <Input
                     id="lab-output-qty"
@@ -2822,9 +2970,7 @@ function LabScanCard({
             </>
           ) : null}
 
-          {!isManual &&
-          !isPcr &&
-          ((selectedRecipe && !isGel) || (isGel && gelSelectionOk)) ? (
+          {!isManual && !isPcr && ((selectedRecipe && !isGel) || (isGel && gelSelectionOk)) ? (
             <div className="space-y-3">
               <Label>
                 {isGel
@@ -2913,7 +3059,11 @@ function LabScanCard({
                       ) : null}
                     </>
                   )}
-                  {isDistilledWaterChoice(distilledWaterStock, component.catalogItemId, component.name) ? (
+                  {isDistilledWaterChoice(
+                    distilledWaterStock,
+                    component.catalogItemId,
+                    component.name,
+                  ) ? (
                     <DistilledWaterBottleSelect
                       id={`lab-dw-${component.key}`}
                       stock={distilledWaterStock}
@@ -2922,7 +3072,9 @@ function LabScanCard({
                       loadError={distilledWaterStockError}
                       onChange={(lotId) =>
                         setComponents((current) =>
-                          current.map((row) => (row.key === component.key ? { ...row, lotId } : row)),
+                          current.map((row) =>
+                            row.key === component.key ? { ...row, lotId } : row,
+                          ),
                         )
                       }
                     />
@@ -2972,16 +3124,16 @@ function LabScanCard({
             {!activityId
               ? 'Submit records the run and deducts Inside lab stock. If stock cannot be deducted, the run is not recorded.'
               : isManual
-              ? 'Save and submit records this run and deducts matched Inside lab stock. If a deduction fails, the run is not recorded.'
-              : allowsKit && usingKit === 'yes'
-                ? 'Submit records this kit use and deducts the reactions from the selected Inside lab kit. If the kit cannot be deducted, the run is not recorded.'
-                : isPcr
-                ? 'Submit records this PCR run and deducts the selected vials. If a vial cannot be deducted, the run is not recorded. Manually extracted DNA is logged without a stock deduction.'
-                : isGel
-                  ? 'Submit records this gel and deducts agarose, 1X TAE, and EtBr stock. If any of those cannot be deducted, the run is not recorded.'
-                  : isMethod
-                    ? 'Submit records this method run and deducts the component stock. If any component with a quantity cannot be deducted, the run is not recorded.'
-                    : 'Submit records this prep and deducts the component stock. Prepared volume scales the amounts. If any component with a quantity cannot be deducted, the run is not recorded.'}
+                ? 'Save and submit records this run and deducts matched Inside lab stock. If a deduction fails, the run is not recorded.'
+                : allowsKit && usingKit === 'yes'
+                  ? 'Submit records this kit use and deducts the reactions from the selected Inside lab kit. If the kit cannot be deducted, the run is not recorded.'
+                  : isPcr
+                    ? 'Submit records this PCR run and deducts the selected vials. If a vial cannot be deducted, the run is not recorded. Manually extracted DNA is logged without a stock deduction.'
+                    : isGel
+                      ? 'Submit records this gel and deducts agarose, 1X TAE, and EtBr stock. If any of those cannot be deducted, the run is not recorded.'
+                      : isMethod
+                        ? 'Submit records this method run and deducts the component stock. If any component with a quantity cannot be deducted, the run is not recorded.'
+                        : 'Submit records this prep and deducts the component stock. Prepared volume scales the amounts. If any component with a quantity cannot be deducted, the run is not recorded.'}
           </p>
           <p className="text-xs text-muted">
             <Link href="/scan" className="underline-offset-2 hover:underline">
@@ -3011,7 +3163,9 @@ function LabScanCard({
             } else if (addRole === 'catalog' && addManualKey) {
               setManualComponents((current) =>
                 current.map((item) =>
-                  item.key === addManualKey ? { ...item, catalogItemId: result.catalogItemId } : item,
+                  item.key === addManualKey
+                    ? { ...item, catalogItemId: result.catalogItemId }
+                    : item,
                 ),
               );
               void refetchLabCatalog();
@@ -3024,7 +3178,9 @@ function LabScanCard({
               void refetchPcrStock();
             } else if (addRole === 'primer' && result.lotId && addPrimerKey) {
               setPrimerRows((current) =>
-                current.map((item) => (item.key === addPrimerKey ? { ...item, lotId: result.lotId! } : item)),
+                current.map((item) =>
+                  item.key === addPrimerKey ? { ...item, lotId: result.lotId! } : item,
+                ),
               );
               void refetchPcrStock();
             } else if (addRole === 'dna' && result.lotId) {

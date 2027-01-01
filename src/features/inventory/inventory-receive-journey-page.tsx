@@ -5,12 +5,7 @@ import { useRouter } from 'next/navigation';
 import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
@@ -71,12 +66,14 @@ function fileToBase64(file: File): Promise<string> {
 
 const PHYSICAL_STATES = ['Solid', 'Liquid', 'Gas', 'Powder', 'Gel', 'Other'] as const;
 
-
 /** Reject non-numeric tokens; parseQtyChipsInput only filters them out. */
 function validateQtyChipsField(raw: string, opts: { integers: boolean }): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const parts = trimmed.split(/[,;\s]+/).map((part) => part.trim()).filter(Boolean);
+  const parts = trimmed
+    .split(/[,;\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
   if (parts.length > 15) return 'At most 15 qty chips are allowed.';
   const nums = parts.map((part) => Number(part));
   if (nums.some((n) => !Number.isFinite(n) || n <= 0)) {
@@ -101,8 +98,7 @@ export function InventoryReceiveJourneyPage() {
   const toast = useToast();
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canLots = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
-  const canPlastic =
-    permissions.includes(PERMISSIONS.INVENTORY_PLASTIC_MANAGE) || canLots;
+  const canPlastic = permissions.includes(PERMISSIONS.INVENTORY_PLASTIC_MANAGE) || canLots;
   const canManage = canLots || canPlastic;
 
   const { data: catalogData } = useGetInventoryCatalogQuery(undefined, { skip: !canManage });
@@ -111,14 +107,18 @@ export function InventoryReceiveJourneyPage() {
   const { data: centralData } = useGetInventoryCentralQrsQuery(undefined, { skip: !canManage });
 
   const [receiveLot, { isLoading: receivingLot }] = useReceiveInventoryLotMutation();
-  const [receivePlastic, { isLoading: receivingPlastic }] = useReceiveInventoryPlasticStockMutation();
+  const [receivePlastic, { isLoading: receivingPlastic }] =
+    useReceiveInventoryPlasticStockMutation();
   const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
-  const [uploadDocument, { isLoading: uploadingDocument }] = useUploadInventoryLotDocumentMutation();
+  const [uploadDocument, { isLoading: uploadingDocument }] =
+    useUploadInventoryLotDocumentMutation();
   const [sdsFile, setSdsFile] = useState<File | null>(null);
   const [coaFile, setCoaFile] = useState<File | null>(null);
   const [tdsFile, setTdsFile] = useState<File | null>(null);
 
-  const [draft, setDraft] = useState<ReceiveJourneyDraft>(() => emptyReceiveJourneyDraft(todayInIst()));
+  const [draft, setDraft] = useState<ReceiveJourneyDraft>(() =>
+    emptyReceiveJourneyDraft(todayInIst()),
+  );
   const [hydrated, setHydrated] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -136,7 +136,10 @@ export function InventoryReceiveJourneyPage() {
   }, [draft, hydrated]);
 
   const categories = useMemo(
-    () => (categoriesData?.data ?? []).slice().sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
+    () =>
+      (categoriesData?.data ?? [])
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)),
     [categoriesData?.data],
   );
   const locations = useMemo(
@@ -147,7 +150,9 @@ export function InventoryReceiveJourneyPage() {
     () =>
       (centralData?.data ?? []).filter(
         (item) =>
-          item.status === 'active' && item.kind !== 'storage_guide' && item.kind !== 'distilled_water',
+          item.status === 'active' &&
+          item.kind !== 'storage_guide' &&
+          item.kind !== 'distilled_water',
       ),
     [centralData?.data],
   );
@@ -198,7 +203,9 @@ export function InventoryReceiveJourneyPage() {
     if (isMeasured) {
       const qty = Number(draft.qty);
       if (!Number.isFinite(qty) || qty <= 0) {
-        return isKit ? 'Reactions in each kit must be a positive number.' : 'Amount received must be a positive number.';
+        return isKit
+          ? 'Reactions in each kit must be a positive number.'
+          : 'Amount received must be a positive number.';
       }
       const quantity = Number(draft.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_RECEIVE_QUANTITY) {
@@ -213,7 +220,8 @@ export function InventoryReceiveJourneyPage() {
         }
       }
       for (const file of [sdsFile, coaFile, tdsFile]) {
-        if (file && !file.name.toLowerCase().endsWith('.pdf')) return 'SDS, COA, and TDS must be PDF files.';
+        if (file && !file.name.toLowerCase().endsWith('.pdf'))
+          return 'SDS, COA, and TDS must be PDF files.';
       }
       const chipsError = validateQtyChipsField(draft.qtyChips, { integers: false });
       if (chipsError) return chipsError;
@@ -349,7 +357,9 @@ export function InventoryReceiveJourneyPage() {
               }))
             : undefined,
         }).unwrap();
-        const lotIds = created.data.receivedLotIds?.length ? created.data.receivedLotIds : [created.data.id];
+        const lotIds = created.data.receivedLotIds?.length
+          ? created.data.receivedLotIds
+          : [created.data.id];
         const uploads: Array<{ kind: 'sds' | 'coa' | 'tds'; file: File | null }> = [
           { kind: 'sds', file: sdsFile },
           { kind: 'coa', file: coaFile },
@@ -367,7 +377,10 @@ export function InventoryReceiveJourneyPage() {
             }).unwrap();
           }
         } catch (cause) {
-          documentError = apiErrorMessage(cause, 'Stock was received, but a PDF could not be uploaded.');
+          documentError = apiErrorMessage(
+            cause,
+            'Stock was received, but a PDF could not be uploaded.',
+          );
         }
         clearReceiveJourneyDraft();
         if (documentError) toast.error(documentError);
@@ -435,8 +448,8 @@ export function InventoryReceiveJourneyPage() {
         </button>
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        One receive journey for every category. Choose the usage area first — stock attaches there for
-        scanning. Shelf placement is set separately. No per-bottle QR is printed.
+        One receive journey for every category. Choose the usage area first — stock attaches there
+        for scanning. Shelf placement is set separately. No per-bottle QR is printed.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -460,7 +473,9 @@ export function InventoryReceiveJourneyPage() {
                     {done ? '✓' : item.step}
                   </span>
                   <div>
-                    <p className={`text-sm font-medium ${active ? 'text-foreground' : 'text-muted'}`}>
+                    <p
+                      className={`text-sm font-medium ${active ? 'text-foreground' : 'text-muted'}`}
+                    >
                       {item.title}
                     </p>
                     <p className="text-xs text-muted">{item.subtitle}</p>
@@ -905,7 +920,8 @@ function StepDetails({
                 placeholder="NA if no lot is printed"
               />
               <p className="mt-1 text-xs text-muted">
-                Leave blank to store NA. Same lot can cover many vials. Each vial gets its own Lab ID and a vial number.
+                Leave blank to store NA. Same lot can cover many vials. Each vial keeps its vial
+                number. A master mix lot gets one Lab ID. Other items still get one Lab ID per vial.
               </p>
             </div>
             <div>
@@ -943,7 +959,9 @@ function StepDetails({
                 {isKit
                   ? 'Number of identical kits. Each kit is received as a separate lot with the next kit number.'
                   : 'Number of identical bottles or containers. Each one is received as a separate vial with the next vial number under this lot.'}
-                {Number(draft.qty) > 0 && Number.isInteger(Number(draft.quantity)) && Number(draft.quantity) > 1
+                {Number(draft.qty) > 0 &&
+                Number.isInteger(Number(draft.quantity)) &&
+                Number(draft.quantity) > 1
                   ? ` Total: ${formatTotalAmount(draft.qty, draft.quantity)} ${selectedItem?.unit ?? ''}.`
                   : ''}
               </p>
@@ -1121,7 +1139,9 @@ function StepDetails({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => onChange({ kitComponents: [...draft.kitComponents, emptyKitComponent()] })}
+                  onClick={() =>
+                    onChange({ kitComponents: [...draft.kitComponents, emptyKitComponent()] })
+                  }
                 >
                   Add component
                 </Button>
@@ -1136,7 +1156,9 @@ function StepDetails({
                         variant="outline"
                         onClick={() =>
                           onChange({
-                            kitComponents: draft.kitComponents.filter((_, rowIndex) => rowIndex !== index),
+                            kitComponents: draft.kitComponents.filter(
+                              (_, rowIndex) => rowIndex !== index,
+                            ),
                           })
                         }
                       >
@@ -1312,8 +1334,8 @@ function StepReview({
       <div>
         <h2 className="text-lg font-medium">Confirm receive</h2>
         <p className="mt-1 text-sm text-muted">
-          Stock will attach to <span className="text-foreground">{roomName}</span>. Usage is recorded
-          by scanning that usage area QR.
+          Stock will attach to <span className="text-foreground">{roomName}</span>. Usage is
+          recorded by scanning that usage area QR.
         </p>
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -1419,7 +1441,11 @@ function StepReview({
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Documents</dt>
               <dd>
-                {[sdsName && `SDS ${sdsName}`, coaName && `COA ${coaName}`, tdsName && `TDS ${tdsName}`]
+                {[
+                  sdsName && `SDS ${sdsName}`,
+                  coaName && `COA ${coaName}`,
+                  tdsName && `TDS ${tdsName}`,
+                ]
                   .filter(Boolean)
                   .join(' · ') || '—'}
               </dd>
@@ -1430,7 +1456,13 @@ function StepReview({
                 <dd>
                   {draft.kitComponents
                     .map((component) =>
-                      [component.name, component.mkuId, component.refId, component.catalogueId, component.lotNumber]
+                      [
+                        component.name,
+                        component.mkuId,
+                        component.refId,
+                        component.catalogueId,
+                        component.lotNumber,
+                      ]
                         .map((value) => value.trim())
                         .filter(Boolean)
                         .join(' · '),
@@ -1446,7 +1478,8 @@ function StepReview({
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Total amount</dt>
               <dd>
-                {formatTotalAmount(draft.qty, draft.quantity)} {isKit ? 'reactions' : (item?.unit ?? '')}
+                {formatTotalAmount(draft.qty, draft.quantity)}{' '}
+                {isKit ? 'reactions' : (item?.unit ?? '')}
               </dd>
             </div>
           </>

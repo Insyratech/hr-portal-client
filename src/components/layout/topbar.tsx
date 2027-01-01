@@ -129,23 +129,107 @@ function EmployeeWorkMenu() {
   );
 }
 
-function EmployeeQmsLink() {
+function EmployeeQmsMenu() {
   const pathname = usePathname();
   const qmsItems = useQmsNavItems();
-  const item = qmsItems[0];
-  if (!item) return null;
-  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  const competingHrefs = qmsItems.map((item) => item.href);
+  const qmsActive = pathname === '/qms' || pathname.startsWith('/qms/');
+  const menuId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [open, setOpen] = useState(false);
+
+  function clearCloseTimer() {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }
+
+  function openMenu() {
+    clearCloseTimer();
+    setOpen(true);
+  }
+
+  function scheduleClose() {
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => setOpen(false), 120);
+  }
+
+  useEffect(() => {
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+      clearCloseTimer();
+    };
+  }, []);
+
+  if (qmsItems.length === 0) return null;
+
   return (
-    <Link
-      href={item.href}
-      className={cn(
-        'inline-flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-sm transition-colors lg:px-3',
-        active ? 'bg-surface text-foreground' : 'text-muted hover:bg-surface hover:text-foreground',
-      )}
+    <div
+      ref={rootRef}
+      className="relative"
+      onMouseEnter={openMenu}
+      onMouseLeave={scheduleClose}
     >
-      <Icon name={item.icon} className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">{item.label}</span>
-    </Link>
+      <Link
+        href="/qms/forms"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        className={cn(
+          'inline-flex shrink-0 items-center gap-2 rounded px-2.5 py-2 text-sm transition-colors lg:px-3',
+          qmsActive || open
+            ? 'bg-surface text-foreground'
+            : 'text-muted hover:bg-surface hover:text-foreground',
+        )}
+        onFocus={openMenu}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="file" className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">QMS</span>
+        <Icon name="chevron-down" className={cn('h-3 w-3 opacity-70 transition', open && 'rotate-180')} />
+      </Link>
+      {open ? (
+        <div
+          id={menuId}
+          role="menu"
+          className="absolute left-0 top-[calc(100%+0.35rem)] z-[60] w-52 rounded border border-border bg-background py-1 shadow-card"
+          onMouseEnter={openMenu}
+          onMouseLeave={scheduleClose}
+        >
+          {qmsItems.map((item) => {
+            const active = isNavActive(pathname, item.href, competingHrefs);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                role="menuitem"
+                className={cn(
+                  'flex items-center gap-2 px-3 py-2.5 text-sm transition-colors',
+                  active
+                    ? 'bg-foreground text-background'
+                    : 'text-foreground hover:bg-surface',
+                )}
+                onClick={() => setOpen(false)}
+              >
+                <Icon name={item.icon} className="h-3.5 w-3.5" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -397,7 +481,7 @@ export function Topbar({ variant }: { variant: ShellVariant }) {
               <Meta>ERP Portal</Meta>
               <div className="flex items-center gap-1 lg:hidden">
                 <MyProjectMenu />
-                <EmployeeQmsLink />
+                <EmployeeQmsMenu />
               </div>
               <nav className="hidden items-center gap-0.5 lg:flex lg:gap-1">
                 {EMPLOYEE_NAV.map((item) =>
@@ -405,7 +489,7 @@ export function Topbar({ variant }: { variant: ShellVariant }) {
                     <span key={item.href} className="contents">
                       <EmployeeWorkMenu />
                       <MyProjectMenu />
-                      <EmployeeQmsLink />
+                      <EmployeeQmsMenu />
                     </span>
                   ) : (
                     <Link

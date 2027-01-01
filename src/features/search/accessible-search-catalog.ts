@@ -32,6 +32,7 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
     'purchase policy',
   ],
   '/inventory/lots': ['lot', 'lots', 'qr lot', 'stock lot'],
+  '/inventory/master-mix': ['master mix', 'mastermix', 'freezer vials'],
   '/inventory/kits': ['kit', 'kits', 'kit status'],
   '/inventory/glassware': ['glassware', 'flask', 'glass'],
   '/inventory/pre-lots': ['prelot', 'pre-lot', 'pre lots'],
@@ -64,9 +65,7 @@ function pathTokens(href: string): string[] {
 
 function buildHaystack(item: NavItem, section: string): string {
   const aliases = HREF_ALIASES[item.href] ?? [];
-  return [item.label, section, ...pathTokens(item.href), ...aliases]
-    .join(' ')
-    .toLowerCase();
+  return [item.label, section, ...pathTokens(item.href), ...aliases].join(' ').toLowerCase();
 }
 
 function flattenSections(sections: readonly NavMenuSection[]): AccessibleSearchEntry[] {

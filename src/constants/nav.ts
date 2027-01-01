@@ -90,7 +90,9 @@ export const MY_WORK_NAV: readonly NavItem[] = [
 ];
 
 /** @deprecated Use GM_* — /admin redirects to /gm. */
-export const ADMIN_OVERVIEW_NAV: readonly NavItem[] = [{ href: '/gm', label: 'Overview', icon: 'overview' }];
+export const ADMIN_OVERVIEW_NAV: readonly NavItem[] = [
+  { href: '/gm', label: 'Overview', icon: 'overview' },
+];
 export const ADMIN_ORG_NAV: readonly NavItem[] = [];
 export const ADMIN_LEAVE_NAV: readonly NavItem[] = [];
 export const ADMIN_ATTENDANCE_NAV: readonly NavItem[] = [];
@@ -127,7 +129,9 @@ export const SUPER_ADMIN_CONFIG_NAV: readonly NavItem[] = [
   ...SUPER_ADMIN_SYSTEM_NAV,
 ];
 
-export const HR_OVERVIEW_NAV: readonly NavItem[] = [{ href: '/hr', label: 'Overview', icon: 'overview' }];
+export const HR_OVERVIEW_NAV: readonly NavItem[] = [
+  { href: '/hr', label: 'Overview', icon: 'overview' },
+];
 
 export const HR_ORG_NAV: readonly NavItem[] = [
   { href: '/hr/employees', label: 'Employees', icon: 'users' },
@@ -168,7 +172,9 @@ export const HR_NAV: readonly NavItem[] = [
   ...HR_WORK_NAV,
 ];
 
-export const GM_OVERVIEW_NAV: readonly NavItem[] = [{ href: '/gm', label: 'Overview', icon: 'overview' }];
+export const GM_OVERVIEW_NAV: readonly NavItem[] = [
+  { href: '/gm', label: 'Overview', icon: 'overview' },
+];
 
 export const GM_ORG_NAV: readonly NavItem[] = [
   { href: '/gm/employees', label: 'Employees', icon: 'users' },
@@ -352,6 +358,7 @@ export const INVENTORY_OVERVIEW_NAV: readonly NavItem[] = [
 export const INVENTORY_STOCK_NAV: readonly NavItem[] = [
   { href: '/inventory/receive', label: 'Receive', icon: 'file' },
   { href: '/inventory/lots', label: 'Lots', icon: 'grid' },
+  { href: '/inventory/master-mix', label: 'Master mix', icon: 'grid' },
   { href: '/inventory/kits', label: 'Kits', icon: 'grid' },
   { href: '/inventory/glassware', label: 'Glassware', icon: 'grid' },
   { href: '/inventory/pre-lots', label: 'Pre-lot', icon: 'grid' },
@@ -399,13 +406,13 @@ export function pathMatchesNavHref(pathname: string, href: string): boolean {
     return pathname === href;
   }
   if (href === '/work') {
-    return (
-      pathname === '/work' ||
-      (pathname.startsWith('/work/') && !isMyProjectArea(pathname))
-    );
+    return pathname === '/work' || (pathname.startsWith('/work/') && !isMyProjectArea(pathname));
   }
   if (href === '/leave') {
-    return pathname === '/leave' || (pathname.startsWith('/leave/') && !pathname.startsWith('/leave/holidays'));
+    return (
+      pathname === '/leave' ||
+      (pathname.startsWith('/leave/') && !pathname.startsWith('/leave/holidays'))
+    );
   }
   if (
     href === '/super-admin/work' ||
@@ -434,10 +441,7 @@ export function isNavActive(
   if (!pathMatchesNavHref(pathname, href)) return false;
   if (competingHrefs.length === 0) return true;
   return !competingHrefs.some(
-    (other) =>
-      other !== href &&
-      other.length > href.length &&
-      pathMatchesNavHref(pathname, other),
+    (other) => other !== href && other.length > href.length && pathMatchesNavHref(pathname, other),
   );
 }
 

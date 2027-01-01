@@ -169,16 +169,31 @@ export type WorkDayBoard = {
   priorities: WorkDayPriority[];
   submitted: {
     dayId: string;
-    entries: { id: string; category: string; priorityId: string | null; projectId: string | null; description: string }[];
+    entries: {
+      id: string;
+      category: string;
+      priorityId: string | null;
+      projectId: string | null;
+      description: string;
+    }[];
     tomorrow: string;
-    blocker: { id: string; category: string; description: string; priorityId: string | null } | null;
+    blocker: {
+      id: string;
+      category: string;
+      description: string;
+      priorityId: string | null;
+    } | null;
   } | null;
 };
 
 export type WorkHistoryMonth = {
   month: string;
   days: { isoDate: string; status: WorkDayContext['status']; required: boolean; mark: string }[];
-  submitted: { date: string; status: string; entries: { category: string; description: string; priorityId: string | null }[] }[];
+  submitted: {
+    date: string;
+    status: string;
+    entries: { category: string; description: string; priorityId: string | null }[];
+  }[];
 };
 
 export type WorkProjectMember = {
@@ -640,11 +655,7 @@ export type WeeklyPptGmShares = {
 export type WorkPriorityApprovalStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'RESUBMIT_REQUESTED';
 
 export type WorkRegularSubtype =
-  | 'TESTING'
-  | 'PRODUCTION'
-  | 'GENERAL_MANAGEMENT'
-  | 'INVENTORY'
-  | 'OTHER';
+  'TESTING' | 'PRODUCTION' | 'GENERAL_MANAGEMENT' | 'INVENTORY' | 'OTHER';
 
 export type WorkPriority = {
   id: string;
@@ -1337,7 +1348,12 @@ export type AttendanceReviewCard = {
   remainingLabel: string;
   permissionTakenMinutes: number;
   quotaMinutes: number;
-  leaves: { date: string; typeName: string | null; paid: boolean | null; duration: string | null }[];
+  leaves: {
+    date: string;
+    typeName: string | null;
+    paid: boolean | null;
+    duration: string | null;
+  }[];
   permissions: { date: string; minutes: number }[];
   days: AttendanceReviewDay[];
   proposedLop: number;
@@ -1406,19 +1422,9 @@ export type MySchedule = {
 };
 
 export type GrievanceCategory =
-  | 'WORKPLACE'
-  | 'SALARY'
-  | 'MANAGER'
-  | 'ATTENDANCE'
-  | 'POLICY'
-  | 'OTHER';
+  'WORKPLACE' | 'SALARY' | 'MANAGER' | 'ATTENDANCE' | 'POLICY' | 'OTHER';
 
-export type GrievanceStatus =
-  | 'OPEN'
-  | 'UNDER_REVIEW'
-  | 'INVESTIGATING'
-  | 'RESOLVED'
-  | 'CLOSED';
+export type GrievanceStatus = 'OPEN' | 'UNDER_REVIEW' | 'INVESTIGATING' | 'RESOLVED' | 'CLOSED';
 
 export type Grievance = {
   id: string;
@@ -1565,11 +1571,7 @@ export type FaqContactResult = {
 };
 
 export type DirectoryEditRequestStatus =
-  | 'PENDING'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'FULFILLED'
-  | 'CANCELLED';
+  'PENDING' | 'APPROVED' | 'REJECTED' | 'FULFILLED' | 'CANCELLED';
 
 export type DirectoryEditRequest = {
   id: string;
@@ -2318,12 +2320,7 @@ export type GstinLookupResult = {
   shippingAddress: string | null;
   registrationType: 'regular' | 'composition' | 'unregistered' | null;
   source:
-    | 'parsed'
-    | 'customer_master'
-    | 'vendor_master'
-    | 'org_master'
-    | 'gst_profile'
-    | 'gst_network';
+    'parsed' | 'customer_master' | 'vendor_master' | 'org_master' | 'gst_profile' | 'gst_network';
   message: string;
 };
 
@@ -2748,7 +2745,13 @@ export type Rfq = {
   status: string;
   notes: string;
   vendorIds: string[];
-  lines: { id: string; itemId: string | null; description: string; quantity: number; unit: string }[];
+  lines: {
+    id: string;
+    itemId: string | null;
+    description: string;
+    quantity: number;
+    unit: string;
+  }[];
   createdAt: string;
 };
 
@@ -3282,7 +3285,8 @@ export type BankTransaction = {
   source: 'manual' | 'import';
   importBatchId: string | null;
   status: 'unmatched' | 'matched' | 'categorized' | 'excluded';
-  matchType: 'customer_payment' | 'vendor_payment' | 'expense' | 'expense_reimbursement' | 'transfer' | null;
+  matchType:
+    'customer_payment' | 'vendor_payment' | 'expense' | 'expense_reimbursement' | 'transfer' | null;
   matchId: string | null;
   matchLabel: string | null;
   categoryAccountId: string | null;
@@ -4091,11 +4095,7 @@ export type InventoryPcrTestingType = {
 };
 
 export type InventoryCentralQrKind =
-  | 'stock_room'
-  | 'stationery'
-  | 'inside_lab'
-  | 'storage_guide'
-  | 'distilled_water';
+  'stock_room' | 'stationery' | 'inside_lab' | 'storage_guide' | 'distilled_water';
 
 export type InventoryCentralQr = {
   id: string;
@@ -4175,6 +4175,45 @@ export type InventoryLot = {
   receivedLotIds?: string[];
   kitComponents?: InventoryKitComponent[];
   documents?: InventoryLotDocument[];
+  masterMixLotId?: string | null;
+  assignedEmployeeId?: string | null;
+};
+
+export type InventoryMasterMixLot = {
+  id: string;
+  labId: string;
+  manufacturerLot: string;
+  catalogItemId: string;
+  catalogItemName: string;
+  brandName: string;
+  catalogNumber: string;
+  unit: string;
+  freezerVialCount: number;
+  allottedVialCount: number;
+  vialCount: number;
+  vialLabIds: string[];
+  createdAt: string;
+};
+
+export type InventoryMasterMixVial = {
+  id: string;
+  vialLabId: string;
+  lotSeq: number;
+  remainingQty: number;
+  receivedQty: number;
+  unit: string;
+  status: string;
+  expiryDate: string | null;
+  locationName: string;
+  assignedEmployeeId: string | null;
+  assignedEmployeeName: string;
+  assignedEmployeeCode: string;
+  assignedAt: string | null;
+  inFreezer: boolean;
+};
+
+export type InventoryMasterMixLotDetail = InventoryMasterMixLot & {
+  vials: InventoryMasterMixVial[];
 };
 
 export type InventoryKitComponent = {
@@ -4866,6 +4905,7 @@ export type InventoryPcrStockVial = {
   unit: string;
   userAdded?: boolean;
   expiryDate: string | null;
+  lotLabId?: string;
 };
 
 export type InventoryPcrStockItem = {
@@ -5067,11 +5107,7 @@ export type QmsMyAccess = {
   hasPortalAccess: boolean;
 };
 
-export type QmsDocumentLifecycleStatus =
-  | 'REGISTERED'
-  | 'EFFECTIVE'
-  | 'OBSOLETE'
-  | 'ARCHIVED';
+export type QmsDocumentLifecycleStatus = 'REGISTERED' | 'EFFECTIVE' | 'OBSOLETE' | 'ARCHIVED';
 
 export type QmsConfidentialityLevel = 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED';
 
@@ -5101,11 +5137,7 @@ export type QmsDocumentDetail = QmsDocumentListItem;
 export type QmsSubmissionKind = 'NEW_DOCUMENT' | 'REVISION';
 
 export type QmsSubmissionStatus =
-  | 'UPLOADED'
-  | 'SUBMITTED'
-  | 'UNDER_REVIEW'
-  | 'APPROVED'
-  | 'REJECTED';
+  'UPLOADED' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
 
 export type QmsApprovalDecision = 'REQUEST_CHANGES' | 'REJECT' | 'APPROVE' | 'PUBLISH';
 
@@ -5148,12 +5180,7 @@ export type QmsSubmission = {
   updatedAt: string;
 };
 
-export type QmsVersionStatus =
-  | 'APPROVED'
-  | 'EFFECTIVE'
-  | 'SUPERSEDED'
-  | 'OBSOLETE'
-  | 'ARCHIVED';
+export type QmsVersionStatus = 'APPROVED' | 'EFFECTIVE' | 'SUPERSEDED' | 'OBSOLETE' | 'ARCHIVED';
 
 export type QmsDocumentVersion = {
   id: string;
@@ -5346,4 +5373,3 @@ export type QmsFormIssue = {
   downloadedByName: string;
   downloadedAt: string;
 };
-

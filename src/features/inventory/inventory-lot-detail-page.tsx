@@ -8,12 +8,7 @@ import { DataTable } from '@/components/dashboard/data-table';
 import { PageHeader } from '@/components/layout/page-header';
 import { Meta } from '@/components/layout/meta';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
@@ -50,16 +45,22 @@ export function InventoryLotDetailPage() {
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const canAdjust = permissions.includes(PERMISSIONS.INVENTORY_LOTS_ADJUST);
   const canEditCatalog = permissions.includes(PERMISSIONS.INVENTORY_CATALOG_MANAGE);
-  const { data, isLoading, isError, error } = useGetInventoryLotQuery(id, { skip: !canManage || !id });
-  const { data: movementsData, isLoading: movementsLoading } = useGetInventoryLotMovementsQuery(id, {
+  const { data, isLoading, isError, error } = useGetInventoryLotQuery(id, {
     skip: !canManage || !id,
   });
+  const { data: movementsData, isLoading: movementsLoading } = useGetInventoryLotMovementsQuery(
+    id,
+    {
+      skip: !canManage || !id,
+    },
+  );
   const { data: expenseData } = useGetInventoryLotExpenseQuery(id, { skip: !canManage || !id });
   const [adjustLot, { isLoading: adjusting }] = useAdjustInventoryLotMutation();
   const [transferLot, { isLoading: transferring }] = useTransferInventoryLotInsideLabMutation();
   const [updateCatalog, { isLoading: updatingCatalog }] = useUpdateInventoryCatalogItemMutation();
   const [updateIdentity, { isLoading: updatingIdentity }] = useUpdateInventoryLotIdentityMutation();
-  const [recordReactions, { isLoading: recordingReactions }] = useRecordInventoryKitReactionsMutation();
+  const [recordReactions, { isLoading: recordingReactions }] =
+    useRecordInventoryKitReactionsMutation();
   const [loadDocument] = useLazyGetInventoryLotDocumentPdfQuery();
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -174,7 +175,9 @@ export function InventoryLotDetailPage() {
     return (
       <>
         <PageHeader kicker="Inventory" title="Lot" />
-        <p className="text-sm">{isError ? apiErrorMessage(error, 'Lot not found.') : 'Lot not found.'}</p>
+        <p className="text-sm">
+          {isError ? apiErrorMessage(error, 'Lot not found.') : 'Lot not found.'}
+        </p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/inventory/lots">Back to lots</Link>
         </Button>
@@ -187,20 +190,30 @@ export function InventoryLotDetailPage() {
   return (
     <>
       <DelayedLoadingOverlay
-        active={adjusting || transferring || updatingCatalog || updatingIdentity || recordingReactions}
+        active={
+          adjusting || transferring || updatingCatalog || updatingIdentity || recordingReactions
+        }
       />
       <PageHeader
         kicker="Inventory"
         title={lot.labId || lot.lotCode}
         actions={
           <div className="flex flex-wrap gap-2">
+            {lot.masterMixLotId ? (
+              <Button asChild variant="outline">
+                <Link href={`/inventory/master-mix/${lot.masterMixLotId}`}>
+                  Open master mix lot
+                </Link>
+              </Button>
+            ) : null}
             {canManage ? (
               <Button type="button" variant="outline" onClick={() => setIdentityOpen(true)}>
                 Edit lot
               </Button>
             ) : null}
             {canManage &&
-            (lot.categoryCode.trim().toUpperCase() === 'KITS' || lot.categoryName.trim().toLowerCase() === 'kits') &&
+            (lot.categoryCode.trim().toUpperCase() === 'KITS' ||
+              lot.categoryName.trim().toLowerCase() === 'kits') &&
             lot.unit.trim().toLowerCase() !== 'reactions' ? (
               <Button type="button" variant="outline" onClick={() => setReactionsOpen(true)}>
                 Record reactions
@@ -212,7 +225,12 @@ export function InventoryLotDetailPage() {
               </Button>
             ) : null}
             {canTransfer ? (
-              <Button type="button" variant="outline" disabled={transferring} onClick={() => void onTransfer()}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={transferring}
+                onClick={() => void onTransfer()}
+              >
                 Transfer to Inside lab
               </Button>
             ) : null}
@@ -229,16 +247,15 @@ export function InventoryLotDetailPage() {
       />
 
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        One physical bottle. Chemicals/reagents stay in Stock room until transferred to Inside lab for
-        unit consumption.
+        One physical bottle. Chemicals/reagents stay in Stock room until transferred to Inside lab
+        for unit consumption.
       </p>
 
       <section className="mb-8 max-w-3xl">
         <Meta>Stock on hand</Meta>
         <div className="mt-3 rounded border border-border px-5 py-5">
           <p className="text-3xl font-medium tabular-nums tracking-tight">
-            {lot.remainingQty}{' '}
-            <span className="text-base font-normal text-muted">{lot.unit}</span>
+            {lot.remainingQty} <span className="text-base font-normal text-muted">{lot.unit}</span>
           </p>
           <p className="mt-2 text-sm text-muted">
             Remaining of this bottle. Unit is the catalog measuring unit used when the lot was
@@ -480,7 +497,8 @@ export function InventoryLotDetailPage() {
         <div className="rounded border border-border px-4 py-3 sm:col-span-2">
           <Meta>Expense</Meta>
           <p className="mt-1 text-sm tabular-nums">
-            Purchase {lot.totalCost.toFixed(2)} · Components {(lot.componentCostTotal ?? 0).toFixed(2)}
+            Purchase {lot.totalCost.toFixed(2)} · Components{' '}
+            {(lot.componentCostTotal ?? 0).toFixed(2)}
             {expense ? (
               <>
                 {' '}
@@ -539,7 +557,8 @@ export function InventoryLotDetailPage() {
         <DialogContent>
           <DialogTitle>Record kit reactions</DialogTitle>
           <DialogDescription>
-            This kit is still counted as a whole kit. Enter the reactions it contains so Inside lab use can deduct reactions.
+            This kit is still counted as a whole kit. Enter the reactions it contains so Inside lab
+            use can deduct reactions.
           </DialogDescription>
           <form
             className="mt-4 space-y-4"
@@ -560,7 +579,14 @@ export function InventoryLotDetailPage() {
           >
             <div>
               <Label htmlFor="kit-reactions">Reactions in this kit</Label>
-              <Input id="kit-reactions" name="reactions" type="number" min={0.0001} step="any" required />
+              <Input
+                id="kit-reactions"
+                name="reactions"
+                type="number"
+                min={0.0001}
+                step="any"
+                required
+              />
             </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setReactionsOpen(false)}>
@@ -578,7 +604,8 @@ export function InventoryLotDetailPage() {
         <DialogContent>
           <DialogTitle>Manufacturer lot</DialogTitle>
           <DialogDescription>
-            Record the lot or batch number from the box. Leave it blank to store NA. Lab ID stays the internal id for this vial.
+            Record the lot or batch number from the box. Leave it blank to store NA. Lab ID stays
+            the internal id for this vial.
           </DialogDescription>
           <form key={lot.id + lot.updatedAt} className="mt-4 space-y-4" onSubmit={onIdentity}>
             <div>
@@ -586,7 +613,9 @@ export function InventoryLotDetailPage() {
               <Input
                 id="edit-manufacturer-lot"
                 name="manufacturerLot"
-                defaultValue={displayManufacturerLot(lot.manufacturerLot) === 'NA' ? '' : lot.manufacturerLot}
+                defaultValue={
+                  displayManufacturerLot(lot.manufacturerLot) === 'NA' ? '' : lot.manufacturerLot
+                }
                 maxLength={64}
                 placeholder="NA if no lot is printed"
               />
@@ -617,10 +646,14 @@ export function InventoryLotDetailPage() {
         <DialogContent>
           <DialogTitle>Edit item details</DialogTitle>
           <DialogDescription>
-            Updates the catalog item for this lot (name, brand, catalogue number, CAS). Changes apply
-            everywhere this item is used.
+            Updates the catalog item for this lot (name, brand, catalogue number, CAS). Changes
+            apply everywhere this item is used.
           </DialogDescription>
-          <form key={lot.catalogItemId + lot.updatedAt} className="mt-4 space-y-4" onSubmit={onEditItem}>
+          <form
+            key={lot.catalogItemId + lot.updatedAt}
+            className="mt-4 space-y-4"
+            onSubmit={onEditItem}
+          >
             <div>
               <Label htmlFor="edit-lot-name">Name</Label>
               <Input id="edit-lot-name" name="name" defaultValue={lot.catalogItemName} required />

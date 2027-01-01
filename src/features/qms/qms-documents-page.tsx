@@ -70,9 +70,14 @@ function QmsDocumentsBody() {
         kicker="QMS"
         title="Documents"
         actions={
-          <Button asChild type="button" size="sm">
-            <Link href="/qms/submissions/new">New submission</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild type="button" size="sm" variant="outline">
+              <Link href="/qms/forms">Forms</Link>
+            </Button>
+            <Button asChild type="button" size="sm">
+              <Link href="/qms/submissions/new">New submission</Link>
+            </Button>
+          </div>
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
