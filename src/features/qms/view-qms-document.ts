@@ -102,6 +102,10 @@ export async function viewQmsExperimentPlanningReport(id: string, preview: Windo
   await viewQmsGeneratedPdf(`/api/v1/qms/experiment-planning/${encodeURIComponent(id)}/pdf`, preview);
 }
 
+export async function viewQmsBatchCoverLetterReport(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}/pdf`, preview);
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,

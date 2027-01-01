@@ -19,6 +19,12 @@ import type {
   ExperimentPlanningPayload,
   ExperimentPlanningRecord,
 } from '@/features/qms/qms-experiment-planning-types';
+import type {
+  BatchCoverLetterList,
+  BatchCoverLetterLookups,
+  BatchCoverLetterPayload,
+  BatchCoverLetterRecord,
+} from '@/features/qms/qms-batch-cover-letter-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -5177,6 +5183,43 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsBatchCoverLetterList: builder.query<ApiSuccess<BatchCoverLetterList>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-cover-letter', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsBatchCoverLetterLookups: builder.query<ApiSuccess<BatchCoverLetterLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-cover-letter/lookups', cache: 'no-store' }),
+    }),
+    getQmsBatchCoverLetter: builder.query<ApiSuccess<BatchCoverLetterRecord>, string>({
+      query: (id) => ({ url: `/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}`, cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsBatchCoverLetter: builder.mutation<ApiSuccess<BatchCoverLetterRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/batch-cover-letter', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsBatchCoverLetter: builder.mutation<
+      ApiSuccess<BatchCoverLetterRecord>,
+      { id: string; body: BatchCoverLetterPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsBatchCoverLetter: builder.mutation<
+      ApiSuccess<BatchCoverLetterRecord>,
+      { id: string; body: BatchCoverLetterPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/batch-cover-letter/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -5846,6 +5889,12 @@ export const {
   useStartQmsExperimentPlanningMutation,
   useSaveQmsExperimentPlanningMutation,
   useCompleteQmsExperimentPlanningMutation,
+  useGetQmsBatchCoverLetterListQuery,
+  useGetQmsBatchCoverLetterLookupsQuery,
+  useGetQmsBatchCoverLetterQuery,
+  useStartQmsBatchCoverLetterMutation,
+  useSaveQmsBatchCoverLetterMutation,
+  useCompleteQmsBatchCoverLetterMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,
