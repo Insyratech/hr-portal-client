@@ -196,6 +196,7 @@ export function InventoryLotDetailPage() {
   }
 
   const usedQty = Math.max(0, lot.receivedQty - lot.remainingQty);
+  const volumeRecorded = lot.volumeRecorded !== false;
 
   return (
     <>
@@ -280,23 +281,31 @@ export function InventoryLotDetailPage() {
         <Meta>Stock on hand</Meta>
         <div className="mt-3 rounded border border-border px-5 py-5">
           <p className="text-3xl font-medium tabular-nums tracking-tight">
-            {lot.remainingQty} <span className="text-base font-normal text-muted">{lot.unit}</span>
+            {volumeRecorded ? (
+              <>
+                {lot.remainingQty}{' '}
+                <span className="text-base font-normal text-muted">{lot.unit}</span>
+              </>
+            ) : (
+              'Volume not recorded'
+            )}
           </p>
           <p className="mt-2 text-sm text-muted">
-            Remaining of this bottle. Unit is the catalog measuring unit used when the lot was
-            received.
+            {volumeRecorded
+              ? 'Remaining of this bottle. Unit is the catalog measuring unit used when the lot was received.'
+              : 'This tube is in stock. Enter the measured volume before it can be transferred or used.'}
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-3">
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Received</dt>
               <dd className="mt-0.5 text-sm tabular-nums">
-                {lot.receivedQty} {lot.unit}
+                {volumeRecorded ? `${lot.receivedQty} ${lot.unit}` : 'Volume not recorded'}
               </dd>
             </div>
             <div>
               <dt className="text-xs uppercase tracking-wide text-muted">Used / adjusted out</dt>
               <dd className="mt-0.5 text-sm tabular-nums">
-                {usedQty} {lot.unit}
+                {volumeRecorded ? `${usedQty} ${lot.unit}` : '—'}
               </dd>
             </div>
             <div>
@@ -324,6 +333,12 @@ export function InventoryLotDetailPage() {
               <dt className="shrink-0">Internal code</dt>
               <dd className="text-foreground">{lot.internalCode?.trim() || '—'}</dd>
             </div>
+            {lot.notes?.trim() ? (
+              <div className="flex gap-2">
+                <dt className="shrink-0">Notes</dt>
+                <dd className="text-foreground">{lot.notes}</dd>
+              </div>
+            ) : null}
             <div className="flex gap-2">
               <dt className="shrink-0">Batch number</dt>
               <dd className="text-foreground">{lot.batchNumber?.trim() || '—'}</dd>
@@ -727,10 +742,13 @@ export function InventoryLotDetailPage() {
 
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent>
-          <DialogTitle>Adjust remaining stock</DialogTitle>
+          <DialogTitle>
+            {volumeRecorded ? 'Adjust remaining stock' : 'Record measured volume'}
+          </DialogTitle>
           <DialogDescription>
-            Use for leakage, recount, or a wrong unit. Reason is required and written to the ledger.
-            Changing the unit keeps the quantity numbers and updates the unit label.
+            {volumeRecorded
+              ? 'Use for leakage, recount, or a wrong unit. Reason is required and written to the ledger. Changing the unit keeps the quantity numbers and updates the unit label.'
+              : 'Enter the volume now measured on this tube. That amount becomes the received and remaining quantity.'}
           </DialogDescription>
           <form className="mt-4 space-y-4" onSubmit={onAdjust}>
             <div>
@@ -749,15 +767,19 @@ export function InventoryLotDetailPage() {
               </select>
             </div>
             <div>
-              <Label htmlFor="remainingQty">New remaining qty ({adjustUnit || lot.unit})</Label>
+              <Label htmlFor="remainingQty">
+                {volumeRecorded
+                  ? `New remaining qty (${adjustUnit || lot.unit})`
+                  : `Measured volume (${adjustUnit || lot.unit})`}
+              </Label>
               <Input
                 id="remainingQty"
                 name="remainingQty"
                 type="number"
-                min={0}
-                max={lot.receivedQty}
+                min={volumeRecorded ? 0 : 0.0001}
+                max={volumeRecorded ? lot.receivedQty : undefined}
                 step="any"
-                defaultValue={lot.remainingQty}
+                defaultValue={volumeRecorded ? lot.remainingQty : ''}
                 required
               />
             </div>

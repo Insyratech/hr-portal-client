@@ -48,17 +48,21 @@ export function InventoryItemBatchPage() {
         </Link>
       ),
     },
+    { id: 'sampleId', header: 'Sample', cell: (row) => row.sampleId || '—' },
     { id: 'labId', header: 'Bottle Lab ID', cell: (row) => row.labId || '—' },
     {
       id: 'remaining',
       header: 'Remaining',
-      cell: (row) => `${row.remainingQty} ${row.unit}`,
+      cell: (row) =>
+        row.volumeRecorded === false ? 'Volume not recorded' : `${row.remainingQty} ${row.unit}`,
     },
     {
       id: 'received',
       header: 'Received',
-      cell: (row) => `${row.receivedQty} ${row.unit}`,
+      cell: (row) =>
+        row.volumeRecorded === false ? 'Volume not recorded' : `${row.receivedQty} ${row.unit}`,
     },
+    { id: 'notes', header: 'Notes', cell: (row) => row.notes || '—' },
     { id: 'location', header: 'Location', cell: (row) => row.locationName || '—' },
     { id: 'status', header: 'Status', cell: (row) => row.status },
     {

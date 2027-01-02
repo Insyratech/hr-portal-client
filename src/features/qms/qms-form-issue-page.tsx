@@ -29,6 +29,8 @@ import { QmsPgxExtractionPage } from '@/features/qms/qms-pgx-extraction-page';
 import { PGX_EXTRACTION_CODE } from '@/features/qms/qms-pgx-extraction-types';
 import { QmsPgxManualExtractionPage } from '@/features/qms/qms-pgx-manual-extraction-page';
 import { PGX_MANUAL_EXTRACTION_CODE } from '@/features/qms/qms-pgx-manual-extraction-types';
+import { QmsDailySampleProcessingPage } from '@/features/qms/qms-daily-sample-processing-page';
+import { DAILY_SAMPLE_PROCESSING_CODE } from '@/features/qms/qms-daily-sample-processing-types';
 import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
 import { isBmrCode } from '@/features/qms/qms-bmr-types';
 import {
@@ -171,6 +173,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (form.code === TESTING_CONSUMABLES_CODE) return <QmsTestingConsumablesPage form={form} />;
   if (form.code === PGX_EXTRACTION_CODE) return <QmsPgxExtractionPage form={form} />;
   if (form.code === PGX_MANUAL_EXTRACTION_CODE) return <QmsPgxManualExtractionPage form={form} />;
+  if (form.code === DAILY_SAMPLE_PROCESSING_CODE) return <QmsDailySampleProcessingPage form={form} />;
   if (isMemorandumForm(form.code)) return <QmsMemorandumForm form={form} />;
 
   if (

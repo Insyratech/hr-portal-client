@@ -124,6 +124,13 @@ export async function downloadQmsPgxManualExtraction(id: string, documentId: str
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
 }
 
+export async function downloadQmsDailySampleProcessing(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/daily-sample-processing/${encodeURIComponent(id)}/pdf`,
+  );
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
 export async function downloadQmsFormRegister(scope?: {
   parentCode?: string;
   departmentId?: string;

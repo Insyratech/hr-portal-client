@@ -50,6 +50,12 @@ import type {
   PgxManualExtractionPayload,
   PgxManualExtractionRecord,
 } from '@/features/qms/qms-pgx-manual-extraction-types';
+import type {
+  DailySampleProcessingList,
+  DailySampleProcessingLookups,
+  DailySampleProcessingPayload,
+  DailySampleProcessingRecord,
+} from '@/features/qms/qms-daily-sample-processing-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -155,6 +161,8 @@ import type {
   InventoryLot,
   InventoryMasterMixLot,
   InventoryMasterMixLotDetail,
+  InventoryDnaSample,
+  InventoryDnaSampleLookups,
   InventoryItemLotSummary,
   InventoryItemLotDetail,
   InventoryItemLotBatchDetail,
@@ -4244,6 +4252,29 @@ export const api = createApi({
       query: () => ({ url: '/api/v1/inventory/lots', cache: 'no-store' }),
       providesTags: ['InventoryLots'],
     }),
+    getInventoryDnaSampleLookups: builder.query<ApiSuccess<InventoryDnaSampleLookups>, void>({
+      query: () => ({ url: '/api/v1/inventory/dna-samples/lookups', cache: 'no-store' }),
+      providesTags: ['InventoryLots'],
+    }),
+    getInventoryDnaSamples: builder.query<ApiSuccess<InventoryDnaSample[]>, void>({
+      query: () => ({ url: '/api/v1/inventory/dna-samples', cache: 'no-store' }),
+      providesTags: ['InventoryLots'],
+    }),
+    createInventoryDnaSample: builder.mutation<
+      ApiSuccess<InventoryDnaSample>,
+      {
+        sampleId: string;
+        batch: string;
+        concentration?: string;
+        a260a280?: string;
+        a260a230?: string;
+        volumeUl?: string;
+        locationId?: string;
+      }
+    >({
+      query: (body) => ({ url: '/api/v1/inventory/dna-samples', method: 'POST', body }),
+      invalidatesTags: ['InventoryLots', 'InventoryOverview', 'InventoryStorage'],
+    }),
     getInventoryItemLots: builder.query<ApiSuccess<InventoryItemLotSummary[]>, void>({
       query: () => ({ url: '/api/v1/inventory/item-lots', cache: 'no-store' }),
       providesTags: ['InventoryLots'],
@@ -5848,6 +5879,46 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsDailySampleProcessingList: builder.query<ApiSuccess<DailySampleProcessingList>, void>({
+      query: () => ({ url: '/api/v1/qms/daily-sample-processing', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsDailySampleProcessingLookups: builder.query<ApiSuccess<DailySampleProcessingLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/daily-sample-processing/lookups', cache: 'no-store' }),
+    }),
+    getQmsDailySampleProcessing: builder.query<ApiSuccess<DailySampleProcessingRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/daily-sample-processing/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsDailySampleProcessing: builder.mutation<ApiSuccess<DailySampleProcessingRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/daily-sample-processing', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsDailySampleProcessing: builder.mutation<
+      ApiSuccess<DailySampleProcessingRecord>,
+      { id: string; body: DailySampleProcessingPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/daily-sample-processing/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsDailySampleProcessing: builder.mutation<
+      ApiSuccess<DailySampleProcessingRecord>,
+      { id: string; body: DailySampleProcessingPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/daily-sample-processing/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -6384,6 +6455,9 @@ export const {
   useUpsertInventoryAuthorizationMutation,
   useDeleteInventoryAuthorizationMutation,
   useGetInventoryLotsQuery,
+  useGetInventoryDnaSampleLookupsQuery,
+  useGetInventoryDnaSamplesQuery,
+  useCreateInventoryDnaSampleMutation,
   useGetInventoryItemLotsQuery,
   useGetInventoryItemLotQuery,
   useGetInventoryItemLotBatchQuery,
@@ -6563,6 +6637,12 @@ export const {
   useCompleteQmsPgxManualGelImageMutation,
   useDeleteQmsPgxManualGelImageMutation,
   useCompleteQmsPgxManualExtractionMutation,
+  useGetQmsDailySampleProcessingListQuery,
+  useGetQmsDailySampleProcessingLookupsQuery,
+  useGetQmsDailySampleProcessingQuery,
+  useStartQmsDailySampleProcessingMutation,
+  useSaveQmsDailySampleProcessingMutation,
+  useCompleteQmsDailySampleProcessingMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,

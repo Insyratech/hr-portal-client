@@ -45,6 +45,7 @@ function matchesItemSearch(row: InventoryItemLotSummary, query: string): boolean
     row.status,
     ...row.locations.map((location) => location.name),
     ...row.bottleLabIds,
+    ...(row.sampleIds ?? []),
     ...row.manufacturerLots,
   ]
     .join(' ')
@@ -182,6 +183,9 @@ export function InventoryItemLotsPage() {
             >
               {isFetching ? 'Refreshing…' : 'Refresh'}
             </Button>
+            <Button asChild variant="outline">
+              <Link href="/inventory/dna-samples">DNA samples</Link>
+            </Button>
             <Button asChild>
               <Link href="/inventory/receive">Receive</Link>
             </Button>
@@ -204,7 +208,7 @@ export function InventoryItemLotsPage() {
             id="item-lots-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Lab ID, item, bottle Lab ID, lot…"
+            placeholder="Lab ID, item, sample ID, bottle Lab ID, lot…"
             autoComplete="off"
           />
           <p className="text-xs text-muted">

@@ -496,7 +496,8 @@ function LotScanCard({
     }
   }
 
-  const depleted = card.status === 'depleted' || card.remainingQty <= 0;
+  const depleted =
+    card.volumeRecorded !== false && (card.status === 'depleted' || card.remainingQty <= 0);
   const issueDisabled = Boolean(card.issueDisabled);
 
   return (
@@ -526,7 +527,14 @@ function LotScanCard({
         <dd>{card.locationName}</dd>
       </dl>
       <p className="mt-4 text-2xl font-medium tabular-nums">
-        {card.remainingQty} <span className="text-sm font-normal text-muted">{card.unit} left</span>
+        {card.volumeRecorded === false ? (
+          'Volume not recorded'
+        ) : (
+          <>
+            {card.remainingQty}{' '}
+            <span className="text-sm font-normal text-muted">{card.unit} left</span>
+          </>
+        )}
       </p>
 
       {issueDisabled ? (

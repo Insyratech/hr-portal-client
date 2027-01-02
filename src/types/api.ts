@@ -4143,6 +4143,7 @@ export type InventoryLot = {
   purchaseDate: string;
   receivedQty: number;
   remainingQty: number;
+  volumeRecorded: boolean;
   unit: string;
   totalCost: number;
   componentCostTotal: number;
@@ -4219,6 +4220,28 @@ export type InventoryMasterMixLotDetail = InventoryMasterMixLot & {
   vials: InventoryMasterMixVial[];
 };
 
+export type InventoryDnaSample = {
+  id: string;
+  labId: string;
+  catalogItemId: string;
+  sampleId: string;
+  batch: string;
+  lotSeq: number;
+  locationId: string;
+  locationName: string;
+  volumeRecorded: boolean;
+  remainingQty: number;
+  unit: string;
+  notes: string;
+  createdAt: string;
+};
+
+export type InventoryDnaSampleLookups = {
+  catalogItemId: string | null;
+  defaultLocationId: string | null;
+  locations: Array<{ id: string; name: string }>;
+};
+
 export type InventoryItemLotSummary = {
   catalogItemId: string;
   labId: string;
@@ -4239,6 +4262,7 @@ export type InventoryItemLotSummary = {
   locationName: string;
   status: 'active' | 'depleted';
   bottleLabIds: string[];
+  sampleIds: string[];
   manufacturerLots: string[];
 };
 
@@ -4265,6 +4289,9 @@ export type InventoryItemLotBottle = {
   expiryDate: string | null;
   locationName: string;
   masterMixLotId: string | null;
+  sampleId: string;
+  notes: string;
+  volumeRecorded: boolean;
 };
 
 export type InventoryItemLotDetail = InventoryItemLotSummary & {
@@ -4370,6 +4397,7 @@ export type InventoryPublicScanCard = {
   locationName: string;
   unit: string;
   remainingQty: number;
+  volumeRecorded?: boolean;
   qtyChips: number[];
   expiryDate: string | null;
   catalogNumber?: string;
