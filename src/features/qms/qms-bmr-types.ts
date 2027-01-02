@@ -1,4 +1,10 @@
 export const BMR_CODE = 'REAGENT_BMR';
+export const TESTING_BMR_CODE = 'TESTING_BMR';
+export const PRODUCTION_BMR_CODE = 'PRODUCTION_BMR';
+
+export function isBmrCode(code: string): boolean {
+  return code === BMR_CODE || code === TESTING_BMR_CODE || code === PRODUCTION_BMR_CODE;
+}
 
 export type BmrMaterial = {
   material: string;
@@ -54,6 +60,7 @@ export type BmrQcData = {
 export type BmrRecord = {
   id: string;
   departmentId: string;
+  templateCode: string;
   fileNumber: string;
   documentId: string;
   version: string;

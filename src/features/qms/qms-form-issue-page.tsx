@@ -30,7 +30,7 @@ import { PGX_EXTRACTION_CODE } from '@/features/qms/qms-pgx-extraction-types';
 import { QmsPgxManualExtractionPage } from '@/features/qms/qms-pgx-manual-extraction-page';
 import { PGX_MANUAL_EXTRACTION_CODE } from '@/features/qms/qms-pgx-manual-extraction-types';
 import { isMemorandumForm, QmsMemorandumForm } from '@/features/qms/qms-memorandum-form';
-import { BMR_CODE } from '@/features/qms/qms-bmr-types';
+import { isBmrCode } from '@/features/qms/qms-bmr-types';
 import {
   QmsReferenceDocumentSelect,
   referenceDocumentPayload,
@@ -127,7 +127,7 @@ function QmsFormIssueBody({ code }: { code: string }) {
   if (isLoading) return <p className="text-sm text-muted">Loading form…</p>;
   if (isError || !form) return <p className="text-sm">Unable to load this form.</p>;
 
-  if (form.code === BMR_CODE) return <QmsBmrPage form={form} />;
+  if (isBmrCode(form.code)) return <QmsBmrPage form={form} />;
   if (form.code === ASSAY_QC_CODE) return <QmsAssayQcPage form={form} />;
   if (form.code === EXPERIMENT_PLANNING_CODE) return <QmsExperimentPlanningPage form={form} />;
   if (form.code === BATCH_COVER_LETTER_CODE) return <QmsBatchCoverLetterPage form={form} />;

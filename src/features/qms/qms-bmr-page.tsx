@@ -27,7 +27,6 @@ import { downloadQmsBmr } from './download-qms-form';
 import { QmsViewButton } from './qms-view-button';
 import { viewQmsBmrReport, viewQmsFormTemplate } from './view-qms-document';
 import {
-  BMR_CODE,
   type BmrCalculation,
   type BmrInitialData,
   type BmrList,
@@ -40,7 +39,6 @@ import { QmsPreviewTable } from './qms-preview-table';
 import { UploadCompletedAudit } from './qms-uploaded-documents';
 import { formatIstDateTime } from '@/lib/ist-format';
 
-const BASE_PATH = `/qms/forms/${BMR_CODE}`;
 const SELECT_CLASS = 'h-10 w-full rounded border border-border bg-background px-3 text-sm';
 const DEFAULT_STORAGE =
   'Borosilicate glass bottle; Room temperature (15–25°C). Shelf life: 12 months from preparation.';
@@ -80,8 +78,12 @@ function statusLabel(record: BmrRecord) {
   return record.uploaded ? 'Signed copy uploaded' : 'Awaiting signed copy';
 }
 
-function recordPath(id: string) {
-  return `${BASE_PATH}?bmr=${encodeURIComponent(id)}`;
+function formPath(code: string) {
+  return `/qms/forms/${code}`;
+}
+
+function recordPath(code: string, id: string) {
+  return `${formPath(code)}?bmr=${encodeURIComponent(id)}`;
 }
 
 function Section({
@@ -370,9 +372,9 @@ function InitialForm({ form }: { form: QmsFormTemplate }) {
     if (isLoading) return;
     setError('');
     try {
-      const result = await start(data).unwrap();
+      const result = await start({ ...data, templateCode: form.code }).unwrap();
       toast.success(`Preparation started. BMR ID: ${result.data.documentId}`);
-      router.replace(recordPath(result.data.id));
+      router.replace(recordPath(form.code, result.data.id));
     } catch (cause) {
       setError(apiErrorMessage(cause, 'Unable to start preparation.'));
     }
@@ -492,7 +494,7 @@ function InitialForm({ form }: { form: QmsFormTemplate }) {
             {isLoading ? 'Starting…' : 'Start preparation'}
           </Button>
           <Button asChild variant="outline">
-            <Link href={BASE_PATH}>Cancel</Link>
+            <Link href={formPath(form.code)}>Cancel</Link>
           </Button>
           <p className="text-sm text-muted">
             The BMR will be saved as Processing. Return to it after preparation to enter QC results.
@@ -947,7 +949,7 @@ function CompletedBmr({ record, form }: { record: BmrRecord; form: QmsFormTempla
 
 function BmrDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
   const query = useGetQmsBmrQuery(id, { refetchOnMountOrArgChange: true });
-  const list = useGetQmsBmrListQuery(undefined, { refetchOnMountOrArgChange: true });
+  const list = useGetQmsBmrListQuery(form.code, { refetchOnMountOrArgChange: true });
   const [continuing, setContinuing] = useState(false);
   const record = query.currentData?.data;
 
@@ -955,6 +957,9 @@ function BmrDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
     return <ErrorMessage message={apiErrorMessage(query.error, 'Unable to load this BMR.')} />;
   }
   if (!record) return <p className="text-sm text-muted">Loading BMR…</p>;
+  if (record.templateCode !== form.code) {
+    return <ErrorMessage message="This BMR belongs to a different department form." />;
+  }
 
   return (
     <div className="space-y-6">
@@ -975,7 +980,7 @@ function BmrDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
           </div>
         </dl>
         <Button asChild variant="outline" size="sm">
-          <Link href={BASE_PATH}>All my BMRs</Link>
+          <Link href={formPath(form.code)}>All my BMRs</Link>
         </Button>
       </div>
 
@@ -1011,7 +1016,7 @@ function BmrDetail({ id, form }: { id: string; form: QmsFormTemplate }) {
 }
 
 function BmrOverview({ form }: { form: QmsFormTemplate }) {
-  const query = useGetQmsBmrListQuery(undefined, { refetchOnMountOrArgChange: true });
+  const query = useGetQmsBmrListQuery(form.code, { refetchOnMountOrArgChange: true });
   const records = query.data?.data.records ?? [];
 
   const columns: DataTableColumn<BmrRecord>[] = [
@@ -1019,7 +1024,7 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
       id: 'document',
       header: 'BMR ID',
       cell: (row) => (
-        <Link href={recordPath(row.id)} className="whitespace-nowrap font-medium hover:underline">
+        <Link href={recordPath(form.code, row.id)} className="whitespace-nowrap font-medium hover:underline">
           {row.documentId}
         </Link>
       ),
@@ -1034,7 +1039,7 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
       cell: (row) =>
         row.status === 'processing' ? (
           <Button asChild size="sm">
-            <Link href={recordPath(row.id)}>Continue</Link>
+            <Link href={recordPath(form.code, row.id)}>Continue</Link>
           </Button>
         ) : (
           <QmsViewButton
@@ -1079,7 +1084,7 @@ function BmrOverview({ form }: { form: QmsFormTemplate }) {
             </Button>
           ) : (
             <Button asChild>
-              <Link href={`${BASE_PATH}?new=1`}>Start new BMR</Link>
+              <Link href={`${formPath(form.code)}?new=1`}>Start new BMR</Link>
             </Button>
           )}
         </div>
@@ -1122,7 +1127,7 @@ function BmrContent({ form }: { form: QmsFormTemplate }) {
     <>
       <PageHeader kicker="QMS" title={form.name} />
       <p className="mb-6 text-sm text-muted">
-        {form.departmentName} · Reagent Preparation Sheet · File ID {form.fileNumber}
+        {form.departmentName} · {form.name} · File ID {form.fileNumber}
       </p>
       {id ? (
         <BmrDetail key={id} id={id} form={form} />

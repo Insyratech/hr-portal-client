@@ -5438,15 +5438,18 @@ export const api = createApi({
     getQmsMemorandumEmployees: builder.query<ApiSuccess<QmsMemorandumEmployee[]>, void>({
       query: () => '/api/v1/qms/forms/memorandum-employees',
     }),
-    getQmsBmrList: builder.query<ApiSuccess<BmrList>, void>({
-      query: () => ({ url: '/api/v1/qms/bmr', cache: 'no-store' }),
+    getQmsBmrList: builder.query<ApiSuccess<BmrList>, string>({
+      query: (code) => ({
+        url: `/api/v1/qms/bmr?code=${encodeURIComponent(code)}`,
+        cache: 'no-store',
+      }),
       providesTags: ['QmsForms'],
     }),
     getQmsBmr: builder.query<ApiSuccess<BmrRecord>, string>({
       query: (id) => ({ url: `/api/v1/qms/bmr/${encodeURIComponent(id)}`, cache: 'no-store' }),
       providesTags: ['QmsForms'],
     }),
-    startQmsBmr: builder.mutation<ApiSuccess<BmrRecord>, BmrInitialData>({
+    startQmsBmr: builder.mutation<ApiSuccess<BmrRecord>, BmrInitialData & { templateCode: string }>({
       query: (body) => ({ url: '/api/v1/qms/bmr', method: 'POST', body }),
       invalidatesTags: ['QmsForms'],
     }),
