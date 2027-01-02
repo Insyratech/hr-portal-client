@@ -1314,6 +1314,9 @@ function emptyManualComponent(): {
   };
 }
 
+const PCR_MULTIPLEX_MIN_TARGETS = 2;
+const PCR_MULTIPLEX_MAX_TARGETS = 20;
+
 function emptyPrimerRow(): {
   key: string;
   lotId: string;
@@ -1326,6 +1329,23 @@ function emptyPrimerRow(): {
     quantityValue: '',
     quantityUnit: 'ul',
   };
+}
+
+function resizePrimerRows(
+  current: Array<{
+    key: string;
+    lotId: string;
+    quantityValue: string;
+    quantityUnit: ManualProtocolUnit;
+  }>,
+  count: number,
+) {
+  if (current.length === count) return current;
+  if (current.length > count) return current.slice(0, count);
+  return [
+    ...current,
+    ...Array.from({ length: count - current.length }, () => emptyPrimerRow()),
+  ];
 }
 
 function pcrVialOptions(
@@ -1418,6 +1438,8 @@ function LabScanCard({
   const [nfwVolume, setNfwVolume] = useState('');
   const [nfwUnit, setNfwUnit] = useState<ManualProtocolUnit>('ul');
   const [primerUsed, setPrimerUsed] = useState<'yes' | 'no' | ''>('');
+  const [primerAssay, setPrimerAssay] = useState<'singleplex' | 'multiplex' | ''>('');
+  const [primerTargetCount, setPrimerTargetCount] = useState('');
   const [primerRows, setPrimerRows] = useState([emptyPrimerRow()]);
   const [dnaSource, setDnaSource] = useState<'inventory' | 'manual' | ''>('');
   const [dnaLotId, setDnaLotId] = useState('');
@@ -1566,6 +1588,8 @@ function LabScanCard({
     setNfwVolume('');
     setNfwUnit('ul');
     setPrimerUsed('');
+    setPrimerAssay('');
+    setPrimerTargetCount('');
     setPrimerRows([emptyPrimerRow()]);
     setDnaSource('');
     setDnaLotId('');
@@ -1606,13 +1630,14 @@ function LabScanCard({
     const primerRow = testingType.components.find((row) => isPcrPrimerComponentName(row.name));
     if (primerRow) {
       setPrimerUsed('yes');
-      setPrimerRows([
-        {
-          ...emptyPrimerRow(),
+      setPrimerRows((current) => {
+        const first = {
+          ...(current[0] ?? emptyPrimerRow()),
           quantityValue: String(primerRow.quantityValue),
           quantityUnit: asManualUnit(primerRow.quantityUnit),
-        },
-      ]);
+        };
+        return current.length > 1 ? [first, ...current.slice(1)] : [first];
+      });
     }
     const templateRow = testingType.components.find((row) => isPcrTemplateComponentName(row.name));
     if (templateRow) {
@@ -1920,14 +1945,44 @@ function LabScanCard({
       const primers: Array<{ lotId: string; volumePerReaction: number; unit: ManualProtocolUnit }> =
         [];
       if (primerUsed === 'yes') {
+        if (primerAssay !== 'singleplex' && primerAssay !== 'multiplex') {
+          setError('Choose singleplex or multiplex.');
+          return;
+        }
+        const targetCount =
+          primerAssay === 'singleplex' ? 1 : Number(primerTargetCount);
+        if (
+          primerAssay === 'multiplex' &&
+          (!Number.isInteger(targetCount) ||
+            targetCount < PCR_MULTIPLEX_MIN_TARGETS ||
+            targetCount > PCR_MULTIPLEX_MAX_TARGETS)
+        ) {
+          setError(
+            `Multiplex needs ${PCR_MULTIPLEX_MIN_TARGETS} to ${PCR_MULTIPLEX_MAX_TARGETS} targets.`,
+          );
+          return;
+        }
+        if (primerRows.length !== targetCount) {
+          setError(
+            primerAssay === 'singleplex'
+              ? 'Singleplex uses one primer.'
+              : `Select one primer for each of the ${targetCount} targets.`,
+          );
+          return;
+        }
         for (const [index, row] of primerRows.entries()) {
+          const label = primerAssay === 'multiplex' ? `target ${index + 1}` : 'the primer';
           if (!row.lotId) {
-            setError(`Select primer ${index + 1}.`);
+            setError(`Select ${label}.`);
             return;
           }
           const qty = Number(row.quantityValue);
           if (!Number.isFinite(qty) || qty <= 0) {
-            setError(`Primer ${index + 1} volume must be a positive number.`);
+            setError(
+              primerAssay === 'multiplex'
+                ? `Target ${index + 1} volume must be a positive number.`
+                : 'Primer volume must be a positive number.',
+            );
             return;
           }
           primers.push({ lotId: row.lotId, volumePerReaction: qty, unit: row.quantityUnit });
@@ -1969,6 +2024,16 @@ function LabScanCard({
             nfwVolumePerReaction: nfwUsed === 'yes' ? Number(nfwVolume) : null,
             nfwUnit: nfwUsed === 'yes' ? nfwUnit : null,
             primerUsed: primerUsed === 'yes',
+            primerAssay:
+              primerUsed === 'yes' && (primerAssay === 'singleplex' || primerAssay === 'multiplex')
+                ? primerAssay
+                : null,
+            primerTargetCount:
+              primerUsed === 'yes'
+                ? primerAssay === 'singleplex'
+                  ? 1
+                  : Number(primerTargetCount)
+                : null,
             primers: primerUsed === 'yes' ? primers : [],
             dnaSource,
             dnaLotId: dnaSource === 'inventory' ? dnaLotId : null,
@@ -2008,6 +2073,8 @@ function LabScanCard({
         setNfwLotId('');
         setNfwVolume('');
         setPrimerUsed('');
+        setPrimerAssay('');
+        setPrimerTargetCount('');
         setPrimerRows([emptyPrimerRow()]);
         setDnaSource('');
         setDnaLotId('');
@@ -2409,8 +2476,9 @@ function LabScanCard({
               <p className="text-sm font-medium">Work type : PCR reaction</p>
               <p className="text-xs text-muted">
                 Choose your name first. Master mix vials allotted to you are listed for that
-                employee. Then choose NFW or DEPC, primers, and DNA. Enter the volume used per
-                reaction. Stock deducts from the selected vials (volume × Nx).
+                employee. Then choose NFW or DEPC, primers, and DNA. If a primer was used, choose
+                singleplex or multiplex. Enter the volume used per reaction. Stock deducts from the
+                selected vials (volume × Nx).
               </p>
 
               <label className="flex items-center gap-2 text-sm">
@@ -2651,8 +2719,9 @@ function LabScanCard({
                         ? event.target.value
                         : '';
                     setPrimerUsed(value);
-                    if (value === 'yes' && primerRows.length === 0)
-                      setPrimerRows([emptyPrimerRow()]);
+                    setPrimerAssay('');
+                    setPrimerTargetCount('');
+                    setPrimerRows([emptyPrimerRow()]);
                   }}
                 >
                   <option value="">Select</option>
@@ -2662,27 +2731,76 @@ function LabScanCard({
               </div>
               {primerUsed === 'yes' ? (
                 <div className="space-y-3">
-                  {primerRows.map((row, index) => (
+                  <div>
+                    <Label htmlFor="lab-pcr-primer-assay">Singleplex or multiplex</Label>
+                    <select
+                      id="lab-pcr-primer-assay"
+                      className={SELECT_CLASS}
+                      value={primerAssay}
+                      onChange={(event) => {
+                        const value =
+                          event.target.value === 'singleplex' || event.target.value === 'multiplex'
+                            ? event.target.value
+                            : '';
+                        setPrimerAssay(value);
+                        if (value === 'singleplex') {
+                          setPrimerTargetCount('1');
+                          setPrimerRows((current) => resizePrimerRows(current, 1));
+                        } else if (value === 'multiplex') {
+                          setPrimerTargetCount('');
+                        } else {
+                          setPrimerTargetCount('');
+                          setPrimerRows([emptyPrimerRow()]);
+                        }
+                      }}
+                    >
+                      <option value="">Select</option>
+                      <option value="singleplex">Singleplex</option>
+                      <option value="multiplex">Multiplex</option>
+                    </select>
+                  </div>
+                  {primerAssay === 'multiplex' ? (
+                    <div>
+                      <Label htmlFor="lab-pcr-primer-targets">How many targets</Label>
+                      <select
+                        id="lab-pcr-primer-targets"
+                        className={SELECT_CLASS}
+                        value={primerTargetCount}
+                        onChange={(event) => {
+                          const nextCount = event.target.value;
+                          setPrimerTargetCount(nextCount);
+                          const count = Number(nextCount);
+                          setPrimerRows(
+                            Number.isInteger(count) && count >= PCR_MULTIPLEX_MIN_TARGETS
+                              ? (current) => resizePrimerRows(current, count)
+                              : [],
+                          );
+                        }}
+                      >
+                        <option value="">Select</option>
+                        {Array.from(
+                          { length: PCR_MULTIPLEX_MAX_TARGETS - PCR_MULTIPLEX_MIN_TARGETS + 1 },
+                          (_, index) => PCR_MULTIPLEX_MIN_TARGETS + index,
+                        ).map((count) => (
+                          <option key={count} value={String(count)}>
+                            {count}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                  {primerAssay === 'singleplex' ||
+                  (primerAssay === 'multiplex' && primerTargetCount !== '') ? (
+                    primerRows.map((row, index) => (
                     <div key={row.key} className="space-y-2 rounded border border-border p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs text-muted">Primer {index + 1}</p>
-                        {primerRows.length > 1 ? (
-                          <button
-                            type="button"
-                            className="text-xs underline-offset-2 hover:underline"
-                            onClick={() =>
-                              setPrimerRows((current) =>
-                                current.filter((item) => item.key !== row.key),
-                              )
-                            }
-                          >
-                            Remove
-                          </button>
-                        ) : null}
-                      </div>
+                      <p className="text-xs text-muted">
+                        {primerAssay === 'multiplex' ? `Target ${index + 1}` : 'Primer'}
+                      </p>
                       <InventorySearchSelect
                         id={`lab-pcr-primer-${row.key}`}
-                        label={`Primer ${index + 1}`}
+                        label={
+                          primerAssay === 'multiplex' ? `Target ${index + 1} primer` : 'Primer'
+                        }
                         value={row.lotId}
                         onChange={(value) =>
                           setPrimerRows((current) =>
@@ -2737,14 +2855,8 @@ function LabScanCard({
                         </select>
                       </div>
                     </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="text-sm underline-offset-2 hover:underline"
-                    onClick={() => setPrimerRows((current) => [...current, emptyPrimerRow()])}
-                  >
-                    + Add primer
-                  </button>
+                    ))
+                  ) : null}
                 </div>
               ) : null}
 

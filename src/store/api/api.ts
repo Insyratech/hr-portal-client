@@ -4745,6 +4745,8 @@ export const api = createApi({
           nfwVolumePerReaction?: number | null;
           nfwUnit?: string | null;
           primerUsed?: boolean | null;
+          primerAssay?: 'singleplex' | 'multiplex' | null;
+          primerTargetCount?: number | null;
           primers?: Array<{
             lotId: string;
             volumePerReaction: number;
