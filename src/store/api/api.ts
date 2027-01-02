@@ -4751,6 +4751,7 @@ export const api = createApi({
             lotId: string;
             volumePerReaction: number;
             unit?: string | null;
+            target?: string | null;
           }> | null;
           dnaSource?: 'inventory' | 'manual' | null;
           dnaLotId?: string | null;
