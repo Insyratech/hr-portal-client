@@ -56,6 +56,12 @@ import type {
   DailySampleProcessingPayload,
   DailySampleProcessingRecord,
 } from '@/features/qms/qms-daily-sample-processing-types';
+import type {
+  ChangeControlList,
+  ChangeControlLookups,
+  ChangeControlPayload,
+  ChangeControlRecord,
+} from '@/features/qms/qms-change-control-types';
 import { readHrAccessToken, refreshHrSession } from '@/lib/hr-auth';
 import { clearSession, setAccessToken } from '@/store/slices/auth-slice';
 import { clearPermissions } from '@/store/slices/permissions-slice';
@@ -5919,6 +5925,46 @@ export const api = createApi({
       }),
       invalidatesTags: ['QmsForms'],
     }),
+    getQmsChangeControlList: builder.query<ApiSuccess<ChangeControlList>, void>({
+      query: () => ({ url: '/api/v1/qms/change-control', cache: 'no-store' }),
+      providesTags: ['QmsForms'],
+    }),
+    getQmsChangeControlLookups: builder.query<ApiSuccess<ChangeControlLookups>, void>({
+      query: () => ({ url: '/api/v1/qms/change-control/lookups', cache: 'no-store' }),
+    }),
+    getQmsChangeControl: builder.query<ApiSuccess<ChangeControlRecord>, string>({
+      query: (id) => ({
+        url: `/api/v1/qms/change-control/${encodeURIComponent(id)}`,
+        cache: 'no-store',
+      }),
+      providesTags: ['QmsForms'],
+    }),
+    startQmsChangeControl: builder.mutation<ApiSuccess<ChangeControlRecord>, void>({
+      query: () => ({ url: '/api/v1/qms/change-control', method: 'POST' }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    saveQmsChangeControl: builder.mutation<
+      ApiSuccess<ChangeControlRecord>,
+      { id: string; body: ChangeControlPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/change-control/${encodeURIComponent(id)}`,
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
+    completeQmsChangeControl: builder.mutation<
+      ApiSuccess<ChangeControlRecord>,
+      { id: string; body: ChangeControlPayload }
+    >({
+      query: ({ id, body }) => ({
+        url: `/api/v1/qms/change-control/${encodeURIComponent(id)}/complete`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['QmsForms'],
+    }),
     getQmsFormRegister: builder.query<ApiSuccess<QmsFormIssue[]>, void>({
       query: () => '/api/v1/qms/forms/register',
       providesTags: ['QmsForms'],
@@ -6643,6 +6689,12 @@ export const {
   useStartQmsDailySampleProcessingMutation,
   useSaveQmsDailySampleProcessingMutation,
   useCompleteQmsDailySampleProcessingMutation,
+  useGetQmsChangeControlListQuery,
+  useGetQmsChangeControlLookupsQuery,
+  useGetQmsChangeControlQuery,
+  useStartQmsChangeControlMutation,
+  useSaveQmsChangeControlMutation,
+  useCompleteQmsChangeControlMutation,
   useGetQmsFilesQuery,
   useGetQmsFilePreviewQuery,
   useGetQmsFileDocumentsQuery,

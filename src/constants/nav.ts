@@ -69,7 +69,7 @@ export const MY_WORK_DOCS_NAV: readonly NavItem[] = [
   { href: '/policies', label: 'Policies', icon: 'file' },
 ];
 
-/** Shown only when the employee has QMS portal assignment (not a managerial hat). */
+/** Forms are available to every employee. Other QMS pages stay assignment-based. */
 export const QMS_NAV: readonly NavItem[] = [
   { href: '/qms', label: 'QMS documents', icon: 'file' },
   { href: '/qms/forms', label: 'Forms', icon: 'file' },

@@ -34,6 +34,8 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
     'daily sample processing',
     'qc weekly audit report',
     'weekly audit report',
+    'change control form',
+    'change control',
   ],
   '/inventory/dna-samples': ['dna sample', 'dna samples', 'nanodrop', 'sample entry'],
   '/inventory/lots': ['lot', 'lots', 'qr lot', 'stock lot', 'item lab id'],

@@ -9,8 +9,15 @@ import { useQmsAccess } from '@/features/qms/use-qms-access';
 import { homePathForRoles } from '@/features/auth/role-access';
 import { useAppSelector } from '@/store/hooks';
 
-export function QmsAccessGuard({ children }: { children: ReactNode }) {
-  const roles = useAppSelector((state) => state.auth.user?.roles ?? []);
+export function QmsAccessGuard({
+  children,
+  forms = false,
+}: {
+  children: ReactNode;
+  forms?: boolean;
+}) {
+  const user = useAppSelector((state) => state.auth.user);
+  const roles = user?.roles ?? [];
   const { hasPortalAccess, isLoading, isError } = useQmsAccess();
 
   if (isLoading) {
@@ -30,6 +37,8 @@ export function QmsAccessGuard({ children }: { children: ReactNode }) {
       </div>
     );
   }
+
+  if (forms && user) return children;
 
   if (!hasPortalAccess) {
     return (

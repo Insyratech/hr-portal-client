@@ -131,6 +131,13 @@ export async function downloadQmsDailySampleProcessing(id: string, documentId: s
   saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
 }
 
+export async function downloadQmsChangeControl(id: string, documentId: string): Promise<void> {
+  const response = await authorizedFetch(
+    `/api/v1/qms/change-control/${encodeURIComponent(id)}/pdf`,
+  );
+  saveBlob(await response.blob(), `${documentId.replaceAll('/', '-')}.pdf`);
+}
+
 export async function downloadQmsFormRegister(scope?: {
   parentCode?: string;
   departmentId?: string;

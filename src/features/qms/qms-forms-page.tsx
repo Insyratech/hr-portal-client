@@ -42,14 +42,18 @@ function QmsFormsBody() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toast = useToast();
-  const { departments, highAuthority, isLoading: accessLoading } = useQmsAccess();
+  const { departments, formDepartments, highAuthority, isLoading: accessLoading } = useQmsAccess();
   const forms = useGetQmsFormsQuery();
   const register = useGetQmsFormRegisterQuery();
   const requestedDepartmentId = searchParams.get('departmentId') ?? '';
-  const departmentId = departments.some((department) => department.id === requestedDepartmentId)
+  const departmentId = formDepartments.some((department) => department.id === requestedDepartmentId)
     ? requestedDepartmentId
     : '';
-  const documents = useGetQmsControlledDocumentsQuery(departmentId, { skip: !departmentId });
+  const canAccessDepartmentDocuments =
+    highAuthority || departments.some((department) => department.id === departmentId);
+  const documents = useGetQmsControlledDocumentsQuery(departmentId, {
+    skip: !departmentId || !canAccessDepartmentDocuments,
+  });
   const [fetchVersion] = useLazyGetQmsVersionDownloadUrlQuery();
   const [exporting, setExporting] = useState(false);
   const uploadDocumentId = searchParams.get('uploadDocument') || undefined;
@@ -69,12 +73,19 @@ function QmsFormsBody() {
     }
   }
 
-  const firstVisibleTable = QMS_TABLES.find((table) => selectedTables.includes(table.id))?.id;
+  const availableTables = canAccessDepartmentDocuments
+    ? QMS_TABLES
+    : QMS_TABLES.filter((table) => table.id === 'forms' || table.id === 'master');
+  const visibleTables = selectedTables.filter((id) =>
+    availableTables.some((table) => table.id === id),
+  );
+  const firstVisibleTable = availableTables.find((table) => visibleTables.includes(table.id))?.id;
   const separatorClass = (table: QmsTableId) =>
     firstVisibleTable !== table ? 'border-t border-border pt-8' : undefined;
-  const selectedDepartment = departments.find((department) => department.id === departmentId) ?? null;
+  const selectedDepartment =
+    formDepartments.find((department) => department.id === departmentId) ?? null;
   const selection = qmsDepartmentSelection(
-    departments,
+    formDepartments,
     departmentId,
     searchParams.get('parent') ?? '',
   );
@@ -128,15 +139,15 @@ function QmsFormsBody() {
         }
       />
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Choose a unit you can access, then download the form, upload the signed copy, and review that
-        unit’s registers. Form document IDs are assigned on download. Policy document IDs stay the
-        same until the version changes.
+        Choose a unit, then open the form, upload the signed copy, and review that unit’s form
+        register. Form document IDs are assigned when the form is issued. Policy document IDs stay
+        the same until the version changes.
       </p>
 
       <div className="mb-6 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <QmsDepartmentSelect
           id="qms-form-department"
-          departments={departments}
+          departments={formDepartments}
           value={selection}
           disabled={accessLoading}
           onChange={(next) => {
@@ -148,7 +159,11 @@ function QmsFormsBody() {
           }}
         />
         {departmentId ? (
-          <QmsTableSelector selected={selectedTables} onChange={setSelectedTables} />
+          <QmsTableSelector
+            tables={availableTables}
+            selected={visibleTables}
+            onChange={setSelectedTables}
+          />
         ) : null}
       </div>
 
@@ -156,12 +171,12 @@ function QmsFormsBody() {
         <QmsDepartmentPrompt selection={selection} />
       ) : (
         <>
-          {selectedTables.length === 0 ? (
+          {visibleTables.length === 0 ? (
             <p className="mb-8 text-sm text-muted">
               Select one or more tables from Show tables to view this department&apos;s records.
             </p>
           ) : null}
-          <div hidden={!selectedTables.includes('forms')}>
+          <div hidden={!visibleTables.includes('forms')}>
             <h2 className="mb-3 text-sm font-medium">
               {selectedDepartment?.name ?? 'Department'} forms
             </h2>
@@ -204,7 +219,11 @@ function QmsFormsBody() {
             </div>
           </div>
 
-          <div hidden={!selectedTables.includes('documents')} className={separatorClass('documents')}>
+          {canAccessDepartmentDocuments ? (
+          <div
+            hidden={!visibleTables.includes('documents')}
+            className={separatorClass('documents')}
+          >
             <h2 className="mb-3 text-sm font-medium">
               {selectedDepartment?.name ?? 'Department'} documents
             </h2>
@@ -278,8 +297,10 @@ function QmsFormsBody() {
               />
             </div>
           </div>
+          ) : null}
 
-          <div hidden={!selectedTables.includes('files')} className={separatorClass('files')}>
+          {canAccessDepartmentDocuments ? (
+          <div hidden={!visibleTables.includes('files')} className={separatorClass('files')}>
             <QmsFileRegister
               key={departmentId}
               departmentId={departmentId}
@@ -287,8 +308,10 @@ function QmsFormsBody() {
               highAuthority={highAuthority}
             />
           </div>
+          ) : null}
 
-          <div hidden={!selectedTables.includes('uploaded')} className={separatorClass('uploaded')}>
+          {canAccessDepartmentDocuments ? (
+          <div hidden={!visibleTables.includes('uploaded')} className={separatorClass('uploaded')}>
             <QmsUploadedDocuments
               key={`uploaded-${departmentId}`}
               departmentId={departmentId}
@@ -297,8 +320,9 @@ function QmsFormsBody() {
               onInitialUploadClose={() => selectDepartment(departmentId)}
             />
           </div>
+          ) : null}
 
-          <div hidden={!selectedTables.includes('master')} className={separatorClass('master')}>
+          <div hidden={!visibleTables.includes('master')} className={separatorClass('master')}>
             <h2 className="mb-3 text-sm font-medium">Master register</h2>
             {register.isError ? <p className="mb-4 text-sm">Unable to load the master register.</p> : null}
             <QmsPreviewTable
@@ -316,7 +340,11 @@ function QmsFormsBody() {
                   cell: (row) => <span className="whitespace-nowrap">{row.documentId}</span>,
                 },
                 { id: 'title', header: 'Document title', cell: (row) => row.documentTitle },
-                ...qmsDepartmentColumns<QmsFormIssue>(departments, (row) => row.departmentLabel, selectedDepartment),
+                ...qmsDepartmentColumns<QmsFormIssue>(
+                  formDepartments,
+                  (row) => row.departmentLabel,
+                  selectedDepartment,
+                ),
                 { id: 'type', header: 'Type', cell: (row) => row.documentType },
                 { id: 'version', header: 'Version', cell: (row) => row.version },
                 { id: 'status', header: 'Control status', cell: (row) => row.controlStatus },
@@ -352,7 +380,7 @@ function QmsFormsBody() {
 
 export function QmsFormsPage() {
   return (
-    <QmsAccessGuard>
+    <QmsAccessGuard forms>
       <QmsFormsBody />
     </QmsAccessGuard>
   );

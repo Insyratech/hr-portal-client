@@ -19,14 +19,17 @@ export function useQmsAccess() {
     hasPortalAccess,
     highAuthority: Boolean(access?.highAuthority),
     departments: access?.departments ?? [],
+    formDepartments: access?.formDepartments ?? [],
     isLoading: Boolean(user) && isLoading,
     isError,
   };
 }
 
-/** Nav items for the QMS section, or empty when the employee has no assignment. */
+/** Forms are available to every signed-in employee. Other QMS pages stay assignment-based. */
 export function useQmsNavItems(): readonly NavItem[] {
+  const user = useAppSelector((state) => state.auth.user);
   const { hasPortalAccess } = useQmsAccess();
-  if (!hasPortalAccess) return [];
-  return QMS_NAV;
+  if (!user) return [];
+  if (hasPortalAccess) return QMS_NAV;
+  return QMS_NAV.filter((item) => item.href === '/qms/forms');
 }

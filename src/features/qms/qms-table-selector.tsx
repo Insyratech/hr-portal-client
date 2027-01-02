@@ -17,15 +17,17 @@ export type QmsTableId = (typeof QMS_TABLES)[number]['id'];
 export function QmsTableSelector({
   selected,
   onChange,
+  tables = QMS_TABLES,
 }: {
   selected: QmsTableId[];
   onChange: (selected: QmsTableId[]) => void;
+  tables?: ReadonlyArray<(typeof QMS_TABLES)[number]>;
 }) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const selectAll = useRef<HTMLInputElement>(null);
-  const allSelected = selected.length === QMS_TABLES.length;
+  const allSelected = selected.length === tables.length;
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +60,7 @@ export function QmsTableSelector({
     ? 'All tables'
     : selected.length === 0
       ? 'Select tables'
-      : QMS_TABLES.filter((table) => selected.includes(table.id))
+      : tables.filter((table) => selected.includes(table.id))
           .map((table) => table.label)
           .join(', ');
 
@@ -103,12 +105,12 @@ export function QmsTableSelector({
               className="h-4 w-4"
               checked={allSelected}
               onChange={(event) =>
-                onChange(event.target.checked ? QMS_TABLES.map((table) => table.id) : [])
+                onChange(event.target.checked ? tables.map((table) => table.id) : [])
               }
             />
             Select all
           </label>
-          {QMS_TABLES.map((table) => (
+          {tables.map((table) => (
             <label
               key={table.id}
               className="flex cursor-pointer items-center gap-3 rounded px-3 py-2.5 hover:bg-surface"

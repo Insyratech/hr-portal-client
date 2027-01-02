@@ -142,6 +142,10 @@ export async function viewQmsDailySampleProcessingReport(id: string, preview: Wi
   );
 }
 
+export async function viewQmsChangeControlForm(id: string, preview: Window): Promise<void> {
+  await viewQmsGeneratedPdf(`/api/v1/qms/change-control/${encodeURIComponent(id)}/pdf`, preview);
+}
+
 export async function viewQmsTarget(
   target: QmsViewTarget,
   preview: Window,
