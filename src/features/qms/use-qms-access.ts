@@ -19,7 +19,7 @@ export function useQmsAccess() {
     hasPortalAccess,
     highAuthority: Boolean(access?.highAuthority),
     departments: access?.departments ?? [],
-    formDepartments: access?.formDepartments ?? [],
+    formDepartments: access?.formDepartments ?? access?.departments ?? [],
     isLoading: Boolean(user) && isLoading,
     isError,
   };

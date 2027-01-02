@@ -5194,7 +5194,7 @@ export type QmsMyAccess = {
   }>;
   canManageAssignments: boolean;
   hasPortalAccess: boolean;
-  formDepartments: QmsMyAccess['departments'];
+  formDepartments?: QmsMyAccess['departments'];
 };
 
 export type QmsDocumentLifecycleStatus = 'REGISTERED' | 'EFFECTIVE' | 'OBSOLETE' | 'ARCHIVED';
