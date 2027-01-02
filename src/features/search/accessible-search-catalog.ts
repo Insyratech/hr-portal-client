@@ -31,7 +31,7 @@ const HREF_ALIASES: Record<string, readonly string[]> = {
     'finance policy',
     'purchase policy',
   ],
-  '/inventory/lots': ['lot', 'lots', 'qr lot', 'stock lot'],
+  '/inventory/lots': ['lot', 'lots', 'qr lot', 'stock lot', 'item lab id'],
   '/inventory/master-mix': ['master mix', 'mastermix', 'freezer vials'],
   '/inventory/kits': ['kit', 'kits', 'kit status'],
   '/inventory/glassware': ['glassware', 'flask', 'glass'],

@@ -921,7 +921,8 @@ function StepDetails({
               />
               <p className="mt-1 text-xs text-muted">
                 Leave blank to store NA. Same lot can cover many vials. Each vial keeps its vial
-                number. A master mix lot gets one Lab ID. Other items still get one Lab ID per vial.
+                number and its own bottle Lab ID. Each catalog item also has one item Lab ID. A
+                master mix lot keeps its own lot Lab ID for allotment.
               </p>
             </div>
             <div>

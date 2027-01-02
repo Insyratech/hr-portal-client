@@ -155,6 +155,9 @@ import type {
   InventoryLot,
   InventoryMasterMixLot,
   InventoryMasterMixLotDetail,
+  InventoryItemLotSummary,
+  InventoryItemLotDetail,
+  InventoryItemLotBatchDetail,
   InventoryLotDocument,
   InventoryLotDocumentPdf,
   InventoryPublicKit,
@@ -4241,6 +4244,27 @@ export const api = createApi({
       query: () => ({ url: '/api/v1/inventory/lots', cache: 'no-store' }),
       providesTags: ['InventoryLots'],
     }),
+    getInventoryItemLots: builder.query<ApiSuccess<InventoryItemLotSummary[]>, void>({
+      query: () => ({ url: '/api/v1/inventory/item-lots', cache: 'no-store' }),
+      providesTags: ['InventoryLots'],
+    }),
+    getInventoryItemLot: builder.query<ApiSuccess<InventoryItemLotDetail>, string>({
+      query: (catalogItemId) =>
+        `/api/v1/inventory/item-lots/${encodeURIComponent(catalogItemId)}`,
+      providesTags: (_result, _error, catalogItemId) => [
+        { type: 'InventoryLots', id: `item-${catalogItemId}` },
+      ],
+    }),
+    getInventoryItemLotBatch: builder.query<
+      ApiSuccess<InventoryItemLotBatchDetail>,
+      { catalogItemId: string; lot: string }
+    >({
+      query: ({ catalogItemId, lot }) =>
+        `/api/v1/inventory/item-lots/${encodeURIComponent(catalogItemId)}/batch?lot=${encodeURIComponent(lot)}`,
+      providesTags: (_result, _error, { catalogItemId, lot }) => [
+        { type: 'InventoryLots', id: `item-${catalogItemId}-${lot}` },
+      ],
+    }),
     getInventoryMasterMixLots: builder.query<ApiSuccess<InventoryMasterMixLot[]>, void>({
       query: () => ({ url: '/api/v1/inventory/master-mix', cache: 'no-store' }),
       providesTags: ['InventoryMasterMix'],
@@ -6354,6 +6378,9 @@ export const {
   useUpsertInventoryAuthorizationMutation,
   useDeleteInventoryAuthorizationMutation,
   useGetInventoryLotsQuery,
+  useGetInventoryItemLotsQuery,
+  useGetInventoryItemLotQuery,
+  useGetInventoryItemLotBatchQuery,
   useGetInventoryMasterMixLotsQuery,
   useGetInventoryMasterMixLotQuery,
   useGetInventoryMasterMixEmployeeOptionsQuery,

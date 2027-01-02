@@ -10,8 +10,8 @@ import { Label } from '@/components/ui/label';
 import { SELECT_CLASS } from '@/features/inventory/inventory-constants';
 import { useAppSelector } from '@/store/hooks';
 import { PERMISSIONS } from '@/types/permissions';
-import { useGetInventoryLotsQuery, useGetInventoryMasterMixLotsQuery } from '@/store/api/api';
-import { isMasterMixLotName } from '@/features/inventory/inventory-master-mix';
+import { InventoryItemLotsPage } from '@/features/inventory/inventory-item-lots-page';
+import { useGetInventoryLotsQuery } from '@/store/api/api';
 import { todayInIst } from '@/lib/ist-format';
 import {
   displayInternalCode,
@@ -98,24 +98,23 @@ export function InventoryGlasswarePage() {
 export function InventoryLotsPage({
   scope = 'lots',
 }: { scope?: 'lots' | 'kits' | 'glassware' } = {}) {
+  if (scope === 'lots') return <InventoryItemLotsPage />;
+  return <InventoryBottleLotsPage scope={scope} />;
+}
+
+function InventoryBottleLotsPage({ scope }: { scope: 'kits' | 'glassware' }) {
   const kitsOnly = scope === 'kits';
-  const glasswareOnly = scope === 'glassware';
   const permissions = useAppSelector((state) => state.permissions.permissions);
   const canManage = permissions.includes(PERMISSIONS.INVENTORY_LOTS_MANAGE);
   const { data, isLoading, isFetching, isError, refetch } = useGetInventoryLotsQuery(undefined, {
     skip: !canManage,
     refetchOnMountOrArgChange: true,
   });
-  const masterMixQuery = useGetInventoryMasterMixLotsQuery(undefined, {
-    skip: !canManage || scope !== 'lots',
-    refetchOnMountOrArgChange: true,
-  });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<KitStatus | 'all'>('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
   const [locationFilter, setLocationFilter] = useState('all');
-  const title = kitsOnly ? 'Kits' : glasswareOnly ? 'Glassware' : 'Lots';
-  const noun = kitsOnly ? 'kit' : glasswareOnly ? 'glassware item' : 'lot';
+  const title = kitsOnly ? 'Kits' : 'Glassware';
+  const noun = kitsOnly ? 'kit' : 'glassware item';
   const today = todayInIst();
 
   useEffect(() => {
@@ -130,46 +129,9 @@ export function InventoryLotsPage({
   const allRows = useMemo(() => {
     const rows = data?.data ?? [];
     if (kitsOnly) return rows.filter(isKit);
-    if (glasswareOnly) return rows.filter(isGlassware);
-    const masterLots = masterMixQuery.data?.data ?? [];
-    const masterById = new Map(masterLots.map((lot) => [lot.id, lot]));
-    const grouped = new Map<string, InventoryLot>();
-    const visible: InventoryLot[] = [];
-    for (const row of rows) {
-      if (!row.masterMixLotId || !isMasterMixLotName(row.catalogItemName)) {
-        visible.push(row);
-        continue;
-      }
-      if (grouped.has(row.masterMixLotId)) continue;
-      const master = masterById.get(row.masterMixLotId);
-      grouped.set(row.masterMixLotId, {
-        ...row,
-        id: row.masterMixLotId,
-        labId: master?.labId || row.labId,
-        lotCode: master?.labId || row.lotCode,
-        lotSeq: 0,
-        remainingQty: master?.freezerVialCount ?? 0,
-        receivedQty: master?.vialCount ?? 0,
-        unit: 'vials in freezer',
-        locationId: '',
-        locationName: 'Freezer / refrigerator',
-        notes: [row.notes, master?.labId, ...(master?.vialLabIds ?? [row.labId])]
-          .filter(Boolean)
-          .join(' '),
-      });
-    }
-    return [...grouped.values(), ...visible];
-  }, [data, glasswareOnly, kitsOnly, masterMixQuery.data]);
+    return rows.filter(isGlassware);
+  }, [data, kitsOnly]);
 
-  const categoryOptions = useMemo(
-    () =>
-      uniqueFilterOptions(
-        allRows,
-        (row) => row.categoryId,
-        (row) => row.categoryName,
-      ),
-    [allRows],
-  );
   const locationOptions = useMemo(
     () =>
       uniqueFilterOptions(
@@ -185,18 +147,10 @@ export function InventoryLotsPage({
       allRows.filter((row) => {
         const status = kitsOnly ? kitStatus(row, today) : row.status;
         if (kitsOnly && statusFilter !== 'all' && status !== statusFilter) return false;
-        if (
-          !kitsOnly &&
-          !glasswareOnly &&
-          categoryFilter !== 'all' &&
-          row.categoryId !== categoryFilter
-        ) {
-          return false;
-        }
-        if (locationFilter !== 'all' && !row.masterMixLotId && row.locationId !== locationFilter) return false;
+        if (locationFilter !== 'all' && row.locationId !== locationFilter) return false;
         return matchesLotSearch(row, search, status);
       }),
-    [allRows, categoryFilter, glasswareOnly, kitsOnly, locationFilter, search, statusFilter, today],
+    [allRows, kitsOnly, locationFilter, search, statusFilter, today],
   );
 
   if (!canManage) {
@@ -211,19 +165,14 @@ export function InventoryLotsPage({
   const hasFilters =
     Boolean(search.trim()) ||
     locationFilter !== 'all' ||
-    (kitsOnly && statusFilter !== 'all') ||
-    (!kitsOnly && !glasswareOnly && categoryFilter !== 'all');
+    (kitsOnly && statusFilter !== 'all');
   const columns: DataTableColumn<InventoryLot>[] = [
     {
       id: 'lot',
       header: 'Lab ID',
       cell: (row) => (
         <Link
-          href={
-            row.masterMixLotId
-              ? `/inventory/master-mix/${row.masterMixLotId}`
-              : `/inventory/lots/${row.id}`
-          }
+          href={`/inventory/lots/${row.id}`}
           className="underline-offset-2 hover:underline"
         >
           {row.labId || row.lotCode}
@@ -243,11 +192,11 @@ export function InventoryLotsPage({
     {
       id: 'lotSeq',
       header: 'Vial',
-      cell: (row) => (row.masterMixLotId ? '—' : row.lotSeq ? String(row.lotSeq) : '—'),
+      cell: (row) => (row.lotSeq ? String(row.lotSeq) : '—'),
     },
     {
       id: 'item',
-      header: kitsOnly ? 'Kit' : glasswareOnly ? 'Glassware' : 'Item',
+      header: kitsOnly ? 'Kit' : 'Glassware',
       cell: (row) => row.catalogItemName,
     },
     {
@@ -317,13 +266,7 @@ export function InventoryLotsPage({
       cell: (row) => (
         <div className="flex justify-end">
           <Button asChild variant="outline" size="sm">
-            <Link
-              href={
-                row.masterMixLotId
-                  ? `/inventory/master-mix/${row.masterMixLotId}`
-                  : `/inventory/lots/${row.id}`
-              }
-            >
+            <Link href={`/inventory/lots/${row.id}`}>
               View
             </Link>
           </Button>
@@ -356,9 +299,7 @@ export function InventoryLotsPage({
       <p className="mb-6 max-w-2xl text-sm text-muted">
         {kitsOnly
           ? 'Each row is one kit. New kits are tracked in reactions. Open a kit to record reactions, component IDs, or documents.'
-          : glasswareOnly
-            ? 'Each row is one glassware item. Stock stays piece-counted. Open an item to review its ledger or edit details.'
-            : 'Each row is one bottle, except master mix, which is one row per lot. Master mix remaining shows vials still in the freezer. Open a master mix lot to allot vials and see the volume left on each employee vial.'}
+          : 'Each row is one glassware item. Stock stays piece-counted. Open an item to review its ledger or edit details.'}
       </p>
       {isError ? <p className="mb-4 text-sm">Unable to load {noun}s.</p> : null}
 
@@ -369,13 +310,7 @@ export function InventoryLotsPage({
             id="lots-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder={
-              kitsOnly
-                ? 'Kit, lot, brand, catalogue…'
-                : glasswareOnly
-                  ? 'Glassware, lot, brand, catalogue…'
-                  : 'Lot, item, brand, catalogue, CAS…'
-            }
+            placeholder={kitsOnly ? 'Kit, lot, brand, catalogue…' : 'Glassware, lot, brand, catalogue…'}
             autoComplete="off"
           />
           <p className="text-xs text-muted">
@@ -384,24 +319,6 @@ export function InventoryLotsPage({
             {allRows.length === 1 ? '' : 's'}.
           </p>
         </div>
-        {!kitsOnly && !glasswareOnly ? (
-          <div className="w-full space-y-2 sm:w-56">
-            <Label htmlFor="lots-category">Category</Label>
-            <select
-              id="lots-category"
-              className={SELECT_CLASS}
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
-            >
-              <option value="all">All categories</option>
-              {categoryOptions.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
         <div className="w-full space-y-2 sm:w-64">
           <Label htmlFor="lots-location">Location</Label>
           <select
@@ -441,20 +358,16 @@ export function InventoryLotsPage({
       <DataTable
         columns={columns}
         rows={filteredRows}
-        loading={isLoading || masterMixQuery.isLoading}
+        loading={isLoading}
         emptyTitle={hasFilters ? `No matching ${noun}s` : `No ${noun}s yet`}
         emptyDescription={
           hasFilters
             ? kitsOnly
               ? 'Try a different search term, status, or location.'
-              : glasswareOnly
-                ? 'Try a different search term or location.'
-                : 'Try a different search term, category, or location.'
+              : 'Try a different search term or location.'
             : kitsOnly
               ? 'Receive an item from the Kits category to see it here.'
-              : glasswareOnly
-                ? 'Receive an item from the Glassware category to see it here.'
-                : 'Receive stock via Receive (attaches to a usage area), or create an output lot by scanning a usage area QR and choosing Reagent preparation.'
+              : 'Receive an item from the Glassware category to see it here.'
         }
       />
     </>

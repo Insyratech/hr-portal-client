@@ -14,6 +14,10 @@ import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
 import { formatQtyChips } from '@/features/inventory/inventory-constants';
 import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
+import {
+  inventoryItemLotPath,
+  inventoryItemPath,
+} from '@/features/inventory/inventory-item-lot-path';
 import { apiErrorMessage } from '@/lib/api-error';
 import { useToast } from '@/hooks/use-toast';
 import { useAppSelector } from '@/store/hooks';
@@ -179,7 +183,7 @@ export function InventoryLotDetailPage() {
           {isError ? apiErrorMessage(error, 'Lot not found.') : 'Lot not found.'}
         </p>
         <Button asChild variant="outline" className="mt-4">
-          <Link href="/inventory/lots">Back to lots</Link>
+          <Link href="/inventory/lots">Back to items</Link>
         </Button>
       </>
     );
@@ -199,6 +203,14 @@ export function InventoryLotDetailPage() {
         title={lot.labId || lot.lotCode}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={inventoryItemPath(lot.catalogItemId)}>Open item</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={inventoryItemLotPath(lot.catalogItemId, lot.manufacturerLot)}>
+                Open lot
+              </Link>
+            </Button>
             {lot.masterMixLotId ? (
               <Button asChild variant="outline">
                 <Link href={`/inventory/master-mix/${lot.masterMixLotId}`}>
@@ -240,7 +252,7 @@ export function InventoryLotDetailPage() {
               </Button>
             ) : null}
             <Button asChild variant="outline">
-              <Link href="/inventory/lots">All lots</Link>
+              <Link href="/inventory/lots">All items</Link>
             </Button>
           </div>
         }

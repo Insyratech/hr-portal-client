@@ -19,7 +19,9 @@ export function RouteGuard({ children }: { children: ReactNode }) {
     }
 
     if (!user) {
-      const next = pathname === '/login' ? '' : `?next=${encodeURIComponent(pathname)}`;
+      const search = window.location.search;
+      const next =
+        pathname === '/login' ? '' : `?next=${encodeURIComponent(`${pathname}${search}`)}`;
       router.replace(`/login${next}`);
       return;
     }
