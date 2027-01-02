@@ -68,6 +68,7 @@ export function EmployeeOverviewEditor({ employee }: { employee: Employee }) {
         departmentId: departmentId || null,
         designationId,
         joiningDate: dateInputValue(String(form.get('joiningDate') ?? '')),
+        lastWorkingDate: dateInputValue(String(form.get('lastWorkingDate') ?? '')) || null,
         employmentType: String(form.get('employmentType') ?? 'full_time'),
         gender: String(form.get('gender') ?? '') || null,
       };
@@ -139,6 +140,15 @@ export function EmployeeOverviewEditor({ employee }: { employee: Employee }) {
         <div>
           <Label htmlFor="joiningDate">Joining date</Label>
           <Input id="joiningDate" name="joiningDate" type="date" defaultValue={dateInputValue(employee.joiningDate)} required />
+        </div>
+        <div>
+          <Label htmlFor="lastWorkingDate">Last working date</Label>
+          <Input
+            id="lastWorkingDate"
+            name="lastWorkingDate"
+            type="date"
+            defaultValue={dateInputValue(employee.lastWorkingDate)}
+          />
         </div>
         <div>
           <Label htmlFor="employmentType">Employment type</Label>

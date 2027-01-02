@@ -39,6 +39,10 @@ const ROLE_TITLES: Record<InventoryUserAddedRole, string> = {
   storage_guide: 'Add item',
 };
 
+function defaultMeasuredUnit(role: InventoryUserAddedRole): string {
+  return role === 'primer' || role === 'dna' ? 'ul' : 'ml';
+}
+
 function isKitCategory(code: string, name: string): boolean {
   const normalizedCode = code.trim().toUpperCase();
   const normalizedName = name.trim().toLowerCase();
@@ -98,7 +102,7 @@ export function InventoryPublicAddItemDialog({
   const [labId, setLabId] = useState('');
   const [sizeLabel, setSizeLabel] = useState('');
   const [remainingQty, setRemainingQty] = useState('');
-  const [unit, setUnit] = useState('ml');
+  const [unit, setUnit] = useState(defaultMeasuredUnit(role));
   const [locationId, setLocationId] = useState('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(employeeId);
   const [formError, setFormError] = useState<string | null>(null);
@@ -134,7 +138,7 @@ export function InventoryPublicAddItemDialog({
     setLabId('');
     setSizeLabel('');
     setRemainingQty('');
-    setUnit(kitRole ? 'reactions' : packRole ? 'pack' : 'ml');
+    setUnit(kitRole ? 'reactions' : packRole ? 'pack' : defaultMeasuredUnit(role));
     setLocationId('');
     setSelectedEmployeeId(employeeId);
     setFormError(null);
@@ -154,13 +158,13 @@ export function InventoryPublicAddItemDialog({
       setCasNumber(result.casNumber);
       setCategoryId(result.categoryId ?? '');
       setCatalogNumber(result.catalogNumber);
-      setUnit(kitRole ? 'reactions' : result.unit || (packRole ? 'pack' : 'ml'));
+      setUnit(kitRole ? 'reactions' : result.unit || (packRole ? 'pack' : defaultMeasuredUnit(role)));
       return;
     }
     setName(searchedName);
     setCasNumber('');
     setCategoryId(kitRole ? (categories[0]?.id ?? '') : '');
-    setUnit(kitRole ? 'reactions' : packRole ? 'pack' : 'ml');
+    setUnit(kitRole ? 'reactions' : packRole ? 'pack' : defaultMeasuredUnit(role));
   }
 
   async function onLookup() {

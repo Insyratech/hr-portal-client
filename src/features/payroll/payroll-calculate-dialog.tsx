@@ -35,11 +35,12 @@ function initDraft(
   const next: Record<string, DraftRow> = {};
   for (const employee of employees) {
     if (!employee.compensation) continue;
+    const maxWorkingDays = employee.maxWorkingDays ?? calendarDays;
     const suggested =
-      employee.suggestedWorkingDays > 0 ? employee.suggestedWorkingDays : calendarDays;
+      employee.suggestedWorkingDays > 0 ? employee.suggestedWorkingDays : maxWorkingDays;
     next[employee.employeeId] = editableFromCompensationForFormat(
       employee.compensation,
-      Math.min(suggested, calendarDays),
+      Math.min(suggested, maxWorkingDays),
       slipFormat,
       employee.shiftFoodAllowance,
     );
@@ -144,9 +145,10 @@ export function PayrollCalculateDialog({
         toast.error(`Missing compensation values for ${row.fullName}.`);
         return;
       }
-      if (values.workingDays < 0 || values.workingDays > preview.calendarDays) {
+      const maxWorkingDays = row.maxWorkingDays ?? preview.calendarDays;
+      if (values.workingDays < 0 || values.workingDays > maxWorkingDays) {
         toast.error(
-          `Working days for ${row.fullName} must be between 0 and ${preview.calendarDays}.`,
+          `Working days for ${row.fullName} must be between 0 and ${maxWorkingDays}.`,
         );
         return;
       }
@@ -312,7 +314,7 @@ export function PayrollCalculateDialog({
                               <Input
                                 type="number"
                                 min={0}
-                                max={preview.calendarDays}
+                                max={employee.maxWorkingDays ?? preview.calendarDays}
                                 step="1"
                                 className="h-8 w-20 px-2 text-xs"
                                 value={values.workingDays}
@@ -321,7 +323,7 @@ export function PayrollCalculateDialog({
                                   setWorkingDays(
                                     employee.employeeId,
                                     event.target.value,
-                                    preview.calendarDays,
+                                    employee.maxWorkingDays ?? preview.calendarDays,
                                   )
                                 }
                               />

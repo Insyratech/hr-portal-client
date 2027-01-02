@@ -39,6 +39,7 @@ export type Employee = {
   designationId: string | null;
   companyId: string | null;
   joiningDate: string;
+  lastWorkingDate?: string | null;
   employmentType: 'full_time' | 'part_time' | 'contract' | 'intern';
   gender?: 'female' | 'male' | 'other' | null;
   managerId: string | null;
@@ -1850,6 +1851,8 @@ export type PayrollPreviewEmployee = {
   lopDays: number;
   /** Suggested payable working days from attendance (excludes week off / holiday). */
   suggestedWorkingDays: number;
+  /** Calendar days the employee was on rolls in this month. */
+  maxWorkingDays?: number;
   compensation: PayrollCompensationParts | null;
   shiftFoodAllowance: PayrollShiftFoodAllowance | null;
   ready: boolean;
