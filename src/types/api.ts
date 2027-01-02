@@ -5299,7 +5299,14 @@ export type QmsStorageDownloadSession = {
 export type QmsFormField = {
   name: string;
   label: string;
-  kind: 'date' | 'text' | 'daily-rows' | 'weekly-checkpoints' | 'month' | 'roster-rows';
+  kind:
+    | 'date'
+    | 'text'
+    | 'daily-rows'
+    | 'weekly-checkpoints'
+    | 'monthly-checkpoints'
+    | 'month'
+    | 'roster-rows';
   required: boolean;
 };
 

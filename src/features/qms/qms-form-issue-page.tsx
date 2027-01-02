@@ -55,6 +55,8 @@ const WEEKLY_AREAS = [
   'Automation workflows',
   'Project documentation & SOPs',
 ] as const;
+const MONTHLY_AREAS = ['Website & Application Pages', 'Security & Access Management'] as const;
+const IT_MONTHLY_AUDIT_CODE = 'IT_MONTHLY_AUDIT_REPORT';
 
 function defaultWeekLabel(isoDate: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
@@ -62,6 +64,15 @@ function defaultWeekLabel(isoDate: string): string {
   const week = Math.ceil(date.getUTCDate() / 7);
   const month = date.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
   return `Week ${week}, ${month} ${date.getUTCFullYear()}`;
+}
+
+function defaultMonthLabel(isoDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+  return new Date(`${isoDate}T00:00:00.000Z`).toLocaleString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 function QmsFormIssueBody({ code }: { code: string }) {
@@ -74,14 +85,18 @@ function QmsFormIssueBody({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [issued, setIssued] = useState<IssuedQmsForm | null>(null);
   const [auditDate, setAuditDate] = useState('');
+  const [refId, setRefId] = useState('');
   const weekLabel = useMemo(() => defaultWeekLabel(auditDate), [auditDate]);
+  const monthLabel = useMemo(() => defaultMonthLabel(auditDate), [auditDate]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
     const fields = new FormData(event.currentTarget);
     const body: Record<string, unknown> = {};
-    Object.assign(body, referenceDocumentPayload(form, fields));
+    if (form.code !== IT_MONTHLY_AUDIT_CODE) {
+      Object.assign(body, referenceDocumentPayload(form, fields));
+    }
 
     if (form.code === 'IT_DAILY_AUDIT_ROSTER') {
       body.dateFrom = String(fields.get('dateFrom') ?? '');
@@ -95,6 +110,26 @@ function QmsFormIssueBody({ code }: { code: string }) {
         checkedBy: String(fields.get(`row-${index}-checkedBy`) ?? ''),
         verifiedBy: String(fields.get(`row-${index}-verifiedBy`) ?? ''),
       }));
+    } else if (form.code === IT_MONTHLY_AUDIT_CODE) {
+      body.auditDate = String(fields.get('auditDate') ?? '');
+      body.monthLabel = String(fields.get('monthLabel') ?? '');
+      body.refId = refId.trim();
+      body.checkpoints = MONTHLY_AREAS.map((area, index) => ({
+        area,
+        status: String(fields.get(`checkpoint-${index}-status`) ?? ''),
+        actionTaken: String(fields.get(`checkpoint-${index}-action`) ?? ''),
+      }));
+      if (!body.refId) {
+        toast.error('Enter a Ref ID or choose an approved IT document.');
+        return;
+      }
+      const missingAction = (
+        body.checkpoints as Array<{ area: string; status: string; actionTaken: string }>
+      ).find((item) => item.status === 'NC' && !item.actionTaken.trim());
+      if (missingAction) {
+        toast.error(`Record the action taken for ${missingAction.area}.`);
+        return;
+      }
     } else {
       body.auditDate = String(fields.get('auditDate') ?? '');
       body.weekLabel = String(fields.get('weekLabel') ?? '');
@@ -160,7 +195,9 @@ function QmsFormIssueBody({ code }: { code: string }) {
       </p>
 
       <form className="space-y-6" onSubmit={onSubmit}>
-        <QmsReferenceDocumentSelect key={form.code} form={form} />
+        {form.code === IT_MONTHLY_AUDIT_CODE ? null : (
+          <QmsReferenceDocumentSelect key={form.code} form={form} />
+        )}
         {form.code === 'IT_DAILY_AUDIT_ROSTER' ? (
           <>
             <div className="grid gap-4 md:grid-cols-3">
@@ -227,6 +264,92 @@ function QmsFormIssueBody({ code }: { code: string }) {
             <p className="text-xs text-muted">
               Leave the rows blank if the roster will be filled by hand after download.
             </p>
+          </>
+        ) : form.code === IT_MONTHLY_AUDIT_CODE ? (
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <Label htmlFor="auditDate">Audit date</Label>
+                <Input
+                  id="auditDate"
+                  name="auditDate"
+                  type="date"
+                  required
+                  value={auditDate}
+                  onChange={(event) => setAuditDate(event.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="monthLabel">Month</Label>
+                <Input
+                  id="monthLabel"
+                  name="monthLabel"
+                  required
+                  defaultValue={monthLabel}
+                  key={monthLabel}
+                />
+              </div>
+              <div>
+                <Label htmlFor="refIdSelect">Choose Ref ID</Label>
+                <select
+                  id="refIdSelect"
+                  className={SELECT_CLASS}
+                  value={
+                    (form.referenceDocuments ?? []).some((document) => document.documentId === refId)
+                      ? refId
+                      : ''
+                  }
+                  onChange={(event) => setRefId(event.target.value)}
+                >
+                  <option value="">Select approved IT document</option>
+                  {(form.referenceDocuments ?? []).map((document) => (
+                    <option key={document.id} value={document.documentId}>
+                      {document.documentId} — {document.documentName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <Label htmlFor="refId">Ref ID</Label>
+                <Input
+                  id="refId"
+                  name="refId"
+                  required
+                  maxLength={200}
+                  value={refId}
+                  placeholder="Type a Ref ID or choose one above"
+                  onChange={(event) => setRefId(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-3">
+              {MONTHLY_AREAS.map((area, index) => (
+                <div
+                  key={area}
+                  className="grid gap-3 rounded border border-border p-3 md:grid-cols-[1fr_120px_1fr]"
+                >
+                  <p className="self-center text-sm">
+                    {index + 1}. {area}
+                  </p>
+                  <select
+                    name={`checkpoint-${index}-status`}
+                    className={SELECT_CLASS}
+                    required
+                    defaultValue=""
+                  >
+                    <option value="" disabled>
+                      Status
+                    </option>
+                    {STATUS_OPTIONS.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                  <Input name={`checkpoint-${index}-action`} placeholder="Action taken" />
+                </div>
+              ))}
+            </div>
           </>
         ) : (
           <>
