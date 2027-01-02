@@ -4438,7 +4438,7 @@ export const api = createApi({
     }),
     adjustInventoryLot: builder.mutation<
       ApiSuccess<InventoryLot>,
-      { id: string; body: { remainingQty: number; notes: string } }
+      { id: string; body: { remainingQty: number; notes: string; unit?: string } }
     >({
       query: ({ id, body }) => ({
         url: `/api/v1/inventory/lots/${id}/adjust`,

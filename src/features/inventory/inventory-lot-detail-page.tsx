@@ -12,7 +12,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DelayedLoadingOverlay } from '@/components/ui/delayed-loading-overlay';
-import { formatQtyChips } from '@/features/inventory/inventory-constants';
+import {
+  formatQtyChips,
+  lotAdjustUnitChoices,
+  SELECT_CLASS,
+} from '@/features/inventory/inventory-constants';
 import { displayManufacturerLot } from '@/features/inventory/inventory-lot-display';
 import {
   inventoryItemLotPath,
@@ -68,6 +72,7 @@ export function InventoryLotDetailPage() {
   const [loadDocument] = useLazyGetInventoryLotDocumentPdfQuery();
   const [reactionsOpen, setReactionsOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustUnit, setAdjustUnit] = useState('');
   const [editOpen, setEditOpen] = useState(false);
   const [identityOpen, setIdentityOpen] = useState(false);
   const lot = data?.data;
@@ -88,6 +93,7 @@ export function InventoryLotDetailPage() {
         body: {
           remainingQty: Number(form.get('remainingQty') ?? 0),
           notes: String(form.get('notes') ?? '').trim(),
+          unit: adjustUnit || lot.unit,
         },
       }).unwrap();
       setAdjustOpen(false);
@@ -247,7 +253,14 @@ export function InventoryLotDetailPage() {
               </Button>
             ) : null}
             {canAdjust ? (
-              <Button type="button" variant="outline" onClick={() => setAdjustOpen(true)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setAdjustUnit(lot?.unit ?? '');
+                  setAdjustOpen(true);
+                }}
+              >
                 Adjust stock
               </Button>
             ) : null}
@@ -716,11 +729,27 @@ export function InventoryLotDetailPage() {
         <DialogContent>
           <DialogTitle>Adjust remaining stock</DialogTitle>
           <DialogDescription>
-            Use for leakage or recount. Reason is required and written to the ledger.
+            Use for leakage, recount, or a wrong unit. Reason is required and written to the ledger.
+            Changing the unit keeps the quantity numbers and updates the unit label.
           </DialogDescription>
           <form className="mt-4 space-y-4" onSubmit={onAdjust}>
             <div>
-              <Label htmlFor="remainingQty">New remaining qty ({lot.unit})</Label>
+              <Label htmlFor="adjust-unit">Unit</Label>
+              <select
+                id="adjust-unit"
+                className={SELECT_CLASS}
+                value={adjustUnit || lot.unit}
+                onChange={(event) => setAdjustUnit(event.target.value)}
+              >
+                {lotAdjustUnitChoices(lot.unit).map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="remainingQty">New remaining qty ({adjustUnit || lot.unit})</Label>
               <Input
                 id="remainingQty"
                 name="remainingQty"

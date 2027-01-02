@@ -5,6 +5,20 @@ export const SELECT_CLASS =
 export const MANUAL_PROTOCOL_UNITS = ['mg', 'g', 'ul', 'ml', 'l'] as const;
 export type ManualProtocolUnit = (typeof MANUAL_PROTOCOL_UNITS)[number];
 
+function normalizeLotUnit(value: string): string {
+  return value.trim().toLowerCase().replaceAll('µ', 'u').replaceAll('μ', 'u');
+}
+
+/** Units an inventory manager can choose when correcting a lot unit. */
+export function lotAdjustUnitChoices(currentUnit: string): string[] {
+  const current = normalizeLotUnit(currentUnit);
+  if ((MANUAL_PROTOCOL_UNITS as readonly string[]).includes(current)) {
+    return [...MANUAL_PROTOCOL_UNITS];
+  }
+  const trimmed = currentUnit.trim();
+  return trimmed ? [trimmed] : [];
+}
+
 /** Client-only work-type value that opens the Manual R&D form. */
 export const MANUAL_WORK_TYPE_VALUE = '__manual__';
 
