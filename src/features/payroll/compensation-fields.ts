@@ -1,5 +1,5 @@
 import type { PayrollCompensationParts, PayrollShiftFoodAllowance } from '@/types/api';
-import { otherWithShiftFood, seedNewRegimeFromLegacy } from '@/features/payroll/new-structure';
+import { otherWithShiftFood, seedNewRegimeFromLegacy, toLegacyMaster } from '@/features/payroll/new-structure';
 
 export const PAYROLL_FIXED_EARNINGS = [
   { key: 'basic', label: 'Basic' },
@@ -76,7 +76,7 @@ export function editableFromCompensationForFormat(
   if (slipFormat === 'new_regime') {
     return seedNewRegimeFromLegacy(compensation, workingDays, shiftFood);
   }
-  return editableFromCompensation(compensation, workingDays, shiftFood);
+  return editableFromCompensation(toLegacyMaster(compensation), workingDays, shiftFood);
 }
 
 export function toNumber(value: string): number {

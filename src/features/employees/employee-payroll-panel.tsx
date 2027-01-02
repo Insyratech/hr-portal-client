@@ -1,6 +1,6 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,13 @@ import { Meta } from '@/components/layout/meta';
 import { PageLoading } from '@/components/ui/page-loading';
 import { useToast } from '@/hooks/use-toast';
 import { apiErrorMessage } from '@/lib/api-error';
+import { todayInIst } from '@/lib/ist-format';
+import {
+  compensationFormFromMaster,
+  deriveAllowancesFromBasic,
+  isNewStructureMaster,
+} from '@/features/payroll/new-structure';
+import type { Compensation } from '@/types/api';
 import {
   useGetEmployeePayrollQuery,
   useSaveEmployeeCompensationMutation,
@@ -17,9 +24,6 @@ import {
 
 const EARNINGS = [
   { key: 'basic', label: 'Basic', name: 'basic' },
-  { key: 'da', label: 'DA', name: 'da' },
-  { key: 'hra', label: 'HRA', name: 'hra' },
-  { key: 'fuel', label: 'Fuel', name: 'fuel' },
   { key: 'incentives', label: 'Incentives', name: 'incentives' },
   { key: 'other', label: 'Other earnings', name: 'other' },
 ] as const;
@@ -40,6 +44,10 @@ function amount(value: number): string {
   return value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formValues(row: Compensation | null | undefined): Compensation | null {
+  return row ? compensationFormFromMaster(row) : null;
+}
+
 export function EmployeePayrollPanel({
   employeeId,
   joiningDate,
@@ -53,27 +61,39 @@ export function EmployeePayrollPanel({
   const { data, isLoading, isError } = useGetEmployeePayrollQuery(employeeId);
   const [saveCompensation, { isLoading: savingPay }] = useSaveEmployeeCompensationMutation();
   const [savePayment, { isLoading: savingBank }] = useSaveEmployeePaymentMutation();
-  const current = data?.data.current;
+  const current = formValues(data?.data.current);
+  const stored = data?.data.current;
   const payment = data?.data.payment;
   const [effectiveFrom, setEffectiveFrom] = useState(joiningDate.slice(0, 10));
+  const [basic, setBasic] = useState('');
 
   useEffect(() => {
-    if (current?.effectiveFrom) {
-      setEffectiveFrom(current.effectiveFrom.slice(0, 10));
+    if (!stored?.effectiveFrom) {
+      setEffectiveFrom(joiningDate.slice(0, 10));
+      setBasic('');
+      return;
     }
-  }, [current?.effectiveFrom]);
+    const today = todayInIst();
+    const keepHistory = !isNewStructureMaster(stored) && stored.effectiveFrom.slice(0, 10) < today;
+    setEffectiveFrom(keepHistory ? today : stored.effectiveFrom.slice(0, 10));
+    setBasic(String(compensationFormFromMaster(stored).basic));
+  }, [stored, joiningDate]);
+
+  const derived = deriveAllowancesFromBasic(Number(basic) || 0);
 
   async function onSavePay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const savedBasic = money(form, 'basic');
+    const allowances = deriveAllowancesFromBasic(savedBasic);
     try {
       await saveCompensation({
         id: employeeId,
         body: {
-          basic: money(form, 'basic'),
-          da: money(form, 'da'),
-          hra: money(form, 'hra'),
-          fuel: money(form, 'fuel'),
+          basic: savedBasic,
+          da: allowances.specialAllowance,
+          hra: allowances.hra,
+          fuel: 0,
           incentives: money(form, 'incentives'),
           other: money(form, 'other'),
           professionalTax: money(form, 'professionalTax'),
@@ -118,13 +138,19 @@ export function EmployeePayrollPanel({
 
   return (
     <div className="max-w-3xl space-y-10">
-      <form key={`compensation-${current?.id ?? 'new'}`} onSubmit={onSavePay} className="space-y-5">
+      <form key={`compensation-${stored?.id ?? 'new'}`} onSubmit={onSavePay} className="space-y-5">
         <Meta>Compensation</Meta>
         <p className="text-sm text-muted">
           {canManage
-            ? 'A new effective date keeps history. Same date updates that row. Published salary slips are not changed.'
+            ? 'Basic is the pay key. HRA and Special allowance are each 50% of Basic. A new effective date keeps history. Same date updates that row. Published salary slips are not changed.'
             : 'Compensation, deductions, PAN, and bank details. Published salary slips stay under Payroll.'}
         </p>
+        {canManage && stored && !isNewStructureMaster(stored) ? (
+          <p className="text-sm text-muted">
+            This record still uses the earlier pay split. The Basic shown is the new-structure Basic for the same package.
+            Saving keeps the earlier row and writes the new structure from the effective date.
+          </p>
+        ) : null}
         <div>
           <Label htmlFor="effectiveFrom">Effective from</Label>
           <Input
@@ -148,7 +174,12 @@ export function EmployeePayrollPanel({
                   type="number"
                   min={0}
                   step={0.01}
-                  defaultValue={current ? current[item.key] : ''}
+                  {...(item.key === 'basic'
+                    ? {
+                        value: basic,
+                        onChange: (event: ChangeEvent<HTMLInputElement>) => setBasic(event.target.value),
+                      }
+                    : { defaultValue: current ? current[item.key] : '' })}
                   placeholder="0"
                 />
               ) : (
@@ -156,6 +187,14 @@ export function EmployeePayrollPanel({
               )}
             </div>
           ))}
+          <div>
+            <Label>HRA</Label>
+            <p className="mt-1 text-sm">{canManage || current ? amount(derived.hra) : '—'}</p>
+          </div>
+          <div>
+            <Label>Special allowance</Label>
+            <p className="mt-1 text-sm">{canManage || current ? amount(derived.specialAllowance) : '—'}</p>
+          </div>
         </div>
         {canManage ? (
           <Button type="submit" disabled={savingPay}>
@@ -216,11 +255,14 @@ export function EmployeePayrollPanel({
         <div>
           <Meta>History</Meta>
           <ul className="mt-3 space-y-2 text-sm">
-            {data?.data.history.map((row) => (
-              <li key={row.id}>
-                {row.effectiveFrom.slice(0, 10)} · Basic {amount(row.basic)} · HRA {amount(row.hra)}
-              </li>
-            ))}
+            {data?.data.history.map((row) => {
+              const shown = compensationFormFromMaster(row);
+              return (
+                <li key={row.id}>
+                  {row.effectiveFrom.slice(0, 10)} · Basic {amount(shown.basic)} · HRA {amount(shown.hra)}
+                </li>
+              );
+            })}
           </ul>
         </div>
       ) : null}

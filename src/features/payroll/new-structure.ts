@@ -30,8 +30,40 @@ export function otherWithShiftFood(
   return roundMoney(Math.max(0, masterOther) + food);
 }
 
-export function legacyPackageSalary(c: Pick<PayrollCompensationParts, 'basic' | 'da' | 'hra' | 'fuel'>): number {
+type MasterPay = Pick<PayrollCompensationParts, 'basic' | 'da' | 'hra' | 'fuel'>;
+
+export function legacyPackageSalary(c: MasterPay): number {
   return roundMoney(c.basic + c.da + c.hra + c.fuel);
+}
+
+/** Mirror Backend isNewStructureMaster. Fuel 0 and HRA/Special derived from Basic. */
+export function isNewStructureMaster(c: MasterPay): boolean {
+  if (roundMoney(c.fuel) !== 0) return false;
+  const { hra, specialAllowance } = deriveAllowancesFromBasic(c.basic);
+  return roundMoney(c.hra) === hra && roundMoney(c.da) === specialAllowance;
+}
+
+export function newStructureBasic(c: MasterPay): number {
+  if (isNewStructureMaster(c)) return roundMoney(Math.max(0, c.basic));
+  return splitSalaryPackage(legacyPackageSalary(c)).basic;
+}
+
+/** Mirror Backend toLegacyMaster. */
+export function toLegacyMaster<T extends PayrollCompensationParts>(master: T): T {
+  if (!isNewStructureMaster(master)) return master;
+  const oldBasic = roundMoney(roundMoney(Math.max(0, master.basic)) * 1.25);
+  const packageSalary = roundMoney(oldBasic * 2);
+  const da = roundMoney(oldBasic * 0.4);
+  const hra = roundMoney(oldBasic * 0.45);
+  const fuel = roundMoney(packageSalary - oldBasic - da - hra);
+  return { ...master, basic: oldBasic, da, hra, fuel };
+}
+
+/** Values the employee compensation form shows. Incentives stay as saved. */
+export function compensationFormFromMaster<T extends MasterPay>(master: T): T {
+  const basic = newStructureBasic(master);
+  const { hra, specialAllowance } = deriveAllowancesFromBasic(basic);
+  return { ...master, basic, hra, da: specialAllowance, fuel: 0 };
 }
 
 export function deriveAllowancesFromBasic(basic: number): { hra: number; specialAllowance: number } {
@@ -62,22 +94,23 @@ export function splitSalaryPackage(salary: number): {
   return { salary: s, fixedPay, basic, hra, specialAllowance, variable };
 }
 
-/** Seed calculate-dialog values from a legacy compensation master. */
+/** Seed calculate-dialog values from a compensation master (legacy or Basic-keyed). */
 export function seedNewRegimeFromLegacy(
   legacy: PayrollCompensationParts,
   workingDays: number,
   shiftFood?: PayrollShiftFoodAllowance | null,
 ): PayrollCompensationParts & { workingDays: number } {
-  const split = splitSalaryPackage(legacyPackageSalary(legacy));
+  const basic = newStructureBasic(legacy);
+  const { hra, specialAllowance } = deriveAllowancesFromBasic(basic);
   const masterOther = shiftFood?.masterOther ?? roundMoney(legacy.other + (legacy.shiftAllowance ?? 0));
   return {
-    basic: split.basic,
-    da: split.specialAllowance,
-    hra: split.hra,
+    basic,
+    da: specialAllowance,
+    hra,
     fuel: 0,
-    incentives: split.variable,
+    incentives: defaultVariableFromBasic(basic),
     shiftAllowance: 0,
-    other: otherWithShiftFood(masterOther, shiftFood, split.basic),
+    other: otherWithShiftFood(masterOther, shiftFood, basic),
     professionalTax: legacy.professionalTax,
     tds: 0,
     employeeWelfare: legacy.employeeWelfare,
